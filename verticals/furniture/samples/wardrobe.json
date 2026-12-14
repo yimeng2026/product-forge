@@ -1,0 +1,144 @@
+{
+  "contract": "design.furniture@1.0.0",
+  "vertical": "furniture",
+  "project": {
+    "name": "主卧衣柜",
+    "notes": "示例设计：两节双开门衣柜加一节单门柜，白色柜体配橡木纹门板，左柜带两个内抽屉。"
+  },
+  "room": {
+    "width": 3600,
+    "depth": 2400,
+    "height": 2600,
+    "unit": "mm"
+  },
+  "materials": [
+    {
+      "id": "M18_WHITE",
+      "name": "18mm 白色三聚氰胺板",
+      "thickness": 18,
+      "sheet": { "length": 2440, "width": 1220 },
+      "grain": false,
+      "price_per_sheet": 168.0,
+      "density_kg_m3": 620
+    },
+    {
+      "id": "M18_OAK",
+      "name": "18mm 橡木纹板",
+      "thickness": 18,
+      "sheet": { "length": 2440, "width": 1220 },
+      "grain": true,
+      "price_per_sheet": 215.0,
+      "density_kg_m3": 650
+    },
+    {
+      "id": "M5_WHITE",
+      "name": "5mm 白色背板",
+      "thickness": 5,
+      "sheet": { "length": 2440, "width": 1220 },
+      "grain": false,
+      "price_per_sheet": 60.0,
+      "density_kg_m3": 600
+    }
+  ],
+  "hardware": [
+    { "id": "HW_HINGE", "role": "hinge", "name": "阻尼铰链", "unit": "只", "unit_price": 6.5 },
+    { "id": "HW_SLIDE_450", "role": "slide", "name": "三节缓冲滑轨 450", "unit": "副", "unit_price": 32.0, "slide_length": 450 },
+    { "id": "HW_HANDLE_128", "role": "handle", "name": "一字拉手 128", "unit": "只", "unit_price": 8.0, "hole_spacing": 128 },
+    { "id": "HW_PIN", "role": "shelf_pin", "name": "层板托", "unit": "粒", "unit_price": 0.3 },
+    { "id": "HW_CONN", "role": "connector", "name": "三合一连接件", "unit": "套", "unit_price": 0.8 },
+    { "id": "HW_LEG", "role": "leg", "name": "可调地脚", "unit": "只", "unit_price": 2.5 }
+  ],
+  "edge_banding": {
+    "bands": [
+      { "id": "EB_1MM", "name": "1mm PVC 封边（白）", "thickness": 1.0, "price_per_m": 1.2 },
+      { "id": "EB_2MM_OAK", "name": "2mm PVC 封边（橡木）", "thickness": 2.0, "price_per_m": 2.6 }
+    ],
+    "waste_rate": 0.1,
+    "defaults": {
+      "carcass_front": "EB_1MM",
+      "shelf_front": "EB_1MM",
+      "door": "EB_2MM_OAK"
+    }
+  },
+  "grain": {
+    "sheet_direction": "length",
+    "default_door": "vertical",
+    "default_carcass": "length"
+  },
+  "process": {
+    "kerf": 4.0,
+    "trim": 8.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "cutting_per_part": 1.2,
+    "drilling_per_hole": 0.4,
+    "banding_per_m": 1.5,
+    "assembly_per_cabinet": 60.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.2,
+    "tax_rate": 0.13
+  },
+  "cabinets": [
+    {
+      "id": "C1",
+      "name": "左柜",
+      "x": 0,
+      "z": 0,
+      "width": 900,
+      "depth": 600,
+      "height": 2400,
+      "material": "M18_WHITE",
+      "back_material": "M5_WHITE",
+      "carcass": {
+        "plinth_height": 100,
+        "shelf_count": 3
+      },
+      "doors": [
+        { "id": "D1", "hinge": "left", "material": "M18_OAK", "grain": "vertical" },
+        { "id": "D2", "hinge": "right", "material": "M18_OAK", "grain": "vertical" }
+      ],
+      "drawers": [
+        { "id": "DR1", "front_height": 200, "box_height": 150, "box_depth": 450, "slide": "HW_SLIDE_450", "front_material": "M18_OAK", "grain": "horizontal" },
+        { "id": "DR2", "front_height": 200, "box_height": 150, "box_depth": 450, "slide": "HW_SLIDE_450", "front_material": "M18_OAK", "grain": "horizontal" }
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "右柜",
+      "x": 900,
+      "z": 0,
+      "width": 900,
+      "depth": 600,
+      "height": 2400,
+      "material": "M18_WHITE",
+      "back_material": "M5_WHITE",
+      "carcass": {
+        "plinth_height": 100,
+        "shelf_count": 4
+      },
+      "doors": [
+        { "id": "D1", "hinge": "left", "material": "M18_OAK", "grain": "vertical" },
+        { "id": "D2", "hinge": "right", "material": "M18_OAK", "grain": "vertical" }
+      ]
+    },
+    {
+      "id": "C3",
+      "name": "右柜",
+      "x": 1800,
+      "z": 0,
+      "width": 600,
+      "depth": 600,
+      "height": 2400,
+      "material": "M18_WHITE",
+      "back_material": "M5_WHITE",
+      "carcass": {
+        "plinth_height": 100,
+        "shelf_count": 3
+      },
+      "doors": [
+        { "id": "D1", "hinge": "right", "material": "M18_OAK", "grain": "vertical" }
+      ]
+    }
+  ]
+}

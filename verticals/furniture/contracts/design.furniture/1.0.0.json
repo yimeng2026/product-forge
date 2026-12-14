@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/design.furniture/1.0.0",
+  "title": "家具设计输入",
+  "description": "AI 可生成的家具设计：房间、柜体、板材、五金、封边、纹理方向，以及加工与计价参数。尺寸单位均为 mm。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "vertical",
+    "project",
+    "room",
+    "materials",
+    "hardware",
+    "edge_banding",
+    "grain",
+    "process",
+    "pricing",
+    "cabinets"
+  ],
+  "properties": {
+    "contract": { "const": "design.furniture@1.0.0" },
+    "vertical": { "const": "furniture" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "room": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "depth", "height"],
+      "properties": {
+        "width": { "$ref": "#/$defs/positive" },
+        "depth": { "$ref": "#/$defs/positive" },
+        "height": { "$ref": "#/$defs/positive" },
+        "unit": { "const": "mm" }
+      }
+    },
+    "materials": {
+      "description": "板材：每种板材是一张标准大板，纹理方向沿大板长度方向。",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/material" }
+    },
+    "hardware": {
+      "description": "五金：每种用途（role）最多一项。",
+      "type": "array",
+      "items": { "$ref": "#/$defs/hardware" }
+    },
+    "edge_banding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bands", "defaults"],
+      "properties": {
+        "bands": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "thickness", "price_per_m"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "name": { "type": "string", "minLength": 1 },
+              "thickness": { "$ref": "#/$defs/positive" },
+              "price_per_m": { "$ref": "#/$defs/non_negative" }
+            }
+          }
+        },
+        "waste_rate": {
+          "description": "封边条损耗率（0~1），按净长加计。",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "defaults": {
+          "description": "各类板件默认使用的封边；缺省或 null 表示不封边。",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "carcass_front": { "$ref": "#/$defs/band_ref" },
+            "shelf_front": { "$ref": "#/$defs/band_ref" },
+            "door": { "$ref": "#/$defs/band_ref" },
+            "drawer_box_top": { "$ref": "#/$defs/band_ref" }
+          }
+        }
+      }
+    },
+    "grain": {
+      "description": "纹理方向：大板纹理沿长度方向；这里规定各类板件是否要求顺纹。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sheet_direction", "default_door", "default_carcass"],
+      "properties": {
+        "sheet_direction": { "const": "length" },
+        "default_door": { "enum": ["vertical", "horizontal", "none"] },
+        "default_carcass": { "enum": ["length", "none"] }
+      }
+    },
+    "process": {
+      "description": "加工参数：锯缝与板材四边修边余量。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kerf", "trim"],
+      "properties": {
+        "kerf": { "$ref": "#/$defs/positive" },
+        "trim": { "type": "number", "minimum": 0 }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency",
+        "cutting_per_part",
+        "drilling_per_hole",
+        "banding_per_m",
+        "assembly_per_cabinet",
+        "overhead_rate",
+        "margin_rate",
+        "tax_rate"
+      ],
+      "properties": {
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "cutting_per_part": { "$ref": "#/$defs/non_negative" },
+        "drilling_per_hole": { "$ref": "#/$defs/non_negative" },
+        "banding_per_m": { "$ref": "#/$defs/non_negative" },
+        "assembly_per_cabinet": { "$ref": "#/$defs/non_negative" },
+        "overhead_rate": { "$ref": "#/$defs/non_negative" },
+        "margin_rate": { "$ref": "#/$defs/non_negative" },
+        "tax_rate": { "$ref": "#/$defs/non_negative" }
+      }
+    },
+    "cabinets": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/cabinet" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$" },
+    "band_ref": { "type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$" },
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "non_negative": { "type": "number", "minimum": 0 },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "thickness", "sheet", "grain", "price_per_sheet"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 },
+        "thickness": { "$ref": "#/$defs/positive" },
+        "sheet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "width"],
+          "properties": {
+            "length": { "$ref": "#/$defs/positive" },
+            "width": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "grain": { "type": "boolean" },
+        "price_per_sheet": { "$ref": "#/$defs/non_negative" },
+        "density_kg_m3": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "role", "name", "unit", "unit_price"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "role": { "enum": ["hinge", "slide", "handle", "shelf_pin", "connector", "leg"] },
+        "name": { "type": "string", "minLength": 1 },
+        "unit": { "type": "string", "minLength": 1 },
+        "unit_price": { "$ref": "#/$defs/non_negative" },
+        "slide_length": { "$ref": "#/$defs/positive" },
+        "hole_spacing": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "door": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "hinge": { "enum": ["left", "right"] },
+        "material": { "$ref": "#/$defs/id" },
+        "grain": { "enum": ["vertical", "horizontal", "none"] },
+        "band": { "$ref": "#/$defs/id" },
+        "hinge_count": { "type": "integer", "minimum": 2 }
+      }
+    },
+    "drawer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "front_height", "box_height", "box_depth", "slide"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "front_height": { "$ref": "#/$defs/positive" },
+        "box_height": { "$ref": "#/$defs/positive" },
+        "box_depth": { "$ref": "#/$defs/positive" },
+        "slide": { "$ref": "#/$defs/id" },
+        "front_material": { "$ref": "#/$defs/id" },
+        "front_band": { "$ref": "#/$defs/id" },
+        "box_material": { "$ref": "#/$defs/id" },
+        "grain": { "enum": ["vertical", "horizontal", "none"] }
+      }
+    },
+    "cabinet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "x", "z", "width", "depth", "height", "material", "back_material"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 },
+        "x": { "type": "number", "minimum": 0 },
+        "z": { "type": "number", "minimum": 0 },
+        "width": { "$ref": "#/$defs/positive" },
+        "depth": { "$ref": "#/$defs/positive" },
+        "height": { "$ref": "#/$defs/positive" },
+        "material": { "$ref": "#/$defs/id" },
+        "back_material": { "$ref": "#/$defs/id" },
+        "carcass": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "plinth_height": { "type": "number", "minimum": 0 },
+            "back_groove_depth": { "$ref": "#/$defs/positive" },
+            "back_setback": { "$ref": "#/$defs/positive" },
+            "shelf_count": { "type": "integer", "minimum": 0 },
+            "shelf_setback_front": { "type": "number", "minimum": 0 },
+            "shelf_side_gap": { "type": "number", "minimum": 0 },
+            "exposed_top": { "type": "boolean" }
+          }
+        },
+        "doors": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/door" } },
+        "drawers": { "type": "array", "items": { "$ref": "#/$defs/drawer" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.furniture/1.0.0",
+  "title": "板件清单",
+  "description": "板件分解的结果。尺寸为下料尺寸（已扣除封边厚度）；length 沿件的长度方向（纹理方向）。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["panels"],
+  "properties": {
+    "panels": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/panel" }
+    }
+  },
+  "$defs": {
+    "panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "cabinet_id",
+        "role",
+        "name",
+        "material_id",
+        "thickness_mm",
+        "length_mm",
+        "width_mm",
+        "qty",
+        "grain_aligned",
+        "bands",
+        "holes",
+        "area_m2"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "cabinet_id": { "type": "string", "minLength": 1 },
+        "role": {
+          "enum": [
+            "side",
+            "top",
+            "bottom",
+            "back",
+            "shelf",
+            "door",
+            "drawer_front",
+            "drawer_side",
+            "drawer_inner",
+            "drawer_bottom",
+            "plinth"
+          ]
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "qty": { "type": "integer", "minimum": 1 },
+        "grain_aligned": { "type": "boolean" },
+        "bands": {
+          "description": "封边：L1/L2 为长度方向的两条边（L1 为前边），W1/W2 为宽度方向的两条边；值为封边 id。",
+          "type": "object",
+          "propertyNames": { "enum": ["L1", "L2", "W1", "W2"] },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "purpose", "face", "u_mm", "v_mm", "diameter_mm", "depth_mm", "through"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "purpose": { "enum": ["hinge_cup", "hinge_plate", "shelf_pin", "slide", "handle"] },
+        "face": { "enum": ["front", "back"] },
+        "u_mm": { "type": "number", "description": "孔心沿板件长度方向的坐标" },
+        "v_mm": { "type": "number", "description": "孔心沿板件宽度方向的坐标" },
+        "diameter_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "depth_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "through": { "type": "boolean" }
+      }
+    }
+  }
+}

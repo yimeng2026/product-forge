@@ -1,0 +1,179 @@
+contract: rulepack@1.0.0
+id: furniture-dfm
+version: 1.0.0
+vertical: furniture
+title: 板式家具可制造性规则
+description: >-
+  面向板式柜体（衣柜、矮柜）的可制造性与成本规则。阈值均为 mm，除非另有说明。
+  改动阈值或严重度后请提升 version：运行证据会同时记录版本与内容摘要。
+
+rules:
+  - id: ROOM_FIT
+    title: 柜体必须放得进房间
+    severity: error
+    enabled: true
+    threshold: 0
+    unit: mm
+    applies_to: cabinet
+    explain: >-
+      柜体在宽度、深度、高度任一方向超出房间尺寸的量不得超过阈值。超出会导致无法安装。
+
+  - id: PANEL_MAX_LENGTH
+    title: 板件长边上限
+    severity: error
+    enabled: true
+    threshold: 2440
+    unit: mm
+    applies_to: panel
+    explain: >-
+      板件长边（长、宽中较大的一边）不得超过标准大板长度 2440 mm，否则需要拼接或定制非标板。
+
+  - id: PANEL_MAX_WIDTH
+    title: 板件短边上限
+    severity: error
+    enabled: true
+    threshold: 1220
+    unit: mm
+    applies_to: panel
+    explain: >-
+      板件短边（长、宽中较小的一边）不得超过标准大板宽度 1220 mm。
+      要求顺纹的板件不能旋转，若其长度或宽度超出大板对应方向，由排版完整性检查判为不通过。
+
+  - id: PANEL_MIN_SIZE
+    title: 板件短边下限
+    severity: error
+    enabled: true
+    threshold: 60
+    unit: mm
+    applies_to: panel
+    explain: >-
+      板件短边小于 60 mm 时难以稳定开料、封边和运输，视为不可制造。
+
+  - id: SAW_KERF_MIN
+    title: 锯缝下限
+    severity: error
+    enabled: true
+    threshold: 3.2
+    unit: mm
+    applies_to: process
+    explain: >-
+      锯缝不得小于锯片厚度 3.2 mm。排版按此值在板件之间留缝，值过小会导致板件互相侵入。
+
+  - id: TRIM_MARGIN_MIN
+    title: 修边余量下限
+    severity: error
+    enabled: true
+    threshold: 5
+    unit: mm
+    applies_to: process
+    explain: >-
+      大板四边需要修掉毛边，每边余量不得小于 5 mm，否则板件边缘会带着毛边进入下道工序。
+
+  - id: DOOR_MIN_WIDTH
+    title: 门宽下限
+    severity: error
+    enabled: true
+    threshold: 250
+    unit: mm
+    applies_to: door
+    explain: >-
+      门宽小于 250 mm 时无法可靠安装铰链杯孔与拉手。
+
+  - id: DOOR_MAX_WEIGHT
+    title: 单扇门重量上限
+    severity: warning
+    enabled: true
+    threshold: 22
+    unit: kg
+    applies_to: door
+    explain: >-
+      单扇门超过 22 kg 时铰链长期负载过大，容易下垂。超重只告警，由设计师确认是否加铰链或换板材。
+
+  - id: DOOR_HINGE_COUNT
+    title: 铰链数量随门高递增
+    severity: error
+    enabled: true
+    threshold:
+      1000: 2
+      1600: 3
+      2000: 4
+      2400: 5
+      default: 6
+    unit: 只
+    applies_to: door
+    explain: >-
+      门高不超过 1000 mm 用 2 只铰链，1600 mm 用 3 只，2000 mm 用 4 只，2400 mm 用 5 只，
+      更高用 6 只。门板上的杯孔数不得少于对应门高所需的数量。
+
+  - id: SHELF_MAX_SPAN
+    title: 层板跨度上限
+    severity: warning
+    enabled: true
+    threshold: 900
+    unit: mm
+    applies_to: shelf
+    explain: >-
+      18 mm 板层板跨度超过 900 mm 时长期承重容易下挠。超限只告警，可通过加中立板或改用厚板解决。
+
+  - id: HOLE_MIN_EDGE_DISTANCE
+    title: 孔边距下限
+    severity: error
+    enabled: true
+    threshold: 3
+    unit: mm
+    applies_to: hole
+    explain: >-
+      孔边到板件边缘的距离不得小于 3 mm，否则板件边缘容易崩裂。35 mm 铰链杯孔在 2 mm 封边后边距为 3 mm。
+
+  - id: HOLE_MAX_DEPTH_RATIO
+    title: 盲孔深度上限
+    severity: warning
+    enabled: true
+    threshold: 0.75
+    applies_to: hole
+    explain: >-
+      盲孔深度超过板厚的 75% 时板件背面容易鼓包或钻穿。
+
+  - id: EDGE_BAND_REQUIRED
+    title: 外露边必须封边
+    severity: error
+    enabled: true
+    threshold:
+      - side
+      - top
+      - bottom
+      - shelf
+      - door
+      - drawer_front
+    applies_to: panel
+    explain: >-
+      门与抽屉面板四边全封；侧板、顶底板、层板至少封前边。封边可以防潮并避免甲醛释放。
+
+  - id: DRAWER_SLIDE_LENGTH
+    title: 抽屉盒深不超过滑轨长度
+    severity: error
+    enabled: true
+    threshold: 0
+    unit: mm
+    applies_to: drawer
+    explain: >-
+      抽屉盒深度不得超过所选滑轨的长度（可再留出阈值要求的余量），否则抽屉无法完全拉出。
+
+  - id: SHEET_UTILIZATION_MIN
+    title: 板材利用率下限
+    severity: warning
+    enabled: true
+    threshold: 0.65
+    applies_to: material
+    explain: >-
+      板件面积占大板面积的比例低于 65% 时余料过多，成本偏高。该项只告警，用于提示优化设计或排版。
+
+  - id: SIDE_PANEL_MIN_THICKNESS
+    title: 侧板厚度下限
+    severity: warning
+    enabled: false
+    threshold: 18
+    unit: mm
+    applies_to: panel
+    explain: >-
+      高柜侧板建议不薄于 18 mm。默认停用：部分产品线使用 16 mm 侧板，由工艺方决定是否启用。

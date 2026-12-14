@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/nesting.furniture/1.0.0",
+  "title": "排版结果",
+  "description": "板件在大板上的排版。坐标系原点在大板一角，X 沿大板长度（纹理）方向。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "kerf_mm", "trim_mm", "sheets", "unplaced", "totals"],
+  "properties": {
+    "contract": { "const": "nesting.furniture@1.0.0" },
+    "kerf_mm": { "type": "number", "exclusiveMinimum": 0 },
+    "trim_mm": { "type": "number", "minimum": 0 },
+    "sheets": { "type": "array", "items": { "$ref": "#/$defs/sheet" } },
+    "unplaced": { "type": "array", "items": { "$ref": "#/$defs/unplaced" } },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sheets", "placements"],
+      "properties": {
+        "sheets": { "type": "integer", "minimum": 0 },
+        "placements": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "sheet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sheet_id", "material_id", "material_name", "length_mm", "width_mm", "grain", "strips", "placements"],
+      "properties": {
+        "sheet_id": { "type": "string", "minLength": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "material_name": { "type": "string", "minLength": 1 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "grain": { "type": "boolean" },
+        "strips": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/strip" } },
+        "placements": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/placement" } }
+      }
+    },
+    "strip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["y_mm", "width_mm", "x_start_mm", "x_end_mm"],
+      "properties": {
+        "y_mm": { "type": "number", "minimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "x_start_mm": { "type": "number", "minimum": 0 },
+        "x_end_mm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "part_id",
+        "part_name",
+        "instance",
+        "strip",
+        "x_mm",
+        "y_mm",
+        "length_mm",
+        "width_mm",
+        "rotated",
+        "grain_aligned"
+      ],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "part_name": { "type": "string", "minLength": 1 },
+        "instance": { "type": "integer", "minimum": 1 },
+        "strip": { "type": "integer", "minimum": 0 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "rotated": { "type": "boolean" },
+        "grain_aligned": { "type": "boolean" }
+      }
+    },
+    "unplaced": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part_id", "instance", "material_id", "length_mm", "width_mm"],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "instance": { "type": "integer", "minimum": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    }
+  }
+}

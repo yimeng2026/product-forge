@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/quote.furniture/1.0.0",
+  "title": "用料与报价",
+  "description": "按板材汇总的用料，以及逐项计价构成的报价。金额保留两位小数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "project", "currency", "usage", "lines", "totals", "rates", "missing_hardware"],
+  "properties": {
+    "contract": { "const": "quote.furniture@1.0.0" },
+    "project": { "type": "string", "minLength": 1 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "usage": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/usage" } },
+    "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } },
+    "totals": { "$ref": "#/$defs/totals" },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["overhead_rate", "margin_rate", "tax_rate", "band_waste_rate"],
+      "properties": {
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 },
+        "band_waste_rate": { "type": "number", "minimum": 0 }
+      }
+    },
+    "missing_hardware": {
+      "description": "设计中用到但没有报价的五金用途；非空时报价不完整。",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "$defs": {
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material_id",
+        "material_name",
+        "thickness_mm",
+        "sheets",
+        "sheet_length_mm",
+        "sheet_width_mm",
+        "sheet_area_m2",
+        "parts_area_m2",
+        "kerf_area_m2",
+        "trim_area_m2",
+        "offcut_area_m2",
+        "utilization"
+      ],
+      "properties": {
+        "material_id": { "type": "string", "minLength": 1 },
+        "material_name": { "type": "string", "minLength": 1 },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheets": { "type": "integer", "minimum": 1 },
+        "sheet_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "parts_area_m2": { "type": "number", "minimum": 0 },
+        "kerf_area_m2": { "type": "number", "minimum": 0 },
+        "trim_area_m2": { "type": "number", "minimum": 0 },
+        "offcut_area_m2": { "type": "number", "minimum": 0 },
+        "utilization": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "item_id", "description", "quantity", "unit", "unit_price", "amount"],
+      "properties": {
+        "category": { "enum": ["material", "edge_band", "hardware", "machining", "assembly"] },
+        "item_id": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "number", "minimum": 0 },
+        "unit": { "type": "string", "minLength": 1 },
+        "unit_price": { "type": "number", "minimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cost_subtotal", "overhead", "cost_total", "margin", "price_excl_tax", "tax", "total"],
+      "properties": {
+        "cost_subtotal": { "type": "number", "minimum": 0 },
+        "overhead": { "type": "number", "minimum": 0 },
+        "cost_total": { "type": "number", "minimum": 0 },
+        "margin": { "type": "number", "minimum": 0 },
+        "price_excl_tax": { "type": "number", "minimum": 0 },
+        "tax": { "type": "number", "minimum": 0 },
+        "total": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}
