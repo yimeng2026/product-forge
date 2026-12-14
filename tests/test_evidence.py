@@ -83,7 +83,7 @@ def test_evidence_records_provenance(sample_run, registry, vertical):
         "quote.json",
         "quote.md",
         "report.html",
-    }
+    } | {f"S{index}.dxf" for index in range(1, 14)}
     for item in evidence["artifacts"]:
         assert sha256_file(sample_run.out_dir / item["name"]) == item["sha256"]
     assert registry.validate(parse_ref("evidence@1.0.0"), evidence) == []

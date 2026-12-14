@@ -10,6 +10,7 @@
 - 抽屉为内抽屉：面板夹在侧板之间，盒体两侧各留滑轨安装间隙。
 - 板件坐标：u 沿 length，v 沿 width。侧板 u=z、v=y（v=0 为前边）；
   顶/底/层板 u=x、v=y；背板 u=z、v=x；门与抽屉面板按纹理方向取 u=z（竖纹）或 u=x（横纹）。
+- 孔位坐标 (u, v) 所在的面记在 Panel.hole_view 里：正面视图或背面视图。
 """
 
 from __future__ import annotations
@@ -60,6 +61,32 @@ def hinge_count_for(door_height: float) -> int:
         if door_height <= limit:
             return count
     return HINGE_FALLBACK
+
+
+_X_AXIS = (1, 0, 0)
+_Y_AXIS = (0, 1, 0)
+_Z_AXIS = (0, 0, 1)
+_FRONT_NORMAL = (0, -1, 0)  # 柜体朝外的方向
+
+
+def hole_view_of(
+    u_axis: tuple[int, int, int], v_axis: tuple[int, int, int], front_normal: tuple[int, int, int]
+) -> str:
+    """孔位坐标 (u, v) 是从板件哪一面看的。
+
+    (u × v) 与板件正面法向同向时，(u, v) 是正面视图；反向则是背面视图。
+    """
+    cross = (
+        u_axis[1] * v_axis[2] - u_axis[2] * v_axis[1],
+        u_axis[2] * v_axis[0] - u_axis[0] * v_axis[2],
+        u_axis[0] * v_axis[1] - u_axis[1] * v_axis[0],
+    )
+    return "front" if sum(a * b for a, b in zip(cross, front_normal)) > 0 else "back"
+
+
+def _front_hole_view(vertical: bool) -> str:
+    """门与抽屉面板：竖纹时 u=z、v=x，横纹时 u=x、v=z；坐标都按正面视图取。"""
+    return hole_view_of(_Z_AXIS, _X_AXIS, _FRONT_NORMAL) if vertical else hole_view_of(_X_AXIS, _Z_AXIS, _FRONT_NORMAL)
 
 
 def _index(items: Iterable[Mapping[str, Any]], factory: Callable[[Mapping[str, Any]], T], label: str) -> dict[str, T]:
@@ -320,6 +347,7 @@ class FurnitureProcessEngine:
             grain_aligned=grain_aligned,
             bands=bands,
             holes=tuple(holes),
+            hole_view=hole_view_of(_Z_AXIS, _Y_AXIS, (-1, 0, 0) if side == "left" else (1, 0, 0)),
         )
 
     # ---- 门 ---------------------------------------------------------------
@@ -414,6 +442,7 @@ class FurnitureProcessEngine:
             grain_aligned=aligned,
             bands={edge: band_id for edge in ("L1", "L2", "W1", "W2")} if band_id else {},
             holes=tuple(holes),
+            hole_view=_front_hole_view(vertical),
         )
         return panel, hinge_side, [DOOR_GAP + b for b in hinge_b]
 
@@ -500,6 +529,7 @@ class FurnitureProcessEngine:
                 grain_aligned=aligned,
                 bands={edge: band_id for edge in ("L1", "L2", "W1", "W2")} if band_id else {},
                 holes=tuple(holes),
+                hole_view=_front_hole_view(vertical),
             ),
             self._panel(
                 f"{cid}.drawer.{did}.box_side", cid, "drawer_side", f"抽屉盒侧板 {did}", box_material,

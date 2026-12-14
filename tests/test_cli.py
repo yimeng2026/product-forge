@@ -41,7 +41,7 @@ def test_one_command_produces_all_artifacts(tmp_path):
         "evidence.json",
         "manifest.json",
         "delivery.zip",
-    }
+    } | {f"S{index}.dxf" for index in range(1, 14)}  # 样例排版用 13 张大板
     assert {path.name for path in out_dir.iterdir()} == expected
     assert not (out_dir / "evidence.stale.json").exists()
 

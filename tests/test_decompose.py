@@ -109,11 +109,22 @@ def test_grain_flags(by_id):
     assert by_id["C1.drawer.DR1.front"].grain_aligned is True  # 木纹板 + 横纹
 
 
+def test_hole_view_records_the_face_the_hole_coordinates_are_seen_from(by_id):
+    # 左侧板外表面朝 -x：(u=z, v=y) 是正面视图；右侧板外表面朝 +x：是背面视图
+    assert by_id["C1.side.left"].hole_view == "front"
+    assert by_id["C1.side.right"].hole_view == "back"
+    # 门与抽屉面板的坐标都按正面（朝外）取：竖纹 u=z、v=x 是背面视图，横纹 u=x、v=z 是正面视图
+    assert by_id["C1.door.D1"].hole_view == "back"
+    assert by_id["C1.door.D2"].hole_view == "back"
+    assert by_id["C1.drawer.DR1.front"].hole_view == "front"
+
+
 def test_horizontal_grain_door_swaps_length_and_width():
     design = make_design()
     design["cabinets"][0]["doors"][0]["grain"] = "horizontal"
     panels = {panel.id: panel for panel in FurnitureProcessEngine().process(design, design["process"])}
     assert (panels["C1.door.D1"].length, panels["C1.door.D1"].width) == (395, 1994)
+    assert panels["C1.door.D1"].hole_view == "front"
     cups = holes(panels["C1.door.D1"], "hinge_cup")
     assert [hole.v for hole in cups] == [99.0, 697.667, 1296.333, 1895.0]
     assert all(hole.u == 21.5 for hole in cups)

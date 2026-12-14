@@ -22,6 +22,8 @@ from .checks import (
     check_usage_reported,
 )
 from .costing import FurnitureCostModel
+from .dxf import MEDIA_TYPE as DXF_MEDIA_TYPE
+from .dxf import render_sheet_dxf
 from .model import load_materials
 from .nesting import nest_panels, nesting_to_dict
 from .process import DesignError, FurnitureProcessEngine
@@ -79,6 +81,16 @@ def stage_nest(ctx: RunContext) -> StageOutput:
         ctx.write_artifact("nesting.json", "nesting", "application/json", _json(data)),
         ctx.write_artifact("nesting.svg", "nesting", "image/svg+xml", '<?xml version="1.0" encoding="UTF-8"?>\n' + render_nesting_svg(data)),
     ]
+    by_id = {panel.id: panel for panel in panels}
+    for sheet in data["sheets"]:
+        artifacts.append(
+            ctx.write_artifact(
+                f"{sheet['sheet_id']}.dxf",
+                "nesting",
+                DXF_MEDIA_TYPE,
+                render_sheet_dxf(sheet, by_id, kerf=result.kerf, trim=result.trim),
+            )
+        )
     return StageOutput(data=result, checks=checks, artifacts=artifacts, contract_data=data)
 
 

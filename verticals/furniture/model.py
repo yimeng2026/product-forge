@@ -156,6 +156,9 @@ class Panel:
     grain_aligned: bool
     bands: Mapping[str, str]  # 边 → 封边 id；L1/L2 沿长度方向，W1/W2 沿宽度方向
     holes: tuple[Hole, ...]
+    # 孔位坐标 (u, v) 是从板件哪一面看的：front 正面（朝外可见面）/ back 背面（朝内面）。
+    # DXF 导出据此把孔位翻成正面朝上的视图。
+    hole_view: str = "front"
 
     @property
     def piece_area_m2(self) -> Decimal:

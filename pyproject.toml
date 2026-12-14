@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "ezdxf>=1.1"]
 
 [project.scripts]
 forge = "core.cli:main"
