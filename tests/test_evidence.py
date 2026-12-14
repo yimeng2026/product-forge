@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+import core
 from core.contracts import parse_ref
 from core.evidence import (
     FAIL,
@@ -57,7 +58,8 @@ def test_evidence_records_provenance(sample_run, registry, vertical):
     assert evidence["freshness"] == "FRESH" and evidence["stale"] is None
     assert evidence["verdict"] == PASS
     assert evidence["vertical"] == {"name": "furniture", "version": "1.0.0"}
-    assert evidence["input"]["path"] == "verticals/furniture/samples/wardrobe.json"
+    # 从源码树运行时记为相对路径；非 editable 安装时平台根目录在 site-packages，记为绝对路径
+    assert evidence["input"]["path"].endswith("verticals/furniture/samples/wardrobe.json")
     assert evidence["input"]["sha256"] == sha256_file(SAMPLE_PATH)
     assert evidence["input"]["contract"] == "design.furniture@1.0.0"
     assert evidence["rule_pack"]["id"] == "furniture-dfm"
@@ -65,9 +67,13 @@ def test_evidence_records_provenance(sample_run, registry, vertical):
     assert evidence["rule_pack"]["sha256"] == sha256_file(vertical.default_rule_pack)
     assert (evidence["rule_pack"]["enabled"], evidence["rule_pack"]["disabled"]) == (15, 1)
     assert len(evidence["code"]["source_sha256"]) == 64
-    head = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
-    if head.returncode == 0:
-        assert evidence["code"]["commit"] == head.stdout.strip()
+    if Path(core.__file__).resolve().is_relative_to(REPO_ROOT):
+        # 平台代码就在仓库里：commit 等于 HEAD（仓库还没有提交时为 None）
+        head = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
+        assert evidence["code"]["commit"] == (head.stdout.strip() if head.returncode == 0 else None)
+    else:
+        # 非 editable 安装：平台代码在 site-packages，不在 git 仓库中，不记 commit
+        assert evidence["code"]["commit"] is None
     assert evidence["summary"] == {"PASS": 32, "FAIL": 0, "NOT_VERIFIED": 0, "SKIPPED": 1, "STALE": 0}
     assert evidence["delivery"] == {"status": "PACKAGED", "reason": None}
     assert {item["name"] for item in evidence["artifacts"]} == {
