@@ -1,0 +1,197 @@
+# 新增一个行业垂直
+
+平台负责契约校验、规则评估、证据、门禁、报告和打包。行业垂直只负责本行业的计算：把输入变成产物，把规则变成可执行的检查。
+
+本文以 `verticals/furniture` 为参照，说明一个垂直要提供什么。
+
+## 目录
+
+```
+verticals/<name>/
+  __init__.py            导出 get_vertical()
+  vertical.py            实现 Vertical 接口，编排阶段
+  contracts/<契约名>/<版本>.json
+  rules/<规则包>.yaml
+  samples/<样例输入>.json
+  ...                    本行业的模型、工艺引擎、评估器、产物渲染
+```
+
+在 `verticals/__init__.py` 的 `VERTICALS` 里登记名字，并让 `verticals.<name>.get_vertical()` 返回实例。
+
+## 契约
+
+每个契约是一个 JSON Schema 文件，路径为 `contracts/<契约名>/<版本>.json`，引用写作 `<契约名>@<版本>`。
+
+- 输入契约：声明输入的结构。输入 JSON 必须带 `contract` 字段，写明它符合哪个版本。
+- 阶段产物契约：声明每个阶段输出的结构。
+
+建议用 `additionalProperties: false`，让 AI 生成的输入里多出来的字段被直接拒绝。引用完整性（某个 id 是否存在）JSON Schema 查不了，由垂直自己的代码检查。
+
+## Vertical 接口
+
+```python
+from pathlib import Path
+
+from core.pipeline import RunContext, Stage
+from core.reporting import ReportSection
+from core.rules import Evaluator
+
+
+class MyVertical:
+    name = "my-industry"          # 输入 JSON 的 vertical 字段
+    version = "1.0.0"
+    title = "我的行业"
+    input_contract = "design.my-industry@1.0.0"
+    contract_directory = Path(__file__).parent / "contracts"
+    default_rule_pack = Path(__file__).parent / "rules" / "my-rules.yaml"
+
+    def stages(self) -> list[Stage]: ...
+
+    def rule_evaluators(self) -> dict[str, Evaluator]: ...
+
+    def report_sections(self, ctx: RunContext) -> list[ReportSection]: ...
+
+
+def get_vertical() -> MyVertical:
+    return MyVertical()
+```
+
+## 阶段
+
+```python
+from core.evidence import KIND_INVARIANT, passed
+from core.pipeline import RunContext, Stage, StageOutput
+
+
+def stage_process(ctx: RunContext) -> StageOutput:
+    items = my_engine.process(ctx.design, ctx.design["process"])
+    checks = [passed("INV_MY_ACCOUNTING", KIND_INVARIANT, "件数与输入一致", measured={"items": len(items)})]
+    artifact = ctx.write_artifact("items.csv", "items", "text/csv", render_csv(items))
+    return StageOutput(
+        data=items,                                   # 供后续阶段和规则使用
+        checks=checks,                                # 本阶段的不变量
+        artifacts=[artifact],
+        contract_data={"items": [item.to_dict() for item in items]},  # 用于契约校验的可序列化视图
+    )
+
+
+STAGES = [
+    Stage("process", "工艺处理", "items", stage_process, "items.my-industry@1.0.0"),
+]
+```
+
+- `produces` 是产物写入 `ctx.data` 的键名，后续阶段用 `ctx.require("items")` 取用。
+- `contract_data` 缺省时直接用 `data`。
+- 阶段里自己写的检查用 `passed`、`failed`、`not_verified` 构造，类型填 `KIND_INVARIANT`。
+- 前一个阶段出现 error 级 FAIL 或产物不符合契约时，后续阶段不会执行，它们的检查记为 NOT_VERIFIED。
+
+## 工艺、几何与成本引擎
+
+`core.geometry` 定义了三个结构化接口，实现类不需要继承：
+
+| 接口 | 方法 | 职责 |
+|---|---|---|
+| `ProcessEngine` | `process(design, params)` | 把设计分解为可制造件，并附上加工特征 |
+| `Nester` | `nest(parts, sheets, options)` | 把可制造件排到板材上 |
+| `CostModel` | `cost(design, panels, nesting)` | 计算用料与报价 |
+
+平台自带 `GuillotineNester`（两段式断头锯排版）和 `check_no_overlap`、`check_inside_sheet`、`check_sheet_area_balance` 三个排版校验。行业如果不涉及板材排版，可以不用。
+
+尺寸只在一个地方计算，其余阶段从它的结果派生，校验也读同一份数据。
+
+## 规则包
+
+规则包是 YAML 或 JSON，必须符合 `rulepack@1.0.0` 契约：
+
+```yaml
+contract: rulepack@1.0.0
+id: my-rules
+version: 1.0.0
+vertical: my-industry
+title: 我的行业规则
+rules:
+  - id: MAX_WEIGHT
+    title: 单件重量上限
+    severity: error        # error 阻断交付；warning、info 只记录
+    enabled: true          # false 时该规则记为 SKIPPED
+    threshold: 25
+    unit: kg
+    applies_to: item
+    explain: >-
+      单件超过 25 kg 时人工搬运困难，需要改用机械搬运或拆分。
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `id` | 是 | 大写字母、数字、下划线；包内唯一 |
+| `title` | 是 | 一句话标题 |
+| `severity` | 是 | `error`、`warning` 或 `info` |
+| `enabled` | 是 | 是否启用 |
+| `threshold` | 是 | 阈值，可以是数、布尔、字符串、数组或对象 |
+| `explain` | 是 | 解释：这条规则为什么存在 |
+| `unit`、`applies_to` | 否 | 单位和适用对象 |
+
+规则包是数据，随仓库版本化。改动后请提升 `version`：证据同时记录版本和文件内容的 sha256。
+
+## 规则评估器
+
+规则包决定查什么、阈值多少、多严重；评估器决定怎么查。评估器以规则 id 为键注册：
+
+```python
+from core.evidence import FAIL, PASS
+from core.rules import Rule, RuleContext, RuleOutcome
+
+
+def max_weight(rule: Rule, ctx: RuleContext) -> RuleOutcome:
+    (items,) = ctx.require("items")
+    limit = float(rule.threshold)
+    offenders = [item.id for item in items if item.weight > limit]
+    measured = {"max_weight_kg": max(item.weight for item in items)}
+    if offenders:
+        return RuleOutcome(FAIL, f"{len(offenders)} 件超过 {limit:g} kg", measured, {"offenders": offenders})
+    return RuleOutcome(PASS, f"最重 {measured['max_weight_kg']:g} kg，不超过 {limit:g} kg", measured)
+
+
+RULE_EVALUATORS = {"MAX_WEIGHT": max_weight}
+```
+
+评估器只能返回 PASS、FAIL 或 NOT_VERIFIED。下列情况由引擎统一记为 NOT_VERIFIED，不会冒充通过：
+
+- 规则包里有规则，但垂直没有注册对应的评估器；
+- 评估器抛出异常；
+- `ctx.require` 的前置产物缺失。
+
+## 报告章节
+
+平台自动渲染标题、运行信息、证据明细和产物清单。垂直补充本行业的章节：
+
+```python
+from core.reporting import ReportSection, table
+
+
+def report_sections(ctx: RunContext) -> list[ReportSection]:
+    if "items" not in ctx.data:
+        return [ReportSection("items", "清单", '<p class="note">未生成：前置阶段未通过。</p>')]
+    rows = [[item.id, item.name, item.weight] for item in ctx.data["items"]]
+    return [ReportSection("items", "清单", table(["编号", "名称", "重量 kg"], rows))]
+```
+
+`table` 会转义单元格内容；需要嵌入已转义的 HTML 时用 `core.reporting.RawHTML`。
+
+## 平台自动做的事
+
+- 校验输入契约和每个阶段的产物契约，记录为 `contract` 类检查。
+- 执行规则包里的每条规则，记录为 `rule` 类检查，并核对每条规则恰好有一条结果。
+- 生成 `evidence.json` 和 `report.html`。
+- 判定为 PASS 时生成 `manifest.json` 和 `delivery.zip`；否则不打包。
+- 重新运行时把旧证据标记为 STALE 并撤下旧产物。
+
+## 检查清单
+
+- [ ] 输入契约和每个阶段的产物契约已编写，并通过 `ContractRegistry` 加载。
+- [ ] 阶段只从一个地方计算尺寸，后续阶段和校验复用同一份数据。
+- [ ] 规则包里的每条规则都有评估器，或明确预期为 NOT_VERIFIED。
+- [ ] 每条规则的 `explain` 写清了理由。
+- [ ] 不变量覆盖：账目一致、几何不重叠、用料与金额守恒。
+- [ ] 样例输入能用一条 `forge run` 命令生成全部产物。
+- [ ] 测试覆盖规则、分解、几何、守恒和证据时效性。
