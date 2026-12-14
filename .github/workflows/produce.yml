@@ -1,0 +1,31 @@
+name: Produce
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 01:00 UTC = 09:00 Asia/Shanghai
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  produce:
+    name: Batch deliverables
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install CJK font
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: Install
+        run: python -m pip install .
+      - name: Batch
+        run: forge batch verticals/furniture/samples --out out/batch
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: product-forge-deliveries
+          path: out/batch
+          if-no-files-found: error
