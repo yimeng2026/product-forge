@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "product-forge"
+dynamic = ["version"]
+description = "AI 产物 → 可验证、可交付产品的通用平台（monorepo：core 平台能力 + verticals 行业垂直）"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "jsonschema>=4.18",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+forge = "core.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "core.__version__" }
+
+[tool.setuptools]
+packages = [
+    "core",
+    "core.contracts",
+    "core.delivery",
+    "core.evidence",
+    "core.geometry",
+    "core.pipeline",
+    "core.reporting",
+    "core.rules",
+    "verticals",
+    "verticals.furniture",
+]
+
+[tool.setuptools.package-data]
+"core.contracts" = ["schemas/*/*.json"]
+"verticals.furniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

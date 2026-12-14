@@ -1,0 +1,210 @@
+# product-forge
+
+把 AI 产物变成可验证、可交付产品的通用平台。
+
+AI 能快速生成设计、方案和代码，但生成物本身不可信：不知道它是否符合约束、能不能制造、算得对不对。product-forge 在 AI 产物和交付之间加了一层平台：
+
+- **语义契约**：输入和每一步产物都用带版本的 JSON Schema 约束。
+- **可版本化规则包**：每条规则有 id、阈值、严重度、解释，可以单独启停。
+- **证据与门禁**：每次运行生成 `evidence.json`；没验证的记 NOT_VERIFIED，过期的记 STALE，只有判定通过才打包交付。
+- **行业垂直**：把平台能力落到具体行业。第一个垂直是板式家具（`verticals/furniture`），已跑通端到端最小闭环。
+
+仓库是 monorepo：`core/` 放平台能力，`verticals/<行业>/` 放行业垂直。设计思路借鉴了 ai-revit-refactored 的“单一几何真相”和“证据门禁”，代码为独立实现。
+
+## 快速开始
+
+需要 Python 3.10 及以上。
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+
+# 一条命令：从样例设计生成全部产物、证据与交付包
+forge run verticals/furniture/samples/wardrobe.json --out out/wardrobe
+
+# 复核证据是否仍然有效
+forge verify out/wardrobe
+
+# 测试
+pytest
+```
+
+不安装也可以在仓库根目录直接运行 `python -m core.cli run ...`（需要已安装 `jsonschema` 和 `PyYAML`）。
+
+样例运行的结果：判定 PASS（32 项 PASS、1 项 SKIPPED），分解出 34 种板件共 45 件、217 个孔，排版用 13 张大板，报价总额 4,301.86 CNY。
+
+### 产物
+
+| 文件 | 内容 |
+|---|---|
+| `cutlist.csv` | 板件清单：下料尺寸、数量、纹理、封边、孔数（UTF-8 带 BOM，Excel 直接打开） |
+| `nesting.json`、`nesting.svg` | 排版数据与排版图 |
+| `quote.json`、`quote.md` | 用料汇总与报价单 |
+| `report.html` | 自包含的 HTML 报告，浏览器直接打开 |
+| `evidence.json` | 本次运行的证据 |
+| `manifest.json`、`delivery.zip` | 交付清单与交付包，仅判定 PASS 时生成 |
+
+### 命令与退出码
+
+| 命令 | 作用 |
+|---|---|
+| `forge run INPUT --out DIR [--rules PACK] [--vertical NAME]` | 运行流水线并生成全部产物 |
+| `forge verify OUT_DIR [--input PATH] [--rules PACK]` | 复核输出目录中的证据 |
+
+| 退出码 | 含义 |
+|---|---|
+| 0 | PASS |
+| 1 | FAIL |
+| 2 | NOT_VERIFIED |
+| 3 | STALE（仅 `verify`） |
+| 4 | 用法或输入错误 |
+
+## 证据语义
+
+### evidence.json 记录什么
+
+| 字段 | 含义 |
+|---|---|
+| `input` | 输入路径、sha256、字节数、契约 |
+| `rule_pack` | 规则包 id、版本、sha256、启用与停用的条数 |
+| `code` | git commit、工作树是否有未提交改动、平台源码指纹 |
+| `created_at`、`run_id` | 运行时间（UTC）与运行编号 |
+| `checks` | 每项检查的 id、类型、状态、严重度、结论、实测值、阈值、解释 |
+| `artifacts` | 每个产物的 sha256 |
+| `verdict` | 本次运行的判定 |
+| `freshness`、`stale` | 证据是否仍对应当前状态 |
+
+### 检查的状态
+
+| 状态 | 含义 |
+|---|---|
+| PASS | 检查实际执行且通过 |
+| FAIL | 检查实际执行且未通过 |
+| NOT_VERIFIED | 没有执行，或无法确认。不计为通过 |
+| SKIPPED | 规则在规则包中被停用 |
+| STALE | 证据已过期 |
+
+### 判定
+
+- 存在 error 级的 FAIL → `FAIL`
+- 否则存在 error 级的 NOT_VERIFIED → `NOT_VERIFIED`
+- 否则 → `PASS`
+
+warning 和 info 级的问题只记录，不阻断交付。
+
+### 时效性
+
+证据只在生成那一刻有效。`forge verify` 对照当前状态复核四个维度：产物、输入、规则包、代码。
+
+- 任一维度与证据不符 → `STALE`。
+- 找不到文件、无法复核 → `NOT_VERIFIED`，不是 PASS。
+- 全部相符 → `FRESH`。
+
+重新运行时，上一轮的 `evidence.json` 会改名为 `evidence.stale.json` 并标记 STALE，它产出的文件和交付包一并撤下。新一轮如果中途失败，目录里不会留下有效的 `evidence.json`。
+
+判定和时效要一起看：只有 `verdict` 为 PASS 且 `freshness` 为 FRESH 的证据才算通过。
+
+### 交付门禁
+
+只有判定为 PASS 才生成 `manifest.json` 和 `delivery.zip`。FAIL 或 NOT_VERIFIED 时仍会写出 `evidence.json` 和 `report.html` 供排查，但不打包，命令以非零退出码结束。
+
+## 仓库结构
+
+```
+core/                      平台能力
+  contracts/               带版本的 JSON Schema 注册与校验
+  rules/                   规则包加载与规则引擎
+  geometry/                二维排版原语、断头锯排版器、工艺/几何引擎接口
+  evidence/                证据模型、时效性、门禁
+  delivery/                交付打包接口与 zip 打包器
+  reporting/               HTML 报告
+  pipeline/                流水线运行器与垂直接口
+  cli.py                   命令行入口
+verticals/
+  furniture/               第一个行业垂直：板式家具
+    contracts/             设计、板件清单、排版、报价四个契约
+    rules/                 规则包 furniture-dfm.yaml
+    samples/               样例设计 wardrobe.json
+    process.py             板件分解、开孔、封边
+    nesting.py             排版
+    costing.py             用料与报价
+    rules.py、checks.py    规则评估器与不变量
+docs/ADDING-A-VERTICAL.md  新增行业的接口与规则包写法
+tests/                     测试
+```
+
+## 家具垂直
+
+### 输入
+
+AI 可生成的设计 JSON，尺寸单位为 mm：
+
+| 字段 | 内容 |
+|---|---|
+| `room` | 房间宽、深、高 |
+| `cabinets` | 柜体：位置、尺寸、板材、层板数、门、抽屉 |
+| `materials` | 板材：厚度、大板尺寸、是否有纹理、单价、密度 |
+| `hardware` | 五金：用途、单价；滑轨长度、拉手孔距 |
+| `edge_banding` | 封边：厚度、每米单价、各类板件的默认封边、损耗率 |
+| `grain` | 纹理方向：门板和柜体是否要求顺纹 |
+| `process` | 锯缝与大板四边的修边余量 |
+| `pricing` | 加工费率、管理费率、毛利率、税率 |
+
+完整定义见 `verticals/furniture/contracts/design.furniture/1.0.0.json`。
+
+### 阶段
+
+1. **板件分解**：把柜体分解为侧板、顶底板、背板、层板、门板、抽屉板件，并算出开孔和封边。
+2. **排版**：把板件排到大板上，互不重叠，留出锯缝和余量，顺纹板件不旋转。
+3. **用料与报价**：按板材汇总用料，逐项计算板材、封边、五金、加工、组装费用。
+
+板件的下料尺寸只在分解阶段计算一次，排版、用料、报价、报告和校验都从同一份板件数据派生。
+
+### 规则包
+
+`verticals/furniture/rules/furniture-dfm.yaml` 共 16 条规则，默认启用 15 条：
+
+| 规则 | 严重度 | 查什么 |
+|---|---|---|
+| `ROOM_FIT` | error | 柜体是否放得进房间 |
+| `PANEL_MAX_LENGTH`、`PANEL_MAX_WIDTH` | error | 板件长边、短边是否超过大板尺寸 |
+| `PANEL_MIN_SIZE` | error | 板件短边是否过小 |
+| `SAW_KERF_MIN`、`TRIM_MARGIN_MIN` | error | 锯缝、修边余量是否过小 |
+| `DOOR_MIN_WIDTH` | error | 门宽是否过窄 |
+| `DOOR_HINGE_COUNT` | error | 铰链数量是否满足门高要求 |
+| `HOLE_MIN_EDGE_DISTANCE` | error | 孔边距是否过小 |
+| `EDGE_BAND_REQUIRED` | error | 外露边是否封边 |
+| `DRAWER_SLIDE_LENGTH` | error | 抽屉盒深是否超过滑轨长度 |
+| `DOOR_MAX_WEIGHT`、`SHELF_MAX_SPAN`、`HOLE_MAX_DEPTH_RATIO`、`SHEET_UTILIZATION_MIN` | warning | 门重、层板跨度、盲孔深度、板材利用率 |
+| `SIDE_PANEL_MIN_THICKNESS` | warning | 侧板厚度（默认停用） |
+
+### 排版模型
+
+两段式断头锯排版：先沿大板长度方向开条，再在条内横截出各件。
+
+- 余量：大板四边各留一圈，可用区为大板减去两倍余量。
+- 锯缝：条与条之间、件与件之间各留一道锯缝。
+- 纹理：顺纹板件保持长度方向沿大板长度方向；其余板件取较短边作为条宽。
+- 面积分解：板件面积 + 锯缝面积 + 余料面积 + 修边余量 = 大板面积。
+
+## 测试
+
+```bash
+pytest
+```
+
+共 123 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性，以及命令行端到端。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。
+
+## 当前边界
+
+- 排版是确定性的贪心算法，不保证最优。样例的板材利用率为 67% 到 80%。
+- 排版图只有 SVG，没有 DXF。
+- 柜体模型有限：板式柜，每个柜体最多两扇平开门，抽屉为内抽屉。
+- 不做结构强度和稳定性校核。报价费率全部来自输入。
+- `cutlist` 契约校验的是内存中的板件数据，`cutlist.csv` 是它的渲染。
+- 尚未接入 CI。
+
+## 新增行业
+
+见 [docs/ADDING-A-VERTICAL.md](docs/ADDING-A-VERTICAL.md)。

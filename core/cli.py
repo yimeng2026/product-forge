@@ -1,0 +1,122 @@
+"""命令行入口。
+
+    forge run INPUT --out DIR [--rules PACK] [--vertical NAME]
+    forge verify OUT_DIR [--input PATH] [--rules PACK]
+
+退出码：0 PASS；1 FAIL；2 NOT_VERIFIED；3 STALE；4 用法或输入错误。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Sequence
+
+from core import __version__
+from core.contracts import ContractRegistry
+from core.evidence import FAIL, NOT_VERIFIED, PASS, STALE, verify_output
+from core.pipeline import InputError, run_vertical
+from verticals import load_vertical
+
+EXIT_OK = 0
+EXIT_FAIL = 1
+EXIT_NOT_VERIFIED = 2
+EXIT_STALE = 3
+EXIT_USAGE = 4
+
+
+def _optional_path(value: str | None) -> Path | None:
+    return Path(value) if value else None
+
+
+def _run(args: argparse.Namespace) -> int:
+    input_path = Path(args.input)
+    try:
+        try:
+            design = json.loads(input_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise InputError(f"无法读取输入 {input_path}：{exc}") from exc
+        name = args.vertical or (design.get("vertical") if isinstance(design, dict) else None)
+        if not isinstance(name, str) or not name:
+            raise InputError("输入缺少 vertical 字段，请用 --vertical 指定")
+        vertical = load_vertical(name)
+        result = run_vertical(
+            vertical,
+            input_path,
+            Path(args.out),
+            rule_pack_path=_optional_path(args.rules),
+            design=design,
+        )
+    except (InputError, LookupError, OSError) as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    evidence = result.evidence
+    counts = evidence["summary"]
+    print(f"运行 {result.run_id} · 垂直 {vertical.name} {vertical.version}")
+    print(
+        f"判定 {result.verdict}"
+        f"（PASS {counts['PASS']} / FAIL {counts['FAIL']} / NOT_VERIFIED {counts['NOT_VERIFIED']} / SKIPPED {counts['SKIPPED']}）"
+    )
+    for check in evidence["checks"]:
+        if check["status"] in (FAIL, NOT_VERIFIED):
+            print(f"  [{check['status']}] {check['id']}: {check['message']}", file=sys.stderr)
+    print("产物：")
+    for artifact in result.artifacts:
+        print(f"  {artifact.path}")
+    print(f"证据：{result.evidence_path}")
+    if result.package_path:
+        print(f"交付包：{result.package_path}")
+    else:
+        print(f"未打包：{evidence['delivery']['reason']}")
+    return {PASS: EXIT_OK, FAIL: EXIT_FAIL, NOT_VERIFIED: EXIT_NOT_VERIFIED}[result.verdict]
+
+
+def _verify(args: argparse.Namespace) -> int:
+    registry = ContractRegistry.with_core_contracts()
+    report = verify_output(
+        Path(args.out_dir),
+        registry,
+        input_path=_optional_path(args.input),
+        rule_pack_path=_optional_path(args.rules),
+    )
+    if report.verdict is not None:
+        print(f"证据判定 {report.verdict} · 时效 {report.freshness} → 状态 {report.status}")
+    else:
+        print(f"状态 {report.status}")
+    for problem in report.problems:
+        print(f"  - {problem}", file=sys.stderr)
+    if report.status == PASS:
+        print("证据仍然有效。")
+    return {PASS: EXIT_OK, FAIL: EXIT_FAIL, NOT_VERIFIED: EXIT_NOT_VERIFIED, STALE: EXIT_STALE}.get(report.status, EXIT_USAGE)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="forge", description="product-forge：AI 产物 → 可验证、可交付产品")
+    parser.add_argument("--version", action="version", version=f"product-forge {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run_parser = sub.add_parser("run", help="运行垂直流水线，从输入生成全部产物、证据与交付包")
+    run_parser.add_argument("input", help="设计 JSON")
+    run_parser.add_argument("-o", "--out", required=True, help="输出目录")
+    run_parser.add_argument("--rules", help="规则包（.yaml/.json），缺省用垂直自带规则包")
+    run_parser.add_argument("--vertical", help="垂直名，缺省取输入的 vertical 字段")
+    run_parser.set_defaults(handler=_run)
+
+    verify_parser = sub.add_parser("verify", help="复核输出目录中的证据是否仍然有效")
+    verify_parser.add_argument("out_dir", help="forge run 的输出目录")
+    verify_parser.add_argument("--input", help="输入文件，缺省按证据记录的路径")
+    verify_parser.add_argument("--rules", help="规则包，缺省按证据记录的路径")
+    verify_parser.set_defaults(handler=_verify)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return args.handler(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

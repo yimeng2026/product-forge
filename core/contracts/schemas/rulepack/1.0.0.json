@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/rulepack/1.0.0",
+  "title": "规则包",
+  "description": "可版本化的规则集合。每条规则有 id、阈值、严重度、解释，可单独启停；评估逻辑由垂直提供。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "id", "version", "vertical", "title", "rules"],
+  "properties": {
+    "contract": { "const": "rulepack@1.0.0" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "vertical": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+    "title": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "severity", "enabled", "threshold", "explain"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,63}$" },
+        "title": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["error", "warning", "info"] },
+        "enabled": { "type": "boolean" },
+        "threshold": { "type": ["number", "boolean", "string", "object", "array", "null"] },
+        "unit": { "type": "string" },
+        "applies_to": { "type": "string" },
+        "explain": { "type": "string", "minLength": 10 }
+      }
+    }
+  }
+}
