@@ -1,5 +1,7 @@
 # product-forge
 
+[![CI](https://github.com/yimeng2026/product-forge/actions/workflows/ci.yml/badge.svg)](https://github.com/yimeng2026/product-forge/actions/workflows/ci.yml)
+
 把 AI 产物变成可验证、可交付产品的通用平台。
 
 AI 能快速生成设计、方案和代码，但生成物本身不可信：不知道它是否符合约束、能不能制造、算得对不对。product-forge 在 AI 产物和交付之间加了一层平台：
@@ -196,6 +198,8 @@ pytest
 
 共 123 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性，以及命令行端到端。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。
 
+CI 在 push 和 pull_request 到 `main` 时，用 Python 3.11 和 3.13 各跑一遍。
+
 ## 当前边界
 
 - 排版是确定性的贪心算法，不保证最优。样例的板材利用率为 67% 到 80%。
@@ -203,7 +207,7 @@ pytest
 - 柜体模型有限：板式柜，每个柜体最多两扇平开门，抽屉为内抽屉。
 - 不做结构强度和稳定性校核。报价费率全部来自输入。
 - `cutlist` 契约校验的是内存中的板件数据，`cutlist.csv` 是它的渲染。
-- 尚未接入 CI。
+- CI 只跑测试，没有发布流程。
 
 ## 新增行业
 
