@@ -126,7 +126,16 @@ def _artifacts_table(evidence: Mapping[str, Any]) -> str:
         [item["name"], item["role"], item["media_type"], item["bytes"], item["sha256"]]
         for item in evidence["artifacts"]
     ]
-    note = '<p class="note">本报告自身的摘要记录在 evidence.json 中；evidence.json 的摘要记录在 manifest.json 中。</p>'
+    # 证据、交付清单与交付包都在本报告写出之后才生成（它们要记录本报告的摘要），这里只能列文件名
+    delivery = evidence["delivery"]
+    rows.append(["evidence.json", "evidence", "application/json", "—", "本报告写出后生成"])
+    later = (("manifest.json", "manifest", "application/json"), ("delivery.zip", "package", "application/zip"))
+    for name, role, media_type in later:
+        if delivery["status"] == "PACKAGED":
+            rows.append([name, role, media_type, "—", "本报告写出后生成"])
+        else:
+            rows.append([name, role, media_type, "—", f"未生成：{delivery['reason']}"])
+    note = '<p class="note">本报告自身的摘要记录在 evidence.json 中；判定 PASS 时，evidence.json 的摘要记录在 manifest.json 中。</p>'
     return table(["文件", "角色", "类型", "字节", "sha256"], rows) + note
 
 

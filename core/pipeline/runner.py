@@ -332,6 +332,8 @@ def run_vertical(
         delivery=delivery_decision(verdict),
         verdict=verdict,
     )
+    # 先登记各阶段已有的产物，报告才能列出它们；报告本身写出后再登记进去
+    evidence.artifacts = [artifact.to_dict() for artifact in artifacts]
     report = render_report(title=f"{vertical.title}交付报告", evidence=evidence.to_dict(), sections=sections)
     artifacts.append(ctx.write_artifact(REPORT_NAME, "report", "text/html", report))
     evidence.artifacts = [artifact.to_dict() for artifact in artifacts]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -273,3 +274,29 @@ def test_pipeline_writes_one_dxf_per_sheet_and_records_them(sample_run, registry
 def test_svg_and_csv_outputs_are_unchanged(sample_run):
     assert sha256_file(sample_run.out_dir / "cutlist.csv") == CUTLIST_CSV_SHA256
     assert sha256_file(sample_run.out_dir / "nesting.svg") == NESTING_SVG_SHA256
+
+
+def _report_artifact_section(report_html: str) -> str:
+    return re.search(r'<section id="artifacts">.*?</section>', report_html, re.S).group(0)
+
+
+def test_report_artifact_list_is_complete_and_includes_dxf(sample_run, run_design):
+    section = _report_artifact_section((sample_run.out_dir / "report.html").read_text(encoding="utf-8"))
+    rows = re.findall(r"<tr><td>([^<]+)</td>", section)
+    assert rows, "产物清单不能为空"
+    recorded = {item["name"]: item["sha256"] for item in sample_run.evidence["artifacts"]}
+    # 各阶段产物逐个列出并带摘要，其后是报告写出后才生成的证据、清单与交付包
+    assert rows == [name for name in recorded if name != "report.html"] + ["evidence.json", "manifest.json", "delivery.zip"]
+    assert [name for name in rows if name.endswith(".dxf")] == [f"S{index}.dxf" for index in range(1, 14)]
+    for name in ("cutlist.csv", "nesting.svg", "S1.dxf"):
+        assert f"<td>{name}</td>" in section and f"<td>{recorded[name]}</td>" in section
+
+    # 未通过时同样列出证据，并标明清单与交付包没有生成
+    design = make_design()
+    design["room"]["height"] = 1500
+    failed = run_design(design)
+    assert failed.verdict == "FAIL"
+    failed_section = _report_artifact_section((failed.out_dir / "report.html").read_text(encoding="utf-8"))
+    failed_rows = re.findall(r"<tr><td>([^<]+)</td>", failed_section)
+    assert failed_rows[-3:] == ["evidence.json", "manifest.json", "delivery.zip"]
+    assert failed_section.count("未生成：判定为 FAIL，未生成交付包") == 2
