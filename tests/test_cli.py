@@ -37,6 +37,7 @@ def test_one_command_produces_all_artifacts(tmp_path):
         "nesting.svg",
         "quote.json",
         "quote.md",
+        "product.docx",
         "report.html",
         "evidence.json",
         "manifest.json",

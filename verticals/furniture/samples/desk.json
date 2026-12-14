@@ -1,0 +1,103 @@
+{
+  "contract": "design.furniture@1.0.0",
+  "vertical": "furniture",
+  "project": {
+    "name": "书房书桌",
+    "notes": "示例设计：左侧三抽屉柜加右侧膝部空间，各带台面，橡木纹。"
+  },
+  "room": {
+    "width": 3600,
+    "depth": 3000,
+    "height": 2800,
+    "unit": "mm"
+  },
+  "materials": [
+    {
+      "id": "M18_OAK",
+      "name": "18mm 橡木纹板",
+      "thickness": 18,
+      "sheet": { "length": 2440, "width": 1220 },
+      "grain": true,
+      "price_per_sheet": 215.0,
+      "density_kg_m3": 650
+    },
+    {
+      "id": "M5_WHITE",
+      "name": "5mm 白色背板",
+      "thickness": 5,
+      "sheet": { "length": 2440, "width": 1220 },
+      "grain": false,
+      "price_per_sheet": 60.0,
+      "density_kg_m3": 600
+    }
+  ],
+  "hardware": [
+    { "id": "HW_SLIDE_500", "role": "slide", "name": "三节缓冲滑轨 500", "unit": "副", "unit_price": 36.0, "slide_length": 500 },
+    { "id": "HW_HANDLE_96", "role": "handle", "name": "一字拉手 96", "unit": "只", "unit_price": 6.0, "hole_spacing": 96 },
+    { "id": "HW_CONN", "role": "connector", "name": "三合一连接件", "unit": "套", "unit_price": 0.8 }
+  ],
+  "edge_banding": {
+    "bands": [
+      { "id": "EB_2MM_OAK", "name": "2mm PVC 封边（橡木）", "thickness": 2.0, "price_per_m": 2.6 }
+    ],
+    "waste_rate": 0.1,
+    "defaults": {
+      "carcass_front": "EB_2MM_OAK",
+      "door": "EB_2MM_OAK"
+    }
+  },
+  "grain": {
+    "sheet_direction": "length",
+    "default_door": "horizontal",
+    "default_carcass": "length"
+  },
+  "process": {
+    "kerf": 4.0,
+    "trim": 8.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "cutting_per_part": 1.2,
+    "drilling_per_hole": 0.4,
+    "banding_per_m": 1.5,
+    "assembly_per_cabinet": 60.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.2,
+    "tax_rate": 0.13
+  },
+  "cabinets": [
+    {
+      "id": "C1",
+      "name": "抽屉柜",
+      "x": 0,
+      "z": 0,
+      "width": 450,
+      "depth": 600,
+      "height": 750,
+      "material": "M18_OAK",
+      "back_material": "M5_WHITE",
+      "carcass": {
+        "exposed_top": true
+      },
+      "drawers": [
+        { "id": "DR1", "front_height": 160, "box_height": 100, "box_depth": 500, "slide": "HW_SLIDE_500", "front_material": "M18_OAK", "grain": "horizontal" },
+        { "id": "DR2", "front_height": 200, "box_height": 140, "box_depth": 500, "slide": "HW_SLIDE_500", "front_material": "M18_OAK", "grain": "horizontal" },
+        { "id": "DR3", "front_height": 240, "box_height": 180, "box_depth": 500, "slide": "HW_SLIDE_500", "front_material": "M18_OAK", "grain": "horizontal" }
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "膝部柜",
+      "x": 450,
+      "z": 0,
+      "width": 1050,
+      "depth": 600,
+      "height": 750,
+      "material": "M18_OAK",
+      "back_material": "M5_WHITE",
+      "carcass": {
+        "exposed_top": true
+      }
+    }
+  ]
+}

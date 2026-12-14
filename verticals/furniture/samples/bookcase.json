@@ -1,0 +1,106 @@
+{
+  "contract": "design.furniture@1.0.0",
+  "vertical": "furniture",
+  "project": {
+    "name": "书房书柜",
+    "notes": "示例设计：两节胡桃木纹书柜，左节带双开门，右节开放。"
+  },
+  "room": {
+    "width": 3000,
+    "depth": 2400,
+    "height": 2600,
+    "unit": "mm"
+  },
+  "materials": [
+    {
+      "id": "M18_WALNUT",
+      "name": "18mm 胡桃木纹板",
+      "thickness": 18,
+      "sheet": { "length": 2440, "width": 1220 },
+      "grain": true,
+      "price_per_sheet": 238.0,
+      "density_kg_m3": 640
+    },
+    {
+      "id": "M5_WHITE",
+      "name": "5mm 白色背板",
+      "thickness": 5,
+      "sheet": { "length": 2440, "width": 1220 },
+      "grain": false,
+      "price_per_sheet": 60.0,
+      "density_kg_m3": 600
+    }
+  ],
+  "hardware": [
+    { "id": "HW_HINGE", "role": "hinge", "name": "阻尼铰链", "unit": "只", "unit_price": 6.5 },
+    { "id": "HW_PIN", "role": "shelf_pin", "name": "层板托", "unit": "粒", "unit_price": 0.3 },
+    { "id": "HW_CONN", "role": "connector", "name": "三合一连接件", "unit": "套", "unit_price": 0.8 },
+    { "id": "HW_LEG", "role": "leg", "name": "可调地脚", "unit": "只", "unit_price": 2.5 }
+  ],
+  "edge_banding": {
+    "bands": [
+      { "id": "EB_2MM_WALNUT", "name": "2mm PVC 封边（胡桃木）", "thickness": 2.0, "price_per_m": 2.8 }
+    ],
+    "waste_rate": 0.1,
+    "defaults": {
+      "carcass_front": "EB_2MM_WALNUT",
+      "shelf_front": "EB_2MM_WALNUT",
+      "door": "EB_2MM_WALNUT"
+    }
+  },
+  "grain": {
+    "sheet_direction": "length",
+    "default_door": "vertical",
+    "default_carcass": "length"
+  },
+  "process": {
+    "kerf": 4.0,
+    "trim": 8.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "cutting_per_part": 1.2,
+    "drilling_per_hole": 0.4,
+    "banding_per_m": 1.5,
+    "assembly_per_cabinet": 60.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.2,
+    "tax_rate": 0.13
+  },
+  "cabinets": [
+    {
+      "id": "C1",
+      "name": "左柜",
+      "x": 0,
+      "z": 0,
+      "width": 800,
+      "depth": 350,
+      "height": 2000,
+      "material": "M18_WALNUT",
+      "back_material": "M5_WHITE",
+      "carcass": {
+        "plinth_height": 80,
+        "shelf_count": 4
+      },
+      "doors": [
+        { "id": "D1", "hinge": "left", "grain": "vertical" },
+        { "id": "D2", "hinge": "right", "grain": "vertical" }
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "右柜",
+      "x": 800,
+      "z": 0,
+      "width": 800,
+      "depth": 350,
+      "height": 2000,
+      "material": "M18_WALNUT",
+      "back_material": "M5_WHITE",
+      "carcass": {
+        "plinth_height": 80,
+        "shelf_count": 5
+      }
+    }
+  ]
+}

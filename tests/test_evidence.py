@@ -82,6 +82,7 @@ def test_evidence_records_provenance(sample_run, registry, vertical):
         "nesting.svg",
         "quote.json",
         "quote.md",
+        "product.docx",
         "report.html",
     } | {f"S{index}.dxf" for index in range(1, 14)}
     for item in evidence["artifacts"]:

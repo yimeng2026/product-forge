@@ -8,11 +8,12 @@ from typing import Any, Mapping, Sequence
 
 from core.evidence import KIND_INVARIANT, failed, passed
 from core.geometry import check_inside_sheet, check_no_overlap, check_sheet_area_balance
-from core.pipeline import RunContext, Stage, StageOutput
+from core.pipeline import Document, RunContext, Stage, StageOutput
 from core.reporting import ReportSection
 from core.rules import Evaluator
 
 from .artifacts import render_cutlist_csv, render_nesting_svg, render_quote_md
+from .document import build_product_document
 from .checks import (
     check_cost_conservation,
     check_hardware_complete,
@@ -131,6 +132,10 @@ class FurnitureVertical:
 
     def report_sections(self, ctx: RunContext) -> Sequence[ReportSection]:
         return furniture_report_sections(ctx)
+
+    def document(self, ctx: RunContext, evidence: Mapping[str, Any]) -> Document:
+        """Word 交付文档（可选接口）：在判定之后、报告之前生成，随证据登记并进入交付包。"""
+        return build_product_document(ctx, evidence)
 
 
 def get_vertical() -> FurnitureVertical:
