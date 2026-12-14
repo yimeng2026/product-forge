@@ -178,6 +178,20 @@ def report_sections(ctx: RunContext) -> list[ReportSection]:
 
 `table` 会转义单元格内容；需要嵌入已转义的 HTML 时用 `core.reporting.RawHTML`。
 
+## 交付文档（可选）
+
+垂直可以实现 `document(ctx, evidence)`，在判定之后、报告之前生成一份随包交付的文档，例如 Word：
+
+```python
+from core.pipeline import Document, RunContext
+
+
+def document(ctx: RunContext, evidence: Mapping[str, Any]) -> Document | None:
+    return Document(name="product.docx", role="document", media_type="application/…", content=build_docx(ctx, evidence))
+```
+
+`evidence` 是判定后的证据快照，包含全部检查项和各阶段产物的摘要。返回的文档与其他产物一样登记进证据、清单和交付包。生成失败时门禁记 `gate:document` 未通过，整次运行判为 FAIL 且不打包；返回 `None` 表示不生成文档。
+
 ## 平台自动做的事
 
 - 校验输入契约和每个阶段的产物契约，记录为 `contract` 类检查。
@@ -194,4 +208,5 @@ def report_sections(ctx: RunContext) -> list[ReportSection]:
 - [ ] 每条规则的 `explain` 写清了理由。
 - [ ] 不变量覆盖：账目一致、几何不重叠、用料与金额守恒。
 - [ ] 样例输入能用一条 `forge run` 命令生成全部产物。
+- [ ] （可选）交付文档在判定后生成，生成失败时运行不会冒充通过。
 - [ ] 测试覆盖规则、分解、几何、守恒和证据时效性。

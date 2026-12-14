@@ -28,13 +28,16 @@ forge run verticals/furniture/samples/wardrobe.json --out out/wardrobe
 # 复核证据是否仍然有效
 forge verify out/wardrobe
 
+# 批量：处理目录下全部规格，每个产品一个子目录，并生成汇总索引
+forge batch verticals/furniture/samples --out out/batch
+
 # 测试
 pytest
 ```
 
-不安装也可以在仓库根目录直接运行 `python -m core.cli run ...`（需要已安装 `jsonschema` 和 `PyYAML`）。
+不安装也可以在仓库根目录直接运行 `python -m core.cli run ...`（需要已安装 `jsonschema`、`PyYAML`、`python-docx` 和 `Pillow`）。
 
-样例运行的结果：判定 PASS（32 项 PASS、1 项 SKIPPED），分解出 34 种板件共 45 件、217 个孔，排版用 13 张大板，报价总额 4,301.86 CNY。
+样例运行的结果：判定 PASS（32 项 PASS、1 项 SKIPPED），分解出 34 种板件共 45 件、217 个孔，排版用 13 张大板，报价总额 4,301.86 CNY。样例目录里另有书柜和书桌两套规格，`forge batch` 可以一次产出三套完整包。
 
 ### 产物
 
@@ -44,6 +47,7 @@ pytest
 | `nesting.json`、`nesting.svg` | 排版数据与排版图 |
 | `S1.dxf`、`S2.dxf` … | 每张大板一个 DXF：轮廓与孔位分层，毫米单位 |
 | `quote.json`、`quote.md` | 用料汇总与报价单 |
+| `product.docx` | Word 交付文档：封面、概览、示意图、板件清单、BOM、排版图、成本、证据、DXF 清单 |
 | `report.html` | 自包含的 HTML 报告，浏览器直接打开 |
 | `evidence.json` | 本次运行的证据 |
 | `manifest.json`、`delivery.zip` | 交付清单与交付包，仅判定 PASS 时生成 |
@@ -54,6 +58,7 @@ pytest
 |---|---|
 | `forge run INPUT --out DIR [--rules PACK] [--vertical NAME]` | 运行流水线并生成全部产物 |
 | `forge verify OUT_DIR [--input PATH] [--rules PACK]` | 复核输出目录中的证据 |
+| `forge batch SPECS_DIR --out DIR [--rules PACK] [--vertical NAME]` | 批量处理目录下的全部 JSON 规格 |
 
 | 退出码 | 含义 |
 |---|---|
@@ -62,6 +67,8 @@ pytest
 | 2 | NOT_VERIFIED |
 | 3 | STALE（仅 `verify`） |
 | 4 | 用法或输入错误 |
+
+`batch` 的退出码：0 全部成功；1 有运行出错或 FAIL；2 没有 FAIL 但有 NOT_VERIFIED。
 
 ## 证据语义
 
@@ -74,7 +81,7 @@ pytest
 | `code` | git commit、工作树是否有未提交改动、平台源码指纹 |
 | `created_at`、`run_id` | 运行时间（UTC）与运行编号 |
 | `checks` | 每项检查的 id、类型、状态、严重度、结论、实测值、阈值、解释 |
-| `artifacts` | 每个产物的 sha256 |
+| `artifacts` | 每个产物的 sha256，包括 `product.docx` 和每个 DXF |
 | `verdict` | 本次运行的判定 |
 | `freshness`、`stale` | 证据是否仍对应当前状态 |
 
@@ -210,24 +217,61 @@ AI 可生成的设计 JSON，尺寸单位为 mm：
 
 孔位坐标按板件自身的 (u, v) 映射到板件矩形上。DXF 画的是正面朝上的视图，板件的 (u, v) 如果本来是背面视图，会翻成正面视图。板件放不下编号时不标文字。
 
+### Word 交付文档
+
+每个交付包带一份 `product.docx`，A4 版式，内容依次为：
+
+1. 封面：项目名、生成时间、运行编号、判定、规则包、代码 commit。
+2. 产品概览：房间、柜体、板材、总量。
+3. 装配与板件示意图：全部柜体的正视图，标注“示意图，非渲染效果图”。
+4. 板件清单。
+5. BOM 表：板材、封边、五金。
+6. 排版图：每张大板一张，与 DXF 一一对应。
+7. 成本拆分：逐项明细与合计。
+8. 质量与证据摘要：判定、溯源信息、全部检查项。
+9. DXF 文件清单：文件名、大板、板材、尺寸、板件数、图层、sha256。
+
+图片用 Pillow 生成，PNG 格式，按 16 cm 宽插入，200 DPI。中文用系统里的中文字体绘制；找不到中文字体时运行直接失败（`gate:document` 记为未通过），不会输出方框。Linux 上需要先装字体，Debian/Ubuntu 执行 `apt-get install fonts-noto-cjk`；Windows 与 macOS 自带。
+
+`product.docx` 和其他产物一样登记在 `evidence.json` 的 `artifacts` 里并记录 sha256，也进入 `manifest.json` 和 `delivery.zip`。
+
 ## 测试
 
 ```bash
 pytest
 ```
 
-共 136 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性、DXF 导出、报告产物清单，以及命令行端到端。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。
+共 147 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性、DXF 导出、Word 交付文档、批量产出、报告产物清单，以及命令行端到端。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。测试需要系统里有中文字体，CI 会先安装 `fonts-noto-cjk`。
 
 CI 在 push 和 pull_request 到 `main` 时，用 Python 3.11 和 3.13 各跑一遍。
+
+## 批量产出
+
+```bash
+forge batch verticals/furniture/samples --out out/batch
+```
+
+处理目录下全部 `*.json` 规格，每个产品一个子目录（以规格文件名命名），最后写出汇总索引：
+
+- `index.json`：每个产品的规格、项目名、判定、是否打包、文件数、报价、错误。
+- `index.html`：同一份内容的网页版，带报告、Word、交付包的入口链接。
+
+单个规格失败（读不了、运行出错、判定不是 PASS）不影响其他规格。命令最后打印汇总，退出码见上文。
+
+## 定时产出
+
+`.github/workflows/produce.yml` 每天 01:00 UTC（北京时间 09:00）定时运行，也可以在 GitHub 上手动触发。它用 Python 3.13 安装平台、运行 `forge batch`，把 `out/batch` 上传为 Actions artifact。`out/` 在 `.gitignore` 里，不会提交进仓库。
 
 ## 当前边界
 
 - 排版是确定性的贪心算法，不保证最优。样例的板材利用率为 67% 到 80%。
 - DXF 只画轮廓、孔位和编号，不含刀路、封边和纹理方向。
+- Word 文档里的图是示意图，不是渲染效果图。
+- 书柜和书桌两个样例各带板材利用率告警（warning），不阻断交付。
 - 柜体模型有限：板式柜，每个柜体最多两扇平开门，抽屉为内抽屉。
 - 不做结构强度和稳定性校核。报价费率全部来自输入。
 - `cutlist` 契约校验的是内存中的板件数据，`cutlist.csv` 是它的渲染。
-- CI 只跑测试，没有发布流程。
+- CI 跑测试，produce 工作流定时跑批量产出，没有发布流程。
 
 ## 新增行业
 
