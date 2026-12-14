@@ -139,6 +139,17 @@ def _artifacts_table(evidence: Mapping[str, Any]) -> str:
     return table(["文件", "角色", "类型", "字节", "sha256"], rows) + note
 
 
+def page(title: str, body: str) -> str:
+    """带平台样式的独立 HTML 页面（自包含，无外部资源）。"""
+    return (
+        "<!doctype html>\n"
+        '<html lang="zh-CN"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>{escape(title)}</title><style>{_CSS}</style></head>"
+        f"<body><main>{body}</main></body></html>\n"
+    )
+
+
 def render_report(*, title: str, evidence: Mapping[str, Any], sections: Sequence[ReportSection]) -> str:
     status = "STALE" if evidence.get("freshness") != "FRESH" else evidence["verdict"]
     summary = evidence["summary"]
@@ -154,10 +165,4 @@ def render_report(*, title: str, evidence: Mapping[str, Any], sections: Sequence
         blocks.append(f'<section id="{escape(section.id)}"><h2>{escape(section.title)}</h2>{section.html}</section>')
     blocks.append(f'<section id="evidence"><h2>证据明细</h2>{_checks_table(evidence)}</section>')
     blocks.append(f'<section id="artifacts"><h2>产物清单</h2>{_artifacts_table(evidence)}</section>')
-    return (
-        "<!doctype html>\n"
-        '<html lang="zh-CN"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{escape(title)}</title><style>{_CSS}</style></head>"
-        f'<body><main>{"".join(blocks)}</main></body></html>\n'
-    )
+    return page(title, "".join(blocks))

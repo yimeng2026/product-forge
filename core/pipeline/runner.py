@@ -67,6 +67,16 @@ class Artifact:
         }
 
 
+@dataclass(frozen=True)
+class Document:
+    """垂直额外生成的交付文档（如 Word）。随证据登记，并进入交付包。"""
+
+    name: str
+    role: str
+    media_type: str
+    content: bytes
+
+
 class RunContext:
     """阶段运行时拿到的上下文：输入、规则包、输出目录与前序阶段的产物。"""
 
@@ -306,7 +316,7 @@ def run_vertical(
     except Exception as exc:
         checks.append(failed("gate:report", KIND_GATE, f"报告章节生成异常：{type(exc).__name__}: {exc}"))
 
-    # 5. 证据、报告
+    # 5. 证据、交付文档、报告
     verdict = compute_verdict(checks)
     evidence = Evidence(
         run_id=run_id,
@@ -332,8 +342,23 @@ def run_vertical(
         delivery=delivery_decision(verdict),
         verdict=verdict,
     )
-    # 先登记各阶段已有的产物，报告才能列出它们；报告本身写出后再登记进去
+    # 先登记各阶段已有的产物，后续生成的文档与报告才能列出它们
     evidence.artifacts = [artifact.to_dict() for artifact in artifacts]
+
+    # 交付文档由垂直按需提供（Vertical.document，可选）；生成失败记为未通过
+    builder = getattr(vertical, "document", None)
+    if builder is not None:
+        try:
+            document = builder(ctx, evidence.to_dict())
+        except Exception as exc:
+            checks.append(failed("gate:document", KIND_GATE, f"交付文档生成异常：{type(exc).__name__}: {exc}"))
+        else:
+            if document is not None:
+                artifacts.append(ctx.write_artifact(document.name, document.role, document.media_type, document.content))
+    evidence.verdict = compute_verdict(checks)
+    evidence.delivery = delivery_decision(evidence.verdict)
+    evidence.artifacts = [artifact.to_dict() for artifact in artifacts]
+
     report = render_report(title=f"{vertical.title}交付报告", evidence=evidence.to_dict(), sections=sections)
     artifacts.append(ctx.write_artifact(REPORT_NAME, "report", "text/html", report))
     evidence.artifacts = [artifact.to_dict() for artifact in artifacts]
@@ -343,13 +368,13 @@ def run_vertical(
     # 6. 交付打包：只有 PASS 才打包
     manifest_path: Path | None = None
     package_path: Path | None = None
-    if verdict == PASS:
+    if evidence.verdict == PASS:
         request = PackageRequest(
             out_dir=out_dir,
             run_id=run_id,
             created_at=created_at,
             vertical=evidence.vertical,
-            verdict=verdict,
+            verdict=evidence.verdict,
             evidence_name=evidence_path.name,
             evidence_sha256=sha256_bytes(evidence_path.read_bytes()),
             evidence_bytes=evidence_path.stat().st_size,

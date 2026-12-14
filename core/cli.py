@@ -2,8 +2,10 @@
 
     forge run INPUT --out DIR [--rules PACK] [--vertical NAME]
     forge verify OUT_DIR [--input PATH] [--rules PACK]
+    forge batch SPECS_DIR --out DIR [--rules PACK] [--vertical NAME]
 
 退出码：0 PASS；1 FAIL；2 NOT_VERIFIED；3 STALE；4 用法或输入错误。
+batch 的退出码：0 全部成功；1 有运行出错或 FAIL；2 没有 FAIL 但有 NOT_VERIFIED。
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from typing import Sequence
 from core import __version__
 from core.contracts import ContractRegistry
 from core.evidence import FAIL, NOT_VERIFIED, PASS, STALE, verify_output
-from core.pipeline import InputError, run_vertical
+from core.pipeline import InputError, run_batch, run_vertical
 from verticals import load_vertical
 
 EXIT_OK = 0
@@ -93,6 +95,26 @@ def _verify(args: argparse.Namespace) -> int:
     return {PASS: EXIT_OK, FAIL: EXIT_FAIL, NOT_VERIFIED: EXIT_NOT_VERIFIED, STALE: EXIT_STALE}.get(report.status, EXIT_USAGE)
 
 
+def _batch(args: argparse.Namespace) -> int:
+    try:
+        result = run_batch(
+            Path(args.specs_dir),
+            Path(args.out),
+            rule_pack_path=_optional_path(args.rules),
+            vertical_name=args.vertical,
+        )
+    except (InputError, OSError) as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return EXIT_USAGE
+    for item in result.items:
+        status = "ERROR" if item.error else item.verdict
+        line = f"[{status}] {item.spec} → {item.out_dir}（{item.files} 个文件）"
+        print(line + (f"：{item.error}" if item.error else ""))
+    print(f"汇总：共 {len(result.items)} 个，成功 {len(result.items) - len(result.failures)} 个，失败 {len(result.failures)} 个")
+    print(f"索引：{result.index_path}")
+    return result.exit_code
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="forge", description="product-forge：AI 产物 → 可验证、可交付产品")
     parser.add_argument("--version", action="version", version=f"product-forge {__version__}")
@@ -110,6 +132,13 @@ def build_parser() -> argparse.ArgumentParser:
     verify_parser.add_argument("--input", help="输入文件，缺省按证据记录的路径")
     verify_parser.add_argument("--rules", help="规则包，缺省按证据记录的路径")
     verify_parser.set_defaults(handler=_verify)
+
+    batch_parser = sub.add_parser("batch", help="批量处理目录下的全部 JSON 规格，每个产品一个子目录，并生成汇总索引")
+    batch_parser.add_argument("specs_dir", help="规格目录（处理其中全部 *.json）")
+    batch_parser.add_argument("-o", "--out", required=True, help="输出目录")
+    batch_parser.add_argument("--rules", help="规则包（.yaml/.json），缺省用垂直自带规则包")
+    batch_parser.add_argument("--vertical", help="垂直名，缺省取各输入的 vertical 字段")
+    batch_parser.set_defaults(handler=_batch)
     return parser
 
 
