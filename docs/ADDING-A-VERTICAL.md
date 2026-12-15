@@ -111,9 +111,21 @@ STAGES = [
 | `core.fab.nesting` | 把矩形件的排版输入交给 `GuillotineNester`，并把结果转成报告/图片共用的字典 |
 | `core.fab.svg` | 排版的 SVG 总览 |
 
-`core.fab.nesting.to_dict` 需要传入本垂直的契约 id（会写进 `contract` 字段），排版间距在两个新垂直里叫 `spacing_mm`，转换后要把 `kerf_mm` 改名。
+`core.fab.nesting.to_dict` 需要传入本垂直的契约 id（会写进 `contract` 字段）。钣金、石材、标识、包装四个垂直把排版间距叫 `spacing_mm`，转换后要把 `kerf_mm` 改名。
 
 家具垂直早于 `core.fab` 实现，自带一套渲染代码；新垂直请复用 `core.fab`，不要再复制一份。
+
+### 可参考的垂直
+
+| 垂直 | 适合参考的部分 |
+|---|---|
+| `verticals/furniture` | 板件分解、开孔、封边、板材排版与 HTML 报告 |
+| `verticals/sheetmetal` | 折弯展开、孔位平移到展开坐标、CUT/BEND/HOLES 分层 |
+| `verticals/stone` | 面积与边缘米数计价、开孔边距、CUT/EDGE/HOLE 分层 |
+| `verticals/signage` | 折弯余量与扣除、雕刻/UV/LED 槽、CUT/ENGRAVE/HOLES/LABEL 分层 |
+| `verticals/packaging` | 多品类展开（RSC/盘式/平面/展架/信封）、压痕线、CUT/CREASE/PRINT/LABEL 分层 |
+
+标识与包装都是“输入尺寸 → 展开图 → 排版 → 按面积/米数/工时报价”的闭环，新增类似行业时可以直接照这两个垂直的结构写：`model.py` 放材料与单件，`process.py` 只做一次展开计算，`nesting.py`、`costing.py`、`rules.py`、`checks.py`、`dxf.py`、`document.py`、`generator.py` 各自复用同一份展开结果。
 
 ## 规则包
 

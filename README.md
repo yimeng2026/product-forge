@@ -9,7 +9,7 @@ AI 能快速生成设计、方案和代码，但生成物本身不可信：不�
 - **语义契约**：输入和每一步产物都用带版本的 JSON Schema 约束。
 - **可版本化规则包**：每条规则有 id、阈值、严重度、解释，可以单独启停。
 - **证据与门禁**：每次运行生成 `evidence.json`；没验证的记 NOT_VERIFIED，过期的记 STALE，只有判定通过才打包交付。
-- **行业垂直**：把平台能力落到具体行业。目前有三个：板式家具（`verticals/furniture`）、钣金（`verticals/sheetmetal`）、石材/玻璃（`verticals/stone`），都跑通了端到端闭环。
+- **行业垂直**：把平台能力落到具体行业。目前有五个：板式家具（`verticals/furniture`）、钣金（`verticals/sheetmetal`）、石材/玻璃（`verticals/stone`）、标识/亚克力（`verticals/signage`）、包装/纸箱（`verticals/packaging`），都跑通了端到端闭环。
 
 仓库是 monorepo：`core/` 放平台能力，`verticals/<行业>/` 放行业垂直。设计思路借鉴了 ai-revit-refactored 的“单一几何真相”和“证据门禁”，代码为独立实现。
 
@@ -43,6 +43,13 @@ forge generate --vertical stone --count 50 --seed 20261216 --out out/cross
 forge batch out/cross --out out/cross-out --jobs 4
 forge catalog out/cross-out
 forge pack-docs out/cross-out --out out/cross-out/product-docs-100-crossindustry.zip
+
+# 标识 50 + 包装 50：固定种子 20261218，一次批量 100 个全部 PASS
+forge generate --vertical signage --count 50 --seed 20261218 --out out/sigpack-specs
+forge generate --vertical packaging --count 50 --seed 20261218 --out out/sigpack-specs
+forge batch out/sigpack-specs --out out/sigpack --jobs 4
+forge catalog out/sigpack
+forge pack-docs out/sigpack --out out/sigpack/product-docs-100-signage-packaging.zip
 
 # 测试
 pytest
@@ -172,6 +179,18 @@ verticals/
     model.py、process.py   面积、边缘米数、开孔、倒角
     costing.py             面积 + 边缘米数 + 开孔个数 + 切割工时
     dxf.py                 CUT / EDGE / HOLE / LABEL 四层
+  signage/                 标识/亚克力（发光字、灯箱、导视牌等）
+    contracts/             设计、单件清单、排版、报价四个契约
+    rules/                 规则包 signage-dfm.yaml
+    model.py、process.py   折弯展开（折弯余量/扣除）、孔位、雕刻、UV、LED 槽
+    costing.py             材料面积 + 切割/雕刻工时 + UV 面积 + LED 数量 + 折弯/粘接工时
+    dxf.py                 CUT / ENGRAVE / HOLES / LABEL 四层
+  packaging/               包装/纸箱（纸箱、彩盒、手提袋等）
+    contracts/             设计、展开清单、排版、报价四个契约
+    rules/                 规则包 packaging-dfm.yaml
+    model.py、process.py   RSC/盘式/平面/展架/信封展开、压痕线、刀线与承重
+    costing.py             纸板张数 + 印刷面积与色数 + 模切/压痕工时 + 粘箱工时
+    dxf.py                 CUT / CREASE / PRINT / LABEL 四层
 docs/ADDING-A-VERTICAL.md  新增行业的接口与规则包写法
 tests/                     测试
 ```
@@ -320,13 +339,78 @@ DXF 同样为 R12、毫米单位，四个图层：`CUT`（外轮廓）、`EDGE`�
 
 `verticals/stone/samples/countertop.json` 是一个台面样例。生成器覆盖 10 个品类（台面、浴室台、桌面、墙面、楼梯踏步、窗台、吧台、地砖、柱面、标识板），同样在生成时用真实规则包自检，开孔位置用拒绝采样保证边距与间距。
 
+## 标识/亚克力垂直
+
+输入契约 `design.signage@1.0.0`：材料（亚克力 3/5/8/10 mm、PVC 5/10 mm、铝塑板 3 mm、不锈钢 1.0/1.2 mm，板材尺寸与每平方米单价）、单件（主面宽高、字高与笔画、雕刻深度与路径长度、UV 面积、粘接长度、折弯翻边、圆孔、LED 槽）、工艺参数（激光割缝、排版间距、边料、切割/雕刻速度、UV 效率、折弯/粘接/LED 工时）与计价参数。
+
+### 展开计算
+
+90° 折弯按中性层系数 K=0.5 计算：
+
+- 折弯余量 `BA = θ·(R + 0.5T)`，θ 用弧度
+- 外补偿 `OSSB = R + T`
+- 折弯扣除 `BD = 2·OSSB − BA`
+- 展开尺寸 = 主面尺寸 + Σ(翻边高 − BD)
+
+折弯线画在距该侧展开边 `h − OSSB` 的位置；孔位按主面偏移平移到展开图坐标。折弯高度必须大于 `R + T`，否则折弯线会落到展开图外。
+
+### 阶段与产物
+
+| 阶段 | 产物 |
+|---|---|
+| `decompose` 拆图与清单 | `cutlist.csv`（材料、板厚、展开尺寸、字高/笔画、雕刻深度、UV 面积、LED、粘接、单重）、每个单件一张 `P1.dxf`… |
+| `nest` 排版 | `nesting.json`、`nesting.svg`（展开件排在 2440×1220 或 2500×1250 的板材上） |
+| `cost` 用料与报价 | `quote.json`、`quote.md`（材料面积、切割/雕刻工时、UV 面积、LED 数量、折弯与粘接工时） |
+
+DXF 为 AutoCAD R12、毫米单位，四个图层：`CUT`（展开轮廓）、`ENGRAVE`（雕刻区与 LED 槽）、`HOLES`（挂孔）、`LABEL`（编号与规格）。
+
+规则包 `signage-dfm.yaml` 共 12 条：展开尺寸放得进板材、板厚为常备规格、最小字高、最小笔画宽度、孔边距、挂孔直径下限、雕刻深度不切穿、折弯半径下限、材料与工艺兼容、LED 槽宽深、排版间距范围、激光割缝范围，全部是 error 级可算判据。
+
+### 样例与生成器
+
+`verticals/signage/samples/lightbox.json` 是一个灯箱样例。生成器覆盖 10 个品类（发光字、灯箱、导视牌、门牌、展板、亚克力展示架、标识牌、字牌、台卡、吊牌），每个候选规格都用真实规则包自检，只有无 error 级失败才输出。
+
+## 包装/纸箱垂直
+
+输入契约 `design.packaging@1.0.0`：纸板（瓦楞 B/C/E 楞、牛皮纸、白卡纸、双铜纸，克重、厚度、纸板尺寸、每张价格）、单件（成品宽深高、粘口、摇盖/封口边、出血、压痕宽度、印刷色数与面积、堆码载荷）、工艺参数（模切刀缝、排版间距、边料、模切/压痕速度、印刷效率、粘箱工时）与计价参数。
+
+### 展开计算
+
+按品类推导展开图与压痕线：
+
+| 品类 | 展开尺寸 | 压痕 |
+|---|---|---|
+| 纸箱、彩盒、手提袋、卡盒 | `2(W+D)+粘口` × `H+2 摇盖` | 4 条竖压痕 + 2 条横压痕 |
+| 展示盒、托盘 | `W+2D` × `H+2D` | 2 条竖压痕 + 2 条横压痕 |
+| 标签、内衬 | `W` × `H` | 无 |
+| 纸展架 | `W` × `H+封口边` | 1 条横压痕 |
+| 信封 | `W+2 封口边` × `H+封口边` | 2 竖 + 1 横 |
+
+刀线长度按展开图周长计；压痕长度按每条压痕的实际长度累加；单重 = 展开面积 × 克重。承重用边压强度估算：`ECT × 箱底周长 × 0.04`，换算为 kg。
+
+### 阶段与产物
+
+| 阶段 | 产物 |
+|---|---|
+| `decompose` 展开与清单 | `cutlist.csv`（纸种、楞型、克重、展开尺寸、压痕数、刀线长、粘口、印刷、单重、承重）、每个单件一张 `P1.dxf`… |
+| `nest` 排版 | `nesting.json`、`nesting.svg`（展开件排在 2400×1200 瓦楞纸板或 1000×700 卡纸上） |
+| `cost` 用料与报价 | `quote.json`、`quote.md`（纸板张数、印刷面积与色数、模切/压痕工时、粘箱工时、制版调机） |
+
+DXF 为 AutoCAD R12、毫米单位，四个图层：`CUT`（展开轮廓）、`CREASE`（压痕线）、`PRINT`（印刷区域）、`LABEL`（编号与纸板规格）。
+
+规则包 `packaging-dfm.yaml` 共 12 条：展开尺寸放得进纸板、纸厚范围、克重范围、压痕间距、压痕宽度与纸厚匹配、模切刀缝、印刷出血、粘口宽度、楞型与品类匹配、堆码载荷不超过楞型承重、印刷面积不超过展开面积、排版间距范围，全部是 error 级可算判据。
+
+### 样例与生成器
+
+`verticals/packaging/samples/carton.json` 是一个纸箱样例。生成器覆盖 10 个品类（纸箱、彩盒、手提袋、展示盒、标签、内衬、托盘、纸展架、信封、卡盒），同样在生成时用真实规则包自检，堆码载荷按楞型承重上限反算。
+
 ## 测试
 
 ```bash
 pytest
 ```
 
-共 162 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性、DXF 导出、Word 交付文档、批量产出、报告产物清单、规格生成器（数量、品类分布、确定性）、100 个规格批量全部通过、总目录与文档打包，以及命令行端到端。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。测试需要系统里有中文字体，CI 会先安装 `fonts-noto-cjk`。
+共 235 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性、DXF 导出、Word 交付文档、批量产出、报告产物清单、规格生成器（数量、品类分布、确定性）、100 个规格批量全部通过、总目录与文档打包，以及命令行端到端。新增的标识与包装两个垂直各有独立的规则、展开、BOM、报价、DXF、Word 测试，并有一组 50+50 共 100 个规格的批量测试（种子 `20261218`）验证全部 PASS。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。测试需要系统里有中文字体，CI 会先安装 `fonts-noto-cjk`。
 
 CI 在 push 和 pull_request 到 `main` 时，用 Python 3.11 和 3.13 各跑一遍。
 
@@ -343,7 +427,7 @@ forge batch verticals/furniture/samples --out out/batch
 
 单个规格失败（读不了、运行出错、判定不是 PASS）不影响其他规格。命令最后打印汇总，退出码见上文。
 
-`--jobs N` 用 N 个进程并行处理。每个产品的输出只取决于它的输入，汇总按规格文件名排序，并行与串行的结果一致。100 个规格在 4 个进程下约 20 秒，串行约 1 分钟。
+`--jobs N` 用 N 个进程并行处理。每个产品的输出只取决于它的输入，汇总按规格文件名排序，并行与串行的结果一致。100 个规格在 4 个进程下约 30 秒，串行约 1 分钟。
 
 ### 规格生成器
 
@@ -401,6 +485,8 @@ forge pack-docs out/batch --out "out/batch/product-docs-$SEED.zip"
 - 柜体模型有限：板式柜，每个柜体最多两扇平开门，抽屉为内抽屉。
 - 钣金只做单件展开，不做焊接组件的装配约束；腰形孔在 DXF 里画成矩形轮廓。
 - 石材/玻璃按矩形单件计算，不支持异形（圆弧、多边形）轮廓；边缘造型按米计价，不区分造型的加工道次。
+- 标识件按矩形主面 + 四边单条折弯展开，不支持多道折弯、圆弧边和异形切割；UV 面积与雕刻路径长度由输入给出，不做排版优化。
+- 纸制品只覆盖 10 种展开方式，不支持异形模切、自动拼版与糊盒机折合仿真；承重是按边压强度的简化估算，不做堆码试验。
 - 不做结构强度和稳定性校核。报价费率全部来自输入。
 - `cutlist` 契约校验的是内存中的板件/单件数据，`cutlist.csv` 是它的渲染。
 - CI 跑测试；produce 工作流手动触发，按种子批量产出。没有发布流程。
