@@ -130,8 +130,10 @@ STAGES = [
 | `verticals/labfurniture` | 台面与柜体双材料、水电孔、水槽、通风柜面风速与管道风速、层板承重、CUT/EDGE/HOLES/LABEL 分层 |
 | `verticals/flooring` | 片数与损耗反算、企口/锁扣与板厚比例、含水率与耐磨层、拼花长宽比、CUT/GROOVE/EDGE/LABEL 分层 |
 | `verticals/exhibition` | 多材料用量（板材/型材/亚克力/喷绘/LED）、拆装模块、连接件与防火等级、灯箱功率/温升、地台挠度、CUT/HOLES/LABEL 分层 |
+| `verticals/officefurniture` | 板材+钢件+布艺+型材混合拆件、桌下净空、32 mm 系统孔、层板承载、防倾倒、CUT/EDGE/HOLES/LABEL 分层 |
+| `verticals/hospitalityfurniture` | 板件/饰面/人造石/不锈钢多材料部件、贴面面积、盆孔防水、行李架简支梁挠度、阻燃与耐磨、CUT/EDGE/HOLES/LABEL 分层 |
 
-标识、包装、木门、金属吊顶、电气成套、实验室家具、地板与展陈都是“输入尺寸 → 展开图 → 排版 → 按面积/米数/工时报价”的闭环，新增类似行业时可以直接照这几个垂直的结构写：`model.py` 放材料与单件，`process.py` 只做一次展开计算，`nesting.py`、`costing.py`、`rules.py`、`checks.py`、`dxf.py`、`document.py`、`generator.py` 各自复用同一份展开结果。如果一个单件由多块下料部件组成（例如门套的两根立梃加一根上槛，或配电柜的前门/侧板/顶底板/安装板），在 `model.py` 里用 `Part` 表示，并让排版、DXF 与校验都遍历 `parts`；如果一个单件用多种材料（例如实验室家具的台面与柜体、展台的木板/型材/亚克力/喷绘/LED），让 `Part` 记住 `material_id` 或按材料建 `Usage`，排版按材料分板、报价按材料分行。
+标识、包装、木门、金属吊顶、电气成套、实验室家具、地板、展陈、办公家具与酒店家具都是“输入尺寸 → 展开图 → 排版 → 按面积/米数/工时报价”的闭环，新增类似行业时可以直接照这几个垂直的结构写：`model.py` 放材料与单件，`process.py` 只做一次展开计算，`nesting.py`、`costing.py`、`rules.py`、`checks.py`、`dxf.py`、`document.py`、`generator.py` 各自复用同一份展开结果。如果一个单件由多块下料部件组成（例如门套的两根立梃加一根上槛，或配电柜的前门/侧板/顶底板/安装板），在 `model.py` 里用 `Part` 表示，并让排版、DXF 与校验都遍历 `parts`；如果一个单件用多种材料（例如实验室家具的台面与柜体、展台的木板/型材/亚克力/喷绘/LED、办公家具的板材/钢件/布艺），让 `Part` 记住 `material_id` 或按材料建 `Usage`，排版按材料分板、报价按材料分行。
 
 ## 规则包
 
