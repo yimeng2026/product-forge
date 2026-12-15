@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.stone/1.0.0",
+  "title": "石材/玻璃单件清单",
+  "description": "每个单件的材料、厚度、尺寸、面积、边缘造型与磨边米数、开孔、倒角与重量。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "pieces"],
+  "properties": {
+    "contract": { "const": "cutlist.stone@1.0.0" },
+    "pieces": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/piece" } }
+  },
+  "$defs": {
+    "piece": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "piece_id", "name", "category", "material_id", "kind", "thickness_mm", "quantity",
+        "width_mm", "height_mm", "area_m2", "weight_kg", "edge_profile", "profiled_edges",
+        "profiled_length_mm", "chamfer_length_mm", "chamfers", "cutouts", "holes",
+        "cut_length_mm", "openings_area_m2"
+      ],
+      "properties": {
+        "piece_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string" },
+        "material_id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["granite", "marble", "quartz", "glass"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_profile": { "enum": ["flat", "polished", "bevel", "bullnose", "ogee"] },
+        "profiled_edges": { "type": "array", "items": { "enum": ["L1", "L2", "W1", "W2"] } },
+        "profiled_length_mm": { "type": "number", "minimum": 0 },
+        "chamfer_length_mm": { "type": "number", "minimum": 0 },
+        "chamfers": { "type": "array", "items": { "$ref": "#/$defs/chamfer" } },
+        "cutouts": { "type": "array", "items": { "$ref": "#/$defs/cutout" } },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } },
+        "cut_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "openings_area_m2": { "type": "number", "minimum": 0 }
+      }
+    },
+    "chamfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "edge", "size_mm", "length_mm"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "edge": { "enum": ["L1", "L2", "W1", "W2"] },
+        "size_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "cutout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "x_mm", "y_mm", "width_mm", "height_mm"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["sink", "hob", "socket"] },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "x_mm", "y_mm", "diameter_mm"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    }
+  }
+}

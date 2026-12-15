@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/design.stone/1.0.0",
+  "title": "石材/玻璃设计输入",
+  "description": "AI 可生成的石材/玻璃件设计：材料类型与厚度、单件尺寸、边缘造型、磨边边、倒角、开孔，以及加工与计价参数。尺寸单位 mm。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "vertical", "project", "process", "pricing", "materials", "pieces"],
+  "properties": {
+    "contract": { "const": "design.stone@1.0.0" },
+    "vertical": { "const": "stone" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blade_kerf_mm", "spacing_mm", "trim_mm", "cut_speed_m_per_min", "polish_minutes_per_m", "chamfer_minutes_per_m"],
+      "properties": {
+        "blade_kerf_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "spacing_mm": { "type": "number", "minimum": 0 },
+        "trim_mm": { "type": "number", "minimum": 0 },
+        "cut_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "polish_minutes_per_m": { "type": "number", "exclusiveMinimum": 0 },
+        "chamfer_minutes_per_m": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["currency", "labor_rate_per_hour", "edge_price_per_m", "cutout_price", "hole_price", "chamfer_per_m", "setup_per_piece", "overhead_rate", "margin_rate", "tax_rate"],
+      "properties": {
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_price_per_m": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["flat", "polished", "bevel", "bullnose", "ogee"],
+          "properties": {
+            "flat": { "type": "number", "minimum": 0 },
+            "polished": { "type": "number", "minimum": 0 },
+            "bevel": { "type": "number", "minimum": 0 },
+            "bullnose": { "type": "number", "minimum": 0 },
+            "ogee": { "type": "number", "minimum": 0 }
+          }
+        },
+        "cutout_price": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sink", "hob", "socket"],
+          "properties": {
+            "sink": { "type": "number", "minimum": 0 },
+            "hob": { "type": "number", "minimum": 0 },
+            "socket": { "type": "number", "minimum": 0 }
+          }
+        },
+        "hole_price": { "type": "number", "minimum": 0 },
+        "chamfer_per_m": { "type": "number", "minimum": 0 },
+        "setup_per_piece": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "pieces": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/piece" } }
+  },
+  "$defs": {
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "thickness", "sheet", "price_per_m2"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["granite", "marble", "quartz", "glass"] },
+        "thickness": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "width"],
+          "properties": {
+            "length": { "$ref": "#/$defs/positive" },
+            "width": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "price_per_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "density_kg_m3": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "piece": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "category", "material", "quantity", "width_mm", "height_mm", "edge_profile", "profiled_edges"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "material": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "edge_profile": { "enum": ["flat", "polished", "bevel", "bullnose", "ogee"] },
+        "profiled_edges": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["L1", "L2", "W1", "W2"] }
+        },
+        "chamfers": { "type": "array", "items": { "$ref": "#/$defs/chamfer" } },
+        "cutouts": { "type": "array", "items": { "$ref": "#/$defs/cutout" } },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } }
+      }
+    },
+    "chamfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "edge", "size_mm"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "edge": { "enum": ["L1", "L2", "W1", "W2"] },
+        "size_mm": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "cutout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "x_mm", "y_mm", "width_mm", "height_mm", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "kind": { "enum": ["sink", "hob", "socket"] }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "x_mm", "y_mm", "diameter_mm"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "$ref": "#/$defs/positive" }
+      }
+    }
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "contract": "design.stone@1.0.0",
+  "vertical": "stone",
+  "project": {
+    "name": "台面 01",
+    "notes": "由 forge generate 按固定种子生成"
+  },
+  "process": {
+    "blade_kerf_mm": 5.0,
+    "spacing_mm": 13.4,
+    "trim_mm": 15.0,
+    "cut_speed_m_per_min": 2.5,
+    "polish_minutes_per_m": 3.0,
+    "chamfer_minutes_per_m": 1.2
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 90.0,
+    "edge_price_per_m": {
+      "flat": 25.0,
+      "polished": 60.0,
+      "bevel": 90.0,
+      "bullnose": 120.0,
+      "ogee": 150.0
+    },
+    "cutout_price": {
+      "sink": 80.0,
+      "hob": 60.0,
+      "socket": 25.0
+    },
+    "hole_price": 15.0,
+    "chamfer_per_m": 40.0,
+    "setup_per_piece": 20.0,
+    "overhead_rate": 0.09,
+    "margin_rate": 0.14,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "quartz-20",
+      "name": "石英石 20 mm",
+      "kind": "quartz",
+      "thickness": 20.0,
+      "sheet": {
+        "length": 3200.0,
+        "width": 1600.0
+      },
+      "price_per_m2": 760.0
+    }
+  ],
+  "pieces": [
+    {
+      "id": "P1",
+      "name": "台面",
+      "category": "台面",
+      "material": "quartz-20",
+      "quantity": 1,
+      "width_mm": 2460.0,
+      "height_mm": 670.0,
+      "edge_profile": "bullnose",
+      "profiled_edges": [
+        "L2",
+        "L1"
+      ],
+      "chamfers": [],
+      "cutouts": [
+        {
+          "id": "K1",
+          "kind": "hob",
+          "x_mm": 604.9,
+          "y_mm": 196.7,
+          "width_mm": 595.1,
+          "height_mm": 360.8
+        }
+      ],
+      "holes": [
+        {
+          "id": "H1",
+          "x_mm": 1459.4,
+          "y_mm": 301.9,
+          "diameter_mm": 35.0
+        },
+        {
+          "id": "H2",
+          "x_mm": 447.9,
+          "y_mm": 564.5,
+          "diameter_mm": 35.0
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "挡水条",
+      "category": "台面",
+      "material": "quartz-20",
+      "quantity": 1,
+      "width_mm": 2580.0,
+      "height_mm": 90.0,
+      "edge_profile": "polished",
+      "profiled_edges": [
+        "L2"
+      ],
+      "chamfers": [],
+      "cutouts": [],
+      "holes": []
+    }
+  ]
+}
