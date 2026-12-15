@@ -1,0 +1,104 @@
+{
+  "contract": "design.exhibition@1.0.0",
+  "vertical": "exhibition",
+  "project": {
+    "name": "标准展位 01",
+    "notes": "手工样例：3000×3000×2400 三面围合标准展位"
+  },
+  "venue": {
+    "aisle_width_mm": 2400.0,
+    "booth_grid_mm": 3000.0,
+    "ceiling_height_mm": 4000.0
+  },
+  "process": {
+    "sheet_spacing_mm": 6.0,
+    "trim_mm": 10.0,
+    "cut_speed_m_per_min": 6.0,
+    "cnc_minutes_per_hole": 0.6,
+    "assembly_minutes_per_m2": 18.0,
+    "print_m2_per_hour": 12.0,
+    "light_minutes_per_led": 0.4
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 120.0,
+    "connector_per_piece": 4.5,
+    "setup_per_item": 60.0,
+    "overhead_rate": 0.12,
+    "margin_rate": 0.18,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "wood-18",
+      "name": "阻燃木结构板 18 mm",
+      "kind": "wood_board",
+      "unit": "m2",
+      "fire_rating": "B1",
+      "price_per_unit": 92.0,
+      "thickness": 18.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "density_kg_m3": 700.0
+    },
+    {
+      "id": "alu-40",
+      "name": "铝型材 40×40",
+      "kind": "aluminum",
+      "unit": "m",
+      "fire_rating": "A2",
+      "price_per_unit": 46.0,
+      "unit_weight_kg": 1.35
+    },
+    {
+      "id": "acrylic-5",
+      "name": "亚克力板 5 mm",
+      "kind": "acrylic",
+      "unit": "m2",
+      "fire_rating": "B1",
+      "price_per_unit": 190.0,
+      "thickness": 5.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "density_kg_m3": 1190.0
+    },
+    {
+      "id": "fabric-240",
+      "name": "阻燃喷绘布 240 g/m²",
+      "kind": "fabric",
+      "unit": "m2",
+      "fire_rating": "B1",
+      "price_per_unit": 58.0,
+      "unit_weight_kg": 0.32
+    }
+  ],
+  "items": [
+    {
+      "id": "E1",
+      "name": "标准展位",
+      "category": "standard_booth",
+      "quantity": 1,
+      "width_mm": 3000.0,
+      "height_mm": 2400.0,
+      "depth_mm": 3000.0,
+      "frame_series": "40",
+      "levels": 1,
+      "connection": "cam_lock",
+      "reuse_cycles": 30,
+      "ballast_kg": 65.0,
+      "overhang_mm": 150.0,
+      "module_max_mm": 1200.0,
+      "graphic_ratio": 0.55,
+      "led_pitch_mm": 0.0,
+      "faces": 1,
+      "vent_slots": 0,
+      "load_kg_m2": 0.0,
+      "beam_spacing_mm": 0.0,
+      "beam_span_mm": 0.0
+    }
+  ]
+}

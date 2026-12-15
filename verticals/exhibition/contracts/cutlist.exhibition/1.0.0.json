@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.exhibition/1.0.0",
+  "title": "展陈/展台下料与拆装清单",
+  "description": "每个单件的结构、外形、面材模块（含所属整板尺寸）、开孔、用料与结构/物理校核结果。尺寸单位 mm，重量单位 kg。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "items"],
+  "properties": {
+    "contract": { "const": "cutlist.exhibition@1.0.0" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "category", "structure", "quantity", "width_mm", "height_mm", "depth_mm",
+        "frame_series", "levels", "connection", "reuse_cycles", "ballast_kg", "overhang_mm",
+        "module_max_mm", "graphic_ratio", "led_pitch_mm", "faces", "vent_slots",
+        "load_kg_m2", "beam_spacing_mm", "beam_span_mm",
+        "frame_length_m", "corner_count", "connector_count", "connector_load_kg",
+        "self_weight_kg", "total_weight_kg", "ballast_required_kg", "aspect_ratio",
+        "module_count", "module_max_used_mm",
+        "wood_area_m2", "acrylic_area_m2", "aluminum_length_m", "print_area_m2", "print_ratio",
+        "led_count", "power_w", "power_density_w_m2", "heat_w", "temp_rise_k",
+        "vent_area_cm2", "vent_required_cm2", "beam_load_n_per_mm", "deflection_mm", "deflection_limit_mm",
+        "part_count", "parts", "holes", "usages"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": [
+            "standard_booth", "custom_booth", "display_case", "podium", "backdrop",
+            "reception_desk", "shelving", "lightbox", "platform", "meeting_table"
+          ]
+        },
+        "structure": { "enum": ["booth", "case", "desk", "lightbox", "platform", "podium", "shelf", "table", "wall"] },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "depth_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "frame_series": { "enum": ["40", "80"] },
+        "levels": { "type": "integer", "minimum": 1 },
+        "connection": { "enum": ["cam_lock", "screw"] },
+        "reuse_cycles": { "type": "integer", "minimum": 1 },
+        "ballast_kg": { "type": "number", "minimum": 0 },
+        "overhang_mm": { "type": "number", "minimum": 0 },
+        "module_max_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "graphic_ratio": { "type": "number", "minimum": 0 },
+        "led_pitch_mm": { "type": "number", "minimum": 0 },
+        "faces": { "type": "integer", "minimum": 1, "maximum": 2 },
+        "vent_slots": { "type": "integer", "minimum": 0 },
+        "load_kg_m2": { "type": "number", "minimum": 0 },
+        "beam_spacing_mm": { "type": "number", "minimum": 0 },
+        "beam_span_mm": { "type": "number", "minimum": 0 },
+        "frame_length_m": { "type": "number", "exclusiveMinimum": 0 },
+        "corner_count": { "type": "integer", "minimum": 1 },
+        "connector_count": { "type": "integer", "minimum": 1 },
+        "connector_load_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "self_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "total_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "ballast_required_kg": { "type": "number", "minimum": 0 },
+        "aspect_ratio": { "type": "number", "exclusiveMinimum": 0 },
+        "module_count": { "type": "integer", "minimum": 1 },
+        "module_max_used_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "wood_area_m2": { "type": "number", "minimum": 0 },
+        "acrylic_area_m2": { "type": "number", "minimum": 0 },
+        "aluminum_length_m": { "type": "number", "minimum": 0 },
+        "print_area_m2": { "type": "number", "minimum": 0 },
+        "print_ratio": { "type": "number", "minimum": 0 },
+        "led_count": { "type": "integer", "minimum": 0 },
+        "power_w": { "type": "number", "minimum": 0 },
+        "power_density_w_m2": { "type": "number", "minimum": 0 },
+        "heat_w": { "type": "number", "minimum": 0 },
+        "temp_rise_k": { "type": "number", "minimum": 0 },
+        "vent_area_cm2": { "type": "number", "minimum": 0 },
+        "vent_required_cm2": { "type": "number", "minimum": 0 },
+        "beam_load_n_per_mm": { "type": "number", "minimum": 0 },
+        "deflection_mm": { "type": "number", "minimum": 0 },
+        "deflection_limit_mm": { "type": "number", "minimum": 0 },
+        "part_count": { "type": "integer", "minimum": 1 },
+        "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } },
+        "usages": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/usage" } }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "part_id", "key", "role", "material_id", "length_mm", "width_mm",
+        "parent_length_mm", "parent_width_mm", "area_m2", "module"
+      ],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "parent_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "parent_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "module": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "part_id", "x_mm", "y_mm", "diameter_mm", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "part_id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "kind": { "type": "string", "minLength": 1 }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["material_id", "name", "kind", "unit", "quantity", "detail", "weight_kg"],
+      "properties": {
+        "material_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["wood_board", "aluminum", "acrylic", "fabric", "led"] },
+        "unit": { "enum": ["m2", "m", "pcs"] },
+        "quantity": { "type": "number", "exclusiveMinimum": 0 },
+        "detail": { "type": "string" },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    }
+  }
+}

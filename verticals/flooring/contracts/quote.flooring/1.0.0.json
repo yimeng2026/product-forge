@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/quote.flooring/1.0.0",
+  "title": "地板/木饰面用料与报价",
+  "description": "板材按面积、辅料（防潮垫/胶/踢脚线/扣条）按用量、开料/开槽/封边/倒角/铺装按工时、UV 按面积计价，金额保留两位小数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract", "project", "currency", "materials", "items", "lines", "process_hours",
+    "direct_cost", "overhead", "margin", "tax", "total", "rates"
+  ],
+  "properties": {
+    "contract": { "const": "quote.flooring@1.0.0" },
+    "project": { "type": "string", "minLength": 1 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } },
+    "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } },
+    "process_hours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cut", "groove", "edge_band", "uv", "chamfer", "assembly", "total"],
+      "properties": {
+        "cut": { "type": "number", "minimum": 0 },
+        "groove": { "type": "number", "minimum": 0 },
+        "edge_band": { "type": "number", "minimum": 0 },
+        "uv": { "type": "number", "minimum": 0 },
+        "chamfer": { "type": "number", "minimum": 0 },
+        "assembly": { "type": "number", "minimum": 0 },
+        "total": { "type": "number", "minimum": 0 }
+      }
+    },
+    "direct_cost": { "type": "number", "minimum": 0 },
+    "overhead": { "type": "number", "minimum": 0 },
+    "margin": { "type": "number", "minimum": 0 },
+    "tax": { "type": "number", "minimum": 0 },
+    "total": { "type": "number", "minimum": 0 },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "labor_rate_per_hour", "underlay_per_m2", "glue_per_kg", "skirting_per_m",
+        "transition_per_m", "uv_per_m2", "setup_per_item", "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "underlay_per_m2": { "type": "number", "minimum": 0 },
+        "glue_per_kg": { "type": "number", "minimum": 0 },
+        "skirting_per_m": { "type": "number", "minimum": 0 },
+        "transition_per_m": { "type": "number", "minimum": 0 },
+        "uv_per_m2": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material_id", "name", "kind", "thickness_mm", "surface", "sheets", "sheet_length_mm",
+        "sheet_width_mm", "sheet_area_m2", "sheet_weight_kg", "area_m2", "weight_kg",
+        "price_per_m2", "amount"
+      ],
+      "properties": {
+        "material_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["oak", "walnut", "plywood", "spc", "mdf"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "surface": { "enum": ["uv", "melamine", "wear_layer"] },
+        "sheets": { "type": "integer", "minimum": 1 },
+        "sheet_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "price_per_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "quantity", "category", "pattern", "material_id", "kind", "thickness_mm",
+        "coverage_m2", "total_coverage_m2", "pieces", "order_pieces", "order_area_m2",
+        "total_order_area_m2", "waste_rate", "cut_length_m", "groove_length_m", "edge_band_length_m",
+        "uv_area_m2", "chamfer_length_m", "weight_kg"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "pattern": { "enum": ["straight", "herringbone", "chevron"] },
+        "material_id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["oak", "walnut", "plywood", "spc", "mdf"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "coverage_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "total_coverage_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "pieces": { "type": "integer", "minimum": 1 },
+        "order_pieces": { "type": "integer", "minimum": 1 },
+        "order_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "total_order_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "waste_rate": { "type": "number", "minimum": 0 },
+        "cut_length_m": { "type": "number", "minimum": 0 },
+        "groove_length_m": { "type": "number", "minimum": 0 },
+        "edge_band_length_m": { "type": "number", "minimum": 0 },
+        "uv_area_m2": { "type": "number", "minimum": 0 },
+        "chamfer_length_m": { "type": "number", "minimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "detail", "quantity", "unit", "unit_price", "amount"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" },
+        "quantity": { "type": "number", "minimum": 0 },
+        "unit": { "type": "string", "minLength": 1 },
+        "unit_price": { "type": "number", "minimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "contract": "design.flooring@1.0.0",
+  "vertical": "flooring",
+  "project": {
+    "name": "SPC 卧室 01",
+    "notes": "单件样例：SPC 石塑地板直铺"
+  },
+  "process": {
+    "saw_kerf_mm": 3.0,
+    "sheet_spacing_mm": 6.0,
+    "trim_mm": 10.0,
+    "edge_band_thickness_mm": 1.0,
+    "cut_speed_m_per_min": 12.0,
+    "groove_speed_m_per_min": 18.0,
+    "edge_band_speed_m_per_min": 12.0,
+    "uv_m2_per_hour": 30.0,
+    "chamfer_speed_m_per_min": 15.0,
+    "install_m2_per_hour": 8.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 85.0,
+    "underlay_per_m2": 9.0,
+    "glue_per_kg": 28.0,
+    "skirting_per_m": 12.0,
+    "transition_per_m": 15.0,
+    "uv_per_m2": 18.0,
+    "setup_per_item": 20.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "spc-12-wear_layer",
+      "name": "石塑基材 12 mm（耐磨层）",
+      "kind": "spc",
+      "thickness": 12.0,
+      "sheet": { "length": 2440.0, "width": 1220.0 },
+      "price_per_m2": 92.5,
+      "density_kg_m3": 2000.0,
+      "surface": "wear_layer",
+      "wear_class": "AC4",
+      "wear_layer_mm": 0.5,
+      "moisture_pct": 5.6
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "SPC 石塑地板",
+      "category": "spc_floor",
+      "material": "spc-12-wear_layer",
+      "quantity": 1,
+      "coverage_m2": 5.4,
+      "plank_length_mm": 1220.0,
+      "plank_width_mm": 180.0,
+      "waste_rate": 0.05,
+      "length_tolerance_mm": 0.3,
+      "width_tolerance_mm": 0.2,
+      "thickness_tolerance_mm": 0.1,
+      "warpage_mm": 0.3,
+      "tongue_width_mm": 0.0,
+      "tongue_thickness_mm": 0.0,
+      "groove_depth_mm": 0.0,
+      "click_depth_mm": 5.0,
+      "click_angle_deg": 45.0,
+      "pattern_angle_deg": 0.0,
+      "nosing_mm": 0.0,
+      "anti_slip_grooves": 0,
+      "groove_spacing_mm": 0.0
+    }
+  ]
+}

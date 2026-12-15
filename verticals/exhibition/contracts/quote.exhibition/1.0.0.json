@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/quote.exhibition/1.0.0",
+  "title": "展陈/展台用料与报价",
+  "description": "板材与亚克力按整板面积、铝型材按米、喷绘按面积、LED 按颗、连接件按件计价，开料/CNC/组装/喷绘/灯光按工时，金额保留两位小数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract", "project", "currency", "materials", "items", "lines", "process_hours",
+    "direct_cost", "overhead", "margin", "tax", "total", "rates"
+  ],
+  "properties": {
+    "contract": { "const": "quote.exhibition@1.0.0" },
+    "project": { "type": "string", "minLength": 1 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } },
+    "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } },
+    "process_hours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cut", "cnc", "assembly", "print", "light", "total"],
+      "properties": {
+        "cut": { "type": "number", "minimum": 0 },
+        "cnc": { "type": "number", "minimum": 0 },
+        "assembly": { "type": "number", "minimum": 0 },
+        "print": { "type": "number", "minimum": 0 },
+        "light": { "type": "number", "minimum": 0 },
+        "total": { "type": "number", "minimum": 0 }
+      }
+    },
+    "direct_cost": { "type": "number", "minimum": 0 },
+    "overhead": { "type": "number", "minimum": 0 },
+    "margin": { "type": "number", "minimum": 0 },
+    "tax": { "type": "number", "minimum": 0 },
+    "total": { "type": "number", "minimum": 0 },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "labor_rate_per_hour", "connector_per_piece", "setup_per_item",
+        "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "connector_per_piece": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["material_id", "name", "kind", "unit", "quantity", "unit_price", "amount"],
+      "properties": {
+        "material_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["wood_board", "aluminum", "acrylic", "fabric", "led"] },
+        "unit": { "enum": ["m2", "m", "pcs"] },
+        "quantity": { "type": "number", "exclusiveMinimum": 0 },
+        "unit_price": { "type": "number", "exclusiveMinimum": 0 },
+        "amount": { "type": "number", "minimum": 0 },
+        "sheets": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "quantity", "category", "structure", "width_mm", "height_mm", "depth_mm",
+        "frame_series", "wood_area_m2", "aluminum_length_m", "acrylic_area_m2", "print_area_m2",
+        "led_count", "connector_count", "module_count", "self_weight_kg", "total_weight_kg",
+        "power_w", "deflection_mm"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "category": {
+          "enum": [
+            "standard_booth", "custom_booth", "display_case", "podium", "backdrop",
+            "reception_desk", "shelving", "lightbox", "platform", "meeting_table"
+          ]
+        },
+        "structure": { "enum": ["booth", "case", "desk", "lightbox", "platform", "podium", "shelf", "table", "wall"] },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "depth_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "frame_series": { "enum": ["40", "80"] },
+        "wood_area_m2": { "type": "number", "minimum": 0 },
+        "aluminum_length_m": { "type": "number", "minimum": 0 },
+        "acrylic_area_m2": { "type": "number", "minimum": 0 },
+        "print_area_m2": { "type": "number", "minimum": 0 },
+        "led_count": { "type": "integer", "minimum": 0 },
+        "connector_count": { "type": "integer", "minimum": 1 },
+        "module_count": { "type": "integer", "minimum": 1 },
+        "self_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "total_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "power_w": { "type": "number", "minimum": 0 },
+        "deflection_mm": { "type": "number", "minimum": 0 }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "detail", "quantity", "unit", "unit_price", "amount"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" },
+        "quantity": { "type": "number", "minimum": 0 },
+        "unit": { "type": "string", "minLength": 1 },
+        "unit_price": { "type": "number", "minimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

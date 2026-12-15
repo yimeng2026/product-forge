@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.flooring/1.0.0",
+  "title": "地板/木饰面下料与工艺清单",
+  "description": "每个单件的品类、拼花、材料、片数、企口/锁扣、尺寸公差、加工长度与下料部件。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "items"],
+  "properties": {
+    "contract": { "const": "cutlist.flooring@1.0.0" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "category", "pattern", "joint", "material_id", "kind", "thickness_mm",
+        "surface", "wear_class", "wear_layer_mm", "moisture_pct", "quantity", "coverage_m2",
+        "plank_length_mm", "plank_width_mm", "plank_area_m2", "pieces", "order_pieces", "order_area_m2",
+        "waste_rate", "length_tolerance_mm", "width_tolerance_mm", "thickness_tolerance_mm", "warpage_mm",
+        "tongue_width_mm", "tongue_thickness_mm", "groove_depth_mm", "click_depth_mm", "click_angle_deg",
+        "pattern_ratio", "pattern_angle_deg", "tread_depth_mm", "nosing_mm", "anti_slip_grooves",
+        "groove_spacing_mm", "cut_length_mm", "groove_length_mm", "edge_band_length_mm", "uv_area_m2",
+        "chamfer_length_mm", "weight_kg", "part_count", "parts"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "pattern": { "enum": ["straight", "herringbone", "chevron"] },
+        "joint": { "enum": ["tongue", "click", "none"] },
+        "material_id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["oak", "walnut", "plywood", "spc", "mdf"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "surface": { "enum": ["uv", "melamine", "wear_layer"] },
+        "wear_class": { "enum": ["AC3", "AC4", "AC5"] },
+        "wear_layer_mm": { "type": "number", "minimum": 0 },
+        "moisture_pct": { "type": "number", "minimum": 0 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "coverage_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "plank_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "plank_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "plank_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "pieces": { "type": "integer", "minimum": 1 },
+        "order_pieces": { "type": "integer", "minimum": 1 },
+        "order_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "waste_rate": { "type": "number", "minimum": 0 },
+        "length_tolerance_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_tolerance_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "thickness_tolerance_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "warpage_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "tongue_width_mm": { "type": "number", "minimum": 0 },
+        "tongue_thickness_mm": { "type": "number", "minimum": 0 },
+        "groove_depth_mm": { "type": "number", "minimum": 0 },
+        "click_depth_mm": { "type": "number", "minimum": 0 },
+        "click_angle_deg": { "type": "number", "minimum": 0 },
+        "pattern_ratio": { "type": "number", "minimum": 0 },
+        "pattern_angle_deg": { "type": "number", "minimum": 0 },
+        "tread_depth_mm": { "type": "number", "minimum": 0 },
+        "nosing_mm": { "type": "number", "minimum": 0 },
+        "anti_slip_grooves": { "type": "integer", "minimum": 0 },
+        "groove_spacing_mm": { "type": "number", "minimum": 0 },
+        "cut_length_mm": { "type": "number", "minimum": 0 },
+        "groove_length_mm": { "type": "number", "minimum": 0 },
+        "edge_band_length_mm": { "type": "number", "minimum": 0 },
+        "uv_area_m2": { "type": "number", "minimum": 0 },
+        "chamfer_length_mm": { "type": "number", "minimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "part_count": { "type": "integer", "minimum": 1 },
+        "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "part_id", "key", "role", "length_mm", "width_mm", "quantity", "area_m2",
+        "edge_band_sides", "chamfer_sides", "groove_sides"
+      ],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_band_sides": { "type": "array", "items": { "enum": ["top", "bottom", "left", "right"] } },
+        "chamfer_sides": { "type": "array", "items": { "enum": ["top", "bottom", "left", "right"] } },
+        "groove_sides": { "type": "array", "items": { "enum": ["top", "bottom", "left", "right"] } }
+      }
+    }
+  }
+}

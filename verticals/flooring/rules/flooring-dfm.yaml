@@ -1,0 +1,226 @@
+contract: rulepack@1.0.0
+id: flooring-dfm
+version: 1.0.0
+vertical: flooring
+title: 地板/木饰面可制造性规则
+description: >-
+  面向开料 + 企口/锁扣 + 封边 + UV 涂装 + 铺装的地板规则。阈值单位见 unit；
+  改阈值或严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: FLOOR_THICKNESS
+    title: 板厚与品类
+    severity: error
+    enabled: true
+    threshold:
+      categories:
+        solid_wood_floor: [15, 18]
+        engineered_floor: [12, 15, 18]
+        laminate_floor: [8, 12]
+        spc_floor: [8, 12]
+        herringbone: [12, 15]
+        chevron: [12, 15]
+        wall_panel: [12, 15, 18]
+        skirting: [12, 15]
+        stair_tread: [18]
+        edge_trim: [8, 12]
+    unit: mm
+    applies_to: item
+    explain: >-
+      实木地板只能用 15/18 mm，多层实木 12/15/18 mm，强化与 SPC 8/12 mm，人字拼与鱼骨拼
+      12/15 mm，护墙板 12/15/18 mm，踢脚线 12/15 mm，踏步固定 18 mm，收边条 8/12 mm。
+      板厚超出限窗会破坏企口配合与铺装后的脚感。
+
+  - id: TONGUE_GROOVE
+    title: 企口与锁扣尺寸
+    severity: error
+    enabled: true
+    threshold:
+      tongue:
+        thickness_ratio: [0.25, 0.40]
+        width_ratio: [0.25, 0.45]
+        groove_depth_ratio: [0.40, 0.60]
+      click:
+        depth_ratio: [0.30, 0.55]
+        angle_deg: [30, 60]
+    unit: 倍板厚
+    applies_to: item
+    explain: >-
+      企口的榫舌厚度取板厚的 0.25–0.40 倍、榫舌宽度 0.25–0.45 倍、槽深 0.40–0.60 倍，
+      且槽深必须比榫舌宽至少多 0.5 mm。锁扣深度取板厚的 0.30–0.55 倍，锁扣角 30–60°。
+      比例过小会崩边，过大把芯层削穿、板面塌陷。
+
+  - id: MOISTURE_CONTENT
+    title: 含水率
+    severity: error
+    enabled: true
+    threshold:
+      bands:
+        oak: [6, 12]
+        walnut: [6, 12]
+        plywood: [6, 10]
+        mdf: [4, 8]
+        spc: [4, 8]
+    unit: "%"
+    applies_to: material
+    explain: >-
+      实木基材含水率 6–12%，多层板 6–10%，密度板与 SPC 4–8%。含水率偏高铺装后会干缩
+      起拱，偏低则吸湿鼓包，两者都会让接缝裂开。
+
+  - id: WEAR_LAYER
+    title: 耐磨等级与耐磨层
+    severity: error
+    enabled: true
+    threshold:
+      surfaces: ["wear_layer"]
+      wearing:
+        default:
+          AC3: 0.3
+          AC4: 0.45
+          AC5: 0.6
+        spc:
+          AC3: 0.3
+          AC4: 0.5
+      tolerance_mm: 0.02
+    unit: mm
+    applies_to: material
+    explain: >-
+      AC3/AC4/AC5 对应耐磨层 0.3/0.45/0.6 mm；SPC 的耐磨层压在石塑基材上，只有 0.3/0.5 mm
+      两档。标称等级与耐磨层不符时，耐磨转数达不到宣称值。
+
+  - id: DIMENSION_TOLERANCE
+    title: 尺寸公差与翘曲
+    severity: error
+    enabled: true
+    threshold:
+      length_mm: 0.5
+      width_mm: 0.3
+      thickness_mm: 0.2
+      warpage_mm: 0.5
+    unit: mm
+    applies_to: item
+    explain: >-
+      长度公差不超过 0.5 mm、宽度 0.3 mm、厚度 0.2 mm，翘曲不超过 0.5 mm。地板是干法
+      铺装，公差过大会出现高低差、锁扣咬不紧与端缝。
+
+  - id: INSTALLATION_WASTE
+    title: 铺装损耗
+    severity: error
+    enabled: true
+    threshold:
+      patterns:
+        straight: [0.03, 0.08]
+        herringbone: [0.08, 0.12]
+        chevron: [0.10, 0.15]
+    unit: ratio
+    applies_to: item
+    explain: >-
+      直铺损耗 3–8%（常取 5%），人字拼 8–12%（常取 10%），鱼骨拼 10–15%（常取 12%）。
+      损耗率低于区间会缺料停工，高于区间说明排版方案不经济。
+
+  - id: PATTERN_ALIGNMENT
+    title: 拼花比例与切角
+    severity: error
+    enabled: true
+    threshold:
+      patterns: ["herringbone", "chevron"]
+      ratio: [3.0, 8.0]
+      angles_by_pattern:
+        herringbone: [45]
+        chevron: [45, 60]
+      angles_deg: [45, 60]
+    unit: mm / deg
+    applies_to: item
+    explain: >-
+      人字拼与鱼骨拼的板长宽比取 3–8，比例失衡会让图案在墙面收口处跑偏。人字拼的铺装角
+      固定 45°，鱼骨拼的端头切角取 45° 或 60°；切角错误时相邻板拼不严。
+
+  - id: STAIR_NOSING
+    title: 楼梯踏步
+    severity: error
+    enabled: true
+    threshold:
+      category: stair_tread
+      tread_depth_mm: [240, 320]
+      min_nosing_mm: 20
+      min_grooves: 2
+      groove_spacing_mm: [30, 80]
+    unit: mm
+    applies_to: item
+    explain: >-
+      踏面深度 240–320 mm，鼻线伸出不少于 20 mm，防滑槽不少于 2 道且间距 30–80 mm。
+      踏面过窄、鼻线不足或没有防滑槽都会增加踏空与滑倒风险。
+
+  - id: SKIRTING_HEIGHT
+    title: 踢脚线高度
+    severity: error
+    enabled: true
+    threshold:
+      category: skirting
+      height_mm: [60, 150]
+    unit: mm
+    applies_to: item
+    explain: >-
+      踢脚线高度 60–150 mm。过矮压不住墙脚伸缩缝，过高会压缩墙面比例、遮挡插座。
+
+  - id: EDGE_TRIM_WIDTH
+    title: 收边条宽度
+    severity: error
+    enabled: true
+    threshold:
+      category: edge_trim
+      max_width_mm: 60
+    unit: mm
+    applies_to: item
+    explain: >-
+      收边条宽度不超过 60 mm。过宽的收边条遮不住墙脚偏差，还会因自身刚度不足起拱。
+
+  - id: SHEET_FIT
+    title: 板材适配
+    severity: error
+    enabled: true
+    threshold:
+      sheets:
+        - [2440, 1220]
+        - [1200, 600]
+    unit: mm
+    applies_to: item
+    explain: >-
+      每块部件都必须放得进 2440×1220 或 1200×600 的标准板材（允许旋转 90°），否则只能
+      拼接，接缝与色差都无法接受。
+
+  - id: EDGE_BAND_SPEC
+    title: 封边条厚度
+    severity: error
+    enabled: true
+    threshold:
+      thickness_mm: [0.4, 3.0]
+    unit: mm
+    applies_to: process
+    explain: >-
+      封边条厚度取 0.4–3.0 mm。过薄易磨穿露出基材，过厚会在板边形成明显台阶。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖锯缝与夹持余量，通常 2–20 mm；过小会切到相邻件，过大浪费板材。
+
+  - id: SAW_KERF_RANGE
+    title: 锯缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 5.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      精密裁板锯切 8–18 mm 木基板材的锯缝通常在 2–5 mm；超出说明设备参数写错，排版尺寸
+      会随之偏差。

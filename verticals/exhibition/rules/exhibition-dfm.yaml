@@ -1,0 +1,237 @@
+contract: rulepack@1.0.0
+id: exhibition-dfm
+version: 1.0.0
+vertical: exhibition
+title: 展陈/展台可制造性与搭建安全规则
+description: >-
+  面向开料 + CNC 开孔 + 组装 + 喷绘 + 灯光安装的展陈规则。阈值单位见 unit；改阈值或
+  严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: BOOTH_SIZE
+    title: 展位与单件尺寸
+    severity: error
+    enabled: true
+    threshold:
+      categories:
+        standard_booth:
+          max_width_mm: 3000
+          max_height_mm: 2500
+          max_depth_mm: 3000
+        custom_booth:
+          max_width_mm: 8000
+          max_height_mm: 4000
+          max_depth_mm: 8000
+        display_case:
+          max_width_mm: 2000
+          max_height_mm: 2200
+          max_depth_mm: 900
+        podium:
+          max_width_mm: 1200
+          max_height_mm: 1200
+          max_depth_mm: 900
+        backdrop:
+          max_width_mm: 6000
+          max_height_mm: 3000
+          max_depth_mm: 600
+        reception_desk:
+          max_width_mm: 3000
+          max_height_mm: 1200
+          max_depth_mm: 900
+        shelving:
+          max_width_mm: 2400
+          max_height_mm: 2400
+          max_depth_mm: 600
+        lightbox:
+          max_width_mm: 3000
+          max_height_mm: 2400
+          max_depth_mm: 400
+        platform:
+          max_width_mm: 6000
+          max_height_mm: 600
+          max_depth_mm: 6000
+        meeting_table:
+          max_width_mm: 2400
+          max_height_mm: 900
+          max_depth_mm: 1200
+    unit: mm
+    applies_to: item
+    explain: >-
+      每个品类都有外形窗口。标准展位的长宽不得超过场馆柱网，所有展位高度不得超过场馆
+      净高；超限时展具进不了场地，消防与审图也过不了。
+
+  - id: AISLE_CLEARANCE
+    title: 通道净宽
+    severity: error
+    enabled: true
+    threshold:
+      min_clearance_mm: 1200
+    unit: mm
+    applies_to: item
+    explain: >-
+      外挑（门楣、悬挂、灯箱出挑）会占用通道，外挑之后剩余净宽不得小于 1200 mm。通道
+      不畅时人流疏散与消防验收都会判不合格。
+
+  - id: STRUCTURE_STABILITY
+    title: 结构稳定与配重
+    severity: error
+    enabled: true
+    threshold:
+      max_aspect:
+        booth: 2.0
+        case: 2.6
+        desk: 1.5
+        lightbox: 2.0
+        platform: 1.0
+        podium: 2.6
+        shelf: 3.0
+        table: 1.0
+        wall: 3.0
+        default: 3.0
+      ballast_structures: [booth, wall, lightbox, shelf, case, desk]
+      min_ballast_ratio: 0.15
+    unit: 倍 / 比例
+    applies_to: item
+    explain: >-
+      高宽比超过品类上限时展具容易侧翻；落地式展具的地脚配重不得低于自重的 15%。
+      展会现场人流密集，抗倾覆是最基本的安全底线。
+
+  - id: CONNECTOR_LOAD
+    title: 连接件荷载
+    severity: error
+    enabled: true
+    threshold:
+      max_kg_per_connector: 25
+    unit: kg
+    applies_to: item
+    explain: >-
+      每个连接件（锁扣、角件、螺栓）承担的重量不得超过 25 kg。连接件长期超载会松脱，
+      拆装几次之后孔位就会变大。
+
+  - id: FIRE_RATING
+    title: 材料防火等级
+    severity: error
+    enabled: true
+    threshold:
+      required:
+        wood_board: B1
+        aluminum: A2
+        acrylic: B1
+        fabric: B1
+    applies_to: item
+    explain: >-
+      室内展馆要求木结构板、亚克力与喷绘布达到 B1，铝型材达到 A2。等级不足的材料
+      在布展审图阶段就会被拒，现场抽检也会被要求拆除。
+
+  - id: LIGHTBOX_POWER
+    title: 灯箱功率密度
+    severity: error
+    enabled: true
+    threshold:
+      max_w_per_m2: 400
+    unit: W/m²
+    applies_to: item
+    explain: >-
+      灯箱功率密度按发光面面积折算不得超过 400 W/m²。密度过高不仅刺眼，供电回路与
+      驱动电源也会长期满载。
+
+  - id: LIGHTBOX_HEAT
+    title: 灯箱温升与散热
+    severity: error
+    enabled: true
+    threshold:
+      max_temp_rise_k: 12
+      vent_w_per_cm2: 300
+    unit: K / W
+    applies_to: item
+    explain: >-
+      灯箱按自然对流 5.5 W/(m²·K) 算稳态温升，不得超过 12 K；每 300 W 功率至少配
+      1 cm² 通风断面。温升过高会烤黄亚克力、加速光衰。
+
+  - id: PLATFORM_LOAD
+    title: 地台面载荷
+    severity: error
+    enabled: true
+    threshold:
+      max_kg_m2: 500
+    unit: kg/m²
+    applies_to: item
+    explain: >-
+      地台活载荷加上面板自重不得超过 500 kg/m²。展会现场常见展品集中堆放，面载荷
+      超限会把横梁压弯、把面板踩塌。
+
+  - id: PLATFORM_DEFLECTION
+    title: 地台横梁挠度
+    severity: error
+    enabled: true
+    threshold:
+      limit_divisor: 300
+    unit: 跨度分之一
+    applies_to: item
+    explain: >-
+      横梁按简支梁算挠度，5wL⁴/(384EI)，允许挠度为跨度的 1/300。跨度过大或型材
+      过小都会让地台踩上去发软，甚至把面材拼缝拉开。
+
+  - id: REUSE_MODULE
+    title: 拆装复用与模块尺寸
+    severity: error
+    enabled: true
+    threshold:
+      min_cycles:
+        cam_lock: 20
+        screw: 5
+      max_module_mm: 1200
+    unit: 次 / mm
+    applies_to: item
+    explain: >-
+      锁扣连接至少可拆装 20 次、螺钉连接至少 5 次；模块最长边不得超过 1200 mm。
+      模块过大进不了货梯与展馆门，复用次数不足则第二次布展就会松。
+
+  - id: ACRYLIC_THICKNESS
+    title: 亚克力板厚
+    severity: error
+    enabled: true
+    threshold:
+      min_thickness_mm: 3
+      large_area_m2: 1.2
+      large_min_thickness_mm: 8
+    unit: mm
+    applies_to: item
+    explain: >-
+      亚克力板厚不得低于 3 mm；整板面积达到 1.2 m² 时必须用 8 mm 以上。薄板在灯箱
+      热环境下会鼓包，大板也会明显变形。
+
+  - id: PRINT_AREA
+    title: 喷绘画面占比
+    severity: error
+    enabled: true
+    threshold:
+      max_ratio: 0.6
+    applies_to: item
+    explain: >-
+      喷绘画面占面材总面积的比例不得超过 60%。画面占比过高说明本体结构被贴图代替，
+      现场会看到褶皱与透光不均。
+
+  - id: SHEET_FIT
+    title: 模块与整板适配
+    severity: error
+    enabled: true
+    threshold:
+      allow_rotation: true
+    unit: mm
+    applies_to: item
+    explain: >-
+      每一块面材模块都必须放得进 2440×1220 的标准整板，允许旋转 90°。放不进就只能
+      拼接，拼缝会落在画面中间。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 3.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖锯缝与夹持余量，通常 3–20 mm。过小会切到相邻件，过大浪费整板。

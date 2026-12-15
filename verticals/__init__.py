@@ -18,6 +18,8 @@ VERTICALS = (
     "metalceiling",
     "switchgear",
     "labfurniture",
+    "flooring",
+    "exhibition",
 )
 
 
