@@ -94,7 +94,8 @@ def _run_one(spec: Path, product_dir: Path, rule_pack_path: Path | None, vertica
     quote_path = product_dir / "quote.json"
     if quote_path.is_file():
         quote = json.loads(quote_path.read_text(encoding="utf-8"))
-        item.quote_total = quote["totals"]["total"]
+        totals = quote.get("totals")
+        item.quote_total = totals["total"] if isinstance(totals, dict) and "total" in totals else quote.get("total")
         item.currency = quote["currency"]
     item.files = sum(1 for path in product_dir.iterdir() if path.is_file())
     return item

@@ -30,17 +30,22 @@ packages = [
     "core.contracts",
     "core.delivery",
     "core.evidence",
+    "core.fab",
     "core.geometry",
     "core.pipeline",
     "core.reporting",
     "core.rules",
     "verticals",
     "verticals.furniture",
+    "verticals.sheetmetal",
+    "verticals.stone",
 ]
 
 [tool.setuptools.package-data]
 "core.contracts" = ["schemas/*/*.json"]
 "verticals.furniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.sheetmetal" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.stone" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
