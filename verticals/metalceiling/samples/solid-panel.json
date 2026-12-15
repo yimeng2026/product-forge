@@ -1,0 +1,60 @@
+{
+  "contract": "design.metalceiling@1.0.0",
+  "vertical": "metalceiling",
+  "project": {
+    "name": "铝单板 01",
+    "notes": "由 forge generate 按固定种子生成"
+  },
+  "process": {
+    "laser_kerf_mm": 0.2,
+    "spacing_mm": 6.0,
+    "trim_mm": 10.0,
+    "panel_gap_mm": 8.0,
+    "cut_speed_m_per_min": 15.0,
+    "bend_m_per_min": 8.0,
+    "punch_holes_per_min": 60.0,
+    "weld_m_per_min": 1.5,
+    "coat_m2_per_hour": 18.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 85.0,
+    "coating_per_m2": 70.0,
+    "keel_per_m": 18.0,
+    "hanger_price": 2.5,
+    "setup_per_item": 10.0,
+    "overhead_rate": 0.09,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "aluminum-2.5",
+      "name": "铝板 2.5 mm",
+      "kind": "aluminum",
+      "thickness": 2.5,
+      "sheet": { "length": 2440.0, "width": 1220.0 },
+      "price_per_m2": 320.0,
+      "density_kg_m3": 2700.0
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "铝单板",
+      "category": "aluminum_solid",
+      "material": "aluminum-2.5",
+      "quantity": 4,
+      "width_mm": 800.0,
+      "height_mm": 1000.0,
+      "coating": "pvdf",
+      "keel_spacing_mm": 550.0,
+      "bends": [
+        { "id": "B1", "edge": "left", "height_mm": 30.0, "angle_deg": 90.0 },
+        { "id": "B2", "edge": "right", "height_mm": 30.0, "angle_deg": 90.0 },
+        { "id": "B3", "edge": "top", "height_mm": 30.0, "angle_deg": 90.0 },
+        { "id": "B4", "edge": "bottom", "height_mm": 30.0, "angle_deg": 90.0 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+contract: rulepack@1.0.0
+id: metalceiling-dfm
+version: 1.0.0
+vertical: metalceiling
+title: 金属吊顶/墙面可制造性规则
+description: >-
+  面向激光切割 + 折弯 + 冲孔 + 焊接 + 喷涂的金属板规则。阈值单位见 unit；
+  改阈值或严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: THICKNESS_STANDARD
+    title: 板厚必须是常备规格
+    severity: error
+    enabled: true
+    threshold:
+      aluminum:
+        - 1.0
+        - 1.5
+        - 2.0
+        - 2.5
+        - 3.0
+      acp:
+        - 3.0
+        - 4.0
+      honeycomb:
+        - 10.0
+        - 15.0
+        - 20.0
+    unit: mm
+    applies_to: material
+    explain: >-
+      铝单板 1.0/1.5/2.0/2.5/3.0 mm、铝塑板 3/4 mm、蜂窝铝板 10/15/20 mm 是常备规格；
+      非标厚度需要开卷定制，交期与成本不可控。
+
+  - id: FLANGE_HEIGHT
+    title: 折边高度与板厚、板面匹配
+    severity: error
+    enabled: true
+    threshold:
+      min_mm: 8.0
+      thickness_factor: 2.0
+      cap_mm: 30.0
+      max_ratio: 0.3
+    unit: mm
+    applies_to: item
+    explain: >-
+      折边至少 max(8 mm, min(2T, 30 mm))，且不超过短边的 30%。折边过矮折不出直角，
+      过高会吃掉板面、增加用胶量。
+
+  - id: BEND_RADIUS_MIN
+    title: 折弯半径下限
+    severity: error
+    enabled: true
+    threshold:
+      aluminum: 1.0
+      acp: 1.0
+      honeycomb: 0.4
+    unit: 倍板厚
+    applies_to: item
+    explain: >-
+      铝板与铝塑板的内半径至少 1 倍板厚，蜂窝铝板 0.4 倍；半径过小会开裂、涂层脱落或
+      压塌蜂窝芯。
+
+  - id: HOLE_EDGE_MARGIN
+    title: 孔到板边的净距
+    severity: error
+    enabled: true
+    threshold:
+      thickness_factor: 2.0
+      floor_mm: 3.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      孔边到主面外缘至少 max(2T, 3 mm)。孔边过近会在折弯与安装时撕裂，薄铝板尤其明显。
+
+  - id: HOLE_PITCH
+    title: 孔间距
+    severity: error
+    enabled: true
+    threshold:
+      edge_clearance_mm: 3.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      任意两孔之间的净距至少 3 mm；孔边相连会形成长槽，削弱板面刚度并让冲头受力不均。
+
+  - id: PANEL_GAP_RANGE
+    title: 板缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 15.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      板缝 2–15 mm 才能容纳安装误差、热胀冷缩与密封胶；过小会顶死变形，过大影响观感与
+      防水。
+
+  - id: KEEL_SPACING_MAX
+    title: 龙骨间距上限
+    severity: error
+    enabled: true
+    threshold:
+      ceiling: 1200
+      wall: 600
+    unit: mm
+    applies_to: item
+    explain: >-
+      吊顶龙骨间距不超过 1200 mm，墙面不超过 600 mm；超出会让板面下垂、鼓包，抗风压也
+      不达标。
+
+  - id: COATING_MATCH
+    title: 涂层与材料兼容
+    severity: error
+    enabled: true
+    threshold:
+      pvdf:
+        - aluminum
+        - honeycomb
+      powder:
+        - aluminum
+        - acp
+        - honeycomb
+    applies_to: item
+    explain: >-
+      PVDF 用于铝板与蜂窝铝板的高耐候饰面；铝塑板芯层不耐高温烘烤，只能做粉末涂层。
+      不兼容组合在固化炉里会起泡、脱层。
+
+  - id: ACCESS_PANEL_SIZE
+    title: 检修口尺寸
+    severity: error
+    enabled: true
+    threshold:
+      min: 300
+      max: 600
+    unit: mm
+    applies_to: item
+    explain: >-
+      检修口边长 300–600 mm：小于 300 mm 人员无法伸手检修，大于 600 mm 会削弱吊顶
+      承载并增加盖板下垂。
+
+  - id: PANEL_SIZE_WITHIN_SHEET
+    title: 展开尺寸必须放得进板材
+    severity: error
+    enabled: true
+    threshold: 0
+    unit: mm
+    applies_to: item
+    explain: >-
+      展开长宽（允许旋转 90°）不得超过标准板材尺寸。金属板可以拼接，但拼缝在吊顶与
+      墙面上不可接受。
+
+  - id: PERFORATION_RATIO
+    title: 开孔率上限
+    severity: error
+    enabled: true
+    threshold:
+      max_ratio: 0.4
+    unit: 比例
+    applies_to: item
+    explain: >-
+      冲孔总面积不得超过板面的 40%；开孔率过高会显著降低板面刚度与涂层附着力，吊顶
+      还会影响吸声背衬的安装。
+
+  - id: FLANGE_COUNT_MIN
+    title: 折边数量下限
+    severity: error
+    enabled: true
+    threshold: 2
+    unit: 边
+    applies_to: item
+    explain: >-
+      每块板至少两条折边才能形成可固定的边肋；只有一条或没有折边的板在安装时无法
+      压紧龙骨。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 15.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖激光割缝与热影响区，通常 2–15 mm；过小会共用割缝导致尺寸偏差，
+      过大浪费板材。
+
+  - id: LASER_KERF_RANGE
+    title: 激光割缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 0.05
+      max: 0.5
+    unit: mm
+    applies_to: process
+    explain: >-
+      光纤激光切铝的割缝通常在 0.05–0.5 mm；超出说明功率或气压参数写错，零件尺寸
+      会随之偏差。

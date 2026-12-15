@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from core.pipeline import Vertical
 
-VERTICALS = ("furniture", "sheetmetal", "stone", "signage", "packaging")
+VERTICALS = ("furniture", "sheetmetal", "stone", "signage", "packaging", "wooddoor", "metalceiling")
 
 
 def load_vertical(name: str) -> "Vertical":

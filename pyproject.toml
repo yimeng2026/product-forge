@@ -41,6 +41,8 @@ packages = [
     "verticals.stone",
     "verticals.signage",
     "verticals.packaging",
+    "verticals.wooddoor",
+    "verticals.metalceiling",
 ]
 
 [tool.setuptools.package-data]
@@ -50,6 +52,8 @@ packages = [
 "verticals.stone" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.signage" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.packaging" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.wooddoor" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.metalceiling" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

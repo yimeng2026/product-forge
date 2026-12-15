@@ -1,0 +1,220 @@
+contract: rulepack@1.0.0
+id: wooddoor-dfm
+version: 1.0.0
+vertical: wooddoor
+title: 木门/定制门可制造性规则
+description: >-
+  面向开料 + 封边 + CNC 镂铣 + 钻孔 + 贴面/油漆的木门规则。阈值单位见 unit；
+  改阈值或严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: DOOR_THICKNESS_MATCH
+    title: 门厚与品类匹配
+    severity: error
+    enabled: true
+    threshold:
+      leaf:
+        - 35
+        - 40
+        - 45
+      cabinet:
+        - 18
+        - 20
+      frame:
+        - 18
+        - 20
+        - 22
+        - 25
+    unit: mm
+    applies_to: item
+    explain: >-
+      门扇 35/40/45 mm、柜门 18/20 mm、门套 18–25 mm 是常备结构；门厚不足会翘曲、五金
+      安装深度不够，过厚则超出门框与合页规格。
+
+  - id: DOOR_GAP_RANGE
+    title: 门缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 4.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      门缝 2–4 mm 才能既保证开合不刮擦，又控制隔声与漏光；防火门通常取 2–3 mm 以便膨胀条
+      封堵烟气。
+
+  - id: HARDWARE_HOLE_MARGIN
+    title: 五金孔位与边距
+    severity: error
+    enabled: true
+    threshold:
+      min_mm: 4.0
+      min_diameter_mm: 8.0
+      min_spacing_mm: 32.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      铰链杯、锁体、滑轮孔到部件边缘至少 4 mm，孔径不小于 8 mm，孔间距不小于 32 mm。
+      边距过小会在开孔时崩边，孔间距过小会削弱立梃。
+
+  - id: HINGE_COUNT
+    title: 铰链数量
+    severity: error
+    enabled: true
+    threshold:
+      long: 4
+      medium: 3
+      short: 2
+      long_height_mm: 2000
+      medium_height_mm: 1500
+    unit: 只
+    applies_to: item
+    explain: >-
+      门高 ≥ 2000 mm 用 4 只铰链、≥ 1500 mm 用 3 只、其余 2 只；推拉门、衣柜门与门套不用
+      铰链。数量不足会让门扇下垂、关闭不严。
+
+  - id: EDGE_BAND_SPEC
+    title: 封边条与修边余量
+    severity: error
+    enabled: true
+    threshold:
+      min_mm: 0.4
+      max_mm: 3.0
+      max_ratio: 0.12
+      trim_min_mm: 0.5
+      trim_max_mm: 2.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      封边条厚度 0.4–3 mm 且不超过门厚的 12%，修边余量 0.5–2 mm。余量过小封边会露底，
+      过大会把板边修亏。
+
+  - id: EDGE_REQUIRED
+    title: 外露边必须封边
+    severity: error
+    enabled: true
+    threshold:
+      leaf:
+        - left
+        - right
+      cabinet:
+        - left
+        - right
+        - top
+        - bottom
+      frame:
+        - left
+        - right
+    unit: 边
+    applies_to: item
+    explain: >-
+      门板左右两侧、柜门四边、门套立梃两侧都是外露边，必须封边；漏封会吸潮、释放甲醛，
+      也无法通过涂装验收。
+
+  - id: WARP_LIMIT
+    title: 门板高厚比限制
+    severity: error
+    enabled: true
+    threshold:
+      slenderness: 110
+    unit: 倍
+    applies_to: item
+    explain: >-
+      门板最大边长与门厚之比不得超过 110，否则细长门板在湿度变化下容易翘曲。门套是三根
+      型材，不按门板高厚比计算。
+
+  - id: FIRE_CORE
+    title: 防火门芯材
+    severity: error
+    enabled: true
+    threshold:
+      kinds:
+        - perlite
+        - fireboard
+      min_thickness_mm: 30
+      min_density_kg_m3: 300
+      skin_mm: 6
+    unit: mm
+    applies_to: item
+    explain: >-
+      防火门必须使用膨胀珍珠岩或防火板芯材，芯厚不小于 30 mm、密度不小于 300 kg/m³，
+      且两侧蒙皮各留至少 6 mm；芯材不达标无法满足耐火完整性。
+
+  - id: GLASS_SAFETY
+    title: 玻璃门安全厚度
+    severity: error
+    enabled: true
+    threshold:
+      min_thickness_mm: 8
+      max_area_ratio: 0.6
+      min_edge_mm: 80
+    unit: mm
+    applies_to: item
+    explain: >-
+      玻璃门必须用不小于 8 mm 的钢化玻璃，开洞面积不超过门板的 60%，玻璃四周留边不小于
+      80 mm；否则抗冲击不足，边部也容易自爆。
+
+  - id: LOUVER_PITCH
+    title: 百叶槽间距
+    severity: error
+    enabled: true
+    threshold:
+      min_pitch_mm: 30
+      max_pitch_mm: 80
+      min_slot_mm: 6
+      max_slot_mm: 15
+      pitch_clearance_mm: 10
+    unit: mm
+    applies_to: item
+    explain: >-
+      百叶槽间距 30–80 mm、槽宽 6–15 mm，且间距至少比槽宽大 10 mm；槽过长或总高过大
+      会削弱门板刚度，也装不下叶片。
+
+  - id: DOOR_SIZE_LIMIT
+    title: 门件尺寸与板材
+    severity: error
+    enabled: true
+    threshold:
+      max_width_mm: 1200
+      max_height_mm: 2400
+    unit: mm
+    applies_to: item
+    explain: >-
+      门板与洞口宽不超过 1200 mm、高不超过 2400 mm，且每个下料部件都要放得进 2440×1220
+      的标准板材（允许旋转 90°）。超出只能拼接，拼缝在门面上不可接受。
+
+  - id: PAINT_AREA_LIMIT
+    title: 饰面面积上限
+    severity: error
+    enabled: true
+    threshold:
+      ratio: 2.0
+    applies_to: item
+    explain: >-
+      油漆/贴面按双面计算，扣除玻璃洞与百叶槽后不得超过展开面积的 2 倍；超出说明面积
+      统计口径有误。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖锯缝与修边，通常在 2–20 mm；过小会共用锯路导致尺寸偏差，过大浪费板材。
+
+  - id: SAW_KERF_RANGE
+    title: 锯缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 5.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      电子开料锯的锯缝通常在 2–5 mm；超出说明设备参数写错，排版尺寸会随之偏差。

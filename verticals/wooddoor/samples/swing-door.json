@@ -1,0 +1,62 @@
+{
+  "contract": "design.wooddoor@1.0.0",
+  "vertical": "wooddoor",
+  "project": {
+    "name": "平开门 01",
+    "notes": "由 forge generate 按固定种子生成"
+  },
+  "process": {
+    "saw_kerf_mm": 3.2,
+    "spacing_mm": 6.4,
+    "trim_mm": 10.0,
+    "door_gap_mm": 3.0,
+    "edge_trim_mm": 1.0,
+    "cut_speed_m_per_min": 12.0,
+    "cnc_speed_m_per_min": 4.0,
+    "drill_minutes_per_hole": 0.4,
+    "edge_band_m_per_min": 6.0,
+    "paint_m2_per_hour": 12.0,
+    "assembly_minutes_per_item": 6.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 90.0,
+    "edge_band_per_m": 3.5,
+    "hinge_price": 6.0,
+    "lock_price": 45.0,
+    "roller_price": 8.0,
+    "paint_per_m2": 38.0,
+    "setup_per_item": 12.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.16,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "plywood-40",
+      "name": "多层板 40 mm",
+      "kind": "plywood",
+      "thickness": 40.0,
+      "sheet": { "length": 2440.0, "width": 1220.0 },
+      "price_per_m2": 320.0,
+      "density_kg_m3": 620.0
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "平开门",
+      "category": "swing_door",
+      "material": "plywood-40",
+      "quantity": 2,
+      "width_mm": 900.0,
+      "height_mm": 2100.0,
+      "edge_band_mm": 1.5,
+      "edge_sides": ["left", "right"],
+      "hinge_count": 4,
+      "lock_count": 1,
+      "roller_count": 0,
+      "handle_height_mm": 1000.0
+    }
+  ]
+}

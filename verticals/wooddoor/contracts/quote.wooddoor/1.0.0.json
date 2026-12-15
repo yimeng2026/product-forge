@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/quote.wooddoor/1.0.0",
+  "title": "木门/定制门用料与报价",
+  "description": "按板材计的材料、按封边米数计的材料、按套计的五金、按面积计的油漆，以及开料/CNC/钻孔/封边/油漆/组装的工时。金额保留两位小数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract", "project", "currency", "materials", "items", "lines", "process_hours",
+    "direct_cost", "overhead", "margin", "tax", "total", "rates"
+  ],
+  "properties": {
+    "contract": { "const": "quote.wooddoor@1.0.0" },
+    "project": { "type": "string", "minLength": 1 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } },
+    "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } },
+    "process_hours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cut", "cnc", "drill", "edge", "paint", "assembly", "total"],
+      "properties": {
+        "cut": { "type": "number", "minimum": 0 },
+        "cnc": { "type": "number", "minimum": 0 },
+        "drill": { "type": "number", "minimum": 0 },
+        "edge": { "type": "number", "minimum": 0 },
+        "paint": { "type": "number", "minimum": 0 },
+        "assembly": { "type": "number", "minimum": 0 },
+        "total": { "type": "number", "minimum": 0 }
+      }
+    },
+    "direct_cost": { "type": "number", "minimum": 0 },
+    "overhead": { "type": "number", "minimum": 0 },
+    "margin": { "type": "number", "minimum": 0 },
+    "tax": { "type": "number", "minimum": 0 },
+    "total": { "type": "number", "minimum": 0 },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "labor_rate_per_hour", "edge_band_per_m", "hinge_price", "lock_price", "roller_price",
+        "paint_per_m2", "setup_per_item", "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_band_per_m": { "type": "number", "minimum": 0 },
+        "hinge_price": { "type": "number", "minimum": 0 },
+        "lock_price": { "type": "number", "minimum": 0 },
+        "roller_price": { "type": "number", "minimum": 0 },
+        "paint_per_m2": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material_id", "name", "kind", "thickness_mm", "sheets", "sheet_length_mm",
+        "sheet_width_mm", "sheet_area_m2", "sheet_weight_kg", "area_m2", "weight_kg",
+        "price_per_m2", "amount"
+      ],
+      "properties": {
+        "material_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["solid_wood", "plywood", "mdf", "veneer", "fireboard"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheets": { "type": "integer", "minimum": 1 },
+        "sheet_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "price_per_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "quantity", "material_id", "kind", "thickness_mm", "flat_area_m2",
+        "panel_weight_kg", "total_panel_weight_kg", "weight_kg", "total_weight_kg", "part_count",
+        "edge_length_m", "cut_length_m", "paint_area_m2", "hinge_count", "lock_count",
+        "roller_count", "hardware_sets", "glass_area_m2", "core_thickness_mm", "louver_slats"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["solid_wood", "plywood", "mdf", "veneer", "fireboard"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "flat_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "panel_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "total_panel_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "total_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "part_count": { "type": "integer", "minimum": 1 },
+        "edge_length_m": { "type": "number", "minimum": 0 },
+        "cut_length_m": { "type": "number", "exclusiveMinimum": 0 },
+        "paint_area_m2": { "type": "number", "minimum": 0 },
+        "hinge_count": { "type": "integer", "minimum": 0 },
+        "lock_count": { "type": "integer", "minimum": 0 },
+        "roller_count": { "type": "integer", "minimum": 0 },
+        "hardware_sets": { "type": "integer", "minimum": 0 },
+        "glass_area_m2": { "type": "number", "minimum": 0 },
+        "core_thickness_mm": { "type": "number", "minimum": 0 },
+        "louver_slats": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "detail", "quantity", "unit", "unit_price", "amount"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" },
+        "quantity": { "type": "number", "minimum": 0 },
+        "unit": { "type": "string", "minLength": 1 },
+        "unit_price": { "type": "number", "minimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

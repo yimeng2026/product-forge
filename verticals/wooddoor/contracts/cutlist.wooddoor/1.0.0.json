@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.wooddoor/1.0.0",
+  "title": "木门/定制门下料清单",
+  "description": "每个单件的门厚、洞口尺寸、下料部件、封边边、五金孔、玻璃、芯材、百叶与重量。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "items"],
+  "properties": {
+    "contract": { "const": "cutlist.wooddoor@1.0.0" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "category", "material_id", "kind", "thickness_mm", "quantity",
+        "width_mm", "height_mm", "flat_area_m2", "panel_weight_kg", "weight_kg",
+        "edge_band_mm", "edge_length_mm", "cut_length_mm", "hinge_count", "lock_count",
+        "roller_count", "hardware_sets", "paint_area_m2", "part_count", "parts", "edges",
+        "holes", "glass", "core", "louver"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["solid_wood", "plywood", "mdf", "veneer", "fireboard"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "flat_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "panel_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_band_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_length_mm": { "type": "number", "minimum": 0 },
+        "cut_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "hinge_count": { "type": "integer", "minimum": 0 },
+        "lock_count": { "type": "integer", "minimum": 0 },
+        "roller_count": { "type": "integer", "minimum": 0 },
+        "hardware_sets": { "type": "integer", "minimum": 0 },
+        "paint_area_m2": { "type": "number", "minimum": 0 },
+        "part_count": { "type": "integer", "minimum": 1 },
+        "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } },
+        "glass": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/glass" }
+          ]
+        },
+        "core": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/core" }
+          ]
+        },
+        "louver": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/louver" }
+          ]
+        }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part_id", "key", "role", "length_mm", "width_mm", "area_m2"],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part_id", "side", "length_mm"],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "side": { "enum": ["left", "right", "top", "bottom"] },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "part_id", "x_mm", "y_mm", "diameter_mm", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "part_id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "kind": { "type": "string", "minLength": 1 }
+      }
+    },
+    "glass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["thickness_mm", "width_mm", "height_mm", "area_m2", "weight_kg"],
+      "properties": {
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "core": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "thickness_mm", "density_kg_m3", "area_m2", "weight_kg"],
+      "properties": {
+        "kind": { "type": "string", "minLength": 1 },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "density_kg_m3": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "louver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slat_count", "slot_width_mm", "slot_pitch_mm", "slot_length_mm", "span_mm"],
+      "properties": {
+        "slat_count": { "type": "integer", "minimum": 1 },
+        "slot_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "slot_pitch_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "slot_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "span_mm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    }
+  }
+}
