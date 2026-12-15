@@ -9,7 +9,7 @@ AI 能快速生成设计、方案和代码，但生成物本身不可信：不�
 - **语义契约**：输入和每一步产物都用带版本的 JSON Schema 约束。
 - **可版本化规则包**：每条规则有 id、阈值、严重度、解释，可以单独启停。
 - **证据与门禁**：每次运行生成 `evidence.json`；没验证的记 NOT_VERIFIED，过期的记 STALE，只有判定通过才打包交付。
-- **行业垂直**：把平台能力落到具体行业。第一个垂直是板式家具（`verticals/furniture`），已跑通端到端最小闭环。
+- **行业垂直**：把平台能力落到具体行业。目前有三个：板式家具（`verticals/furniture`）、钣金（`verticals/sheetmetal`）、石材/玻璃（`verticals/stone`），都跑通了端到端闭环。
 
 仓库是 monorepo：`core/` 放平台能力，`verticals/<行业>/` 放行业垂直。设计思路借鉴了 ai-revit-refactored 的“单一几何真相”和“证据门禁”，代码为独立实现。
 
@@ -36,6 +36,13 @@ forge generate --count 100 --seed 20261215 --out out/specs
 forge batch out/specs --out out/batch100 --jobs 4
 forge catalog out/batch100
 forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
+
+# 换行业：先指定垂直，再照常批量
+forge generate --vertical sheetmetal --count 50 --seed 20261216 --out out/cross
+forge generate --vertical stone --count 50 --seed 20261216 --out out/cross
+forge batch out/cross --out out/cross-out --jobs 4
+forge catalog out/cross-out
+forge pack-docs out/cross-out --out out/cross-out/product-docs-100-crossindustry.zip
 
 # 测试
 pytest
@@ -135,13 +142,14 @@ core/                      平台能力
   contracts/               带版本的 JSON Schema 注册与校验
   rules/                   规则包加载与规则引擎
   geometry/                二维排版原语、断头锯排版器、工艺/几何引擎接口
+  fab/                     跨行业复用的 DXF 写出、Word 文档、图片与排版 SVG
   evidence/                证据模型、时效性、门禁
   delivery/                交付打包接口与 zip 打包器
   reporting/               HTML 报告
   pipeline/                流水线运行器、批量运行、总目录与垂直接口
   cli.py                   命令行入口
 verticals/
-  furniture/               第一个行业垂直：板式家具
+  furniture/               板式家具
     contracts/             设计、板件清单、排版、报价四个契约
     rules/                 规则包 furniture-dfm.yaml
     samples/               样例设计 wardrobe.json、bookcase.json、desk.json
@@ -152,6 +160,18 @@ verticals/
     document.py、images.py Word 交付文档与示意图
     generator.py           10 个品类的规格生成器
     rules.py、checks.py    规则评估器与不变量
+  sheetmetal/              钣金（激光切割 + 折弯 + 焊接 + 喷粉）
+    contracts/             设计、切割清单、排版、报价四个契约
+    rules/                 规则包 sheetmetal-dfm.yaml
+    model.py、process.py   展开计算（折弯余量/扣除）、孔位与切割长度
+    costing.py             材料按张计重、工艺按工时
+    dxf.py                 CUT / BEND / HOLES / LABEL 四层
+  stone/                   石材/玻璃（台面、墙面、地砖等）
+    contracts/             设计、单件清单、排版、报价四个契约
+    rules/                 规则包 stone-dfm.yaml
+    model.py、process.py   面积、边缘米数、开孔、倒角
+    costing.py             面积 + 边缘米数 + 开孔个数 + 切割工时
+    dxf.py                 CUT / EDGE / HOLE / LABEL 四层
 docs/ADDING-A-VERTICAL.md  新增行业的接口与规则包写法
 tests/                     测试
 ```
@@ -247,6 +267,59 @@ AI 可生成的设计 JSON，尺寸单位为 mm：
 
 `product.docx` 和其他产物一样登记在 `evidence.json` 的 `artifacts` 里并记录 sha256，也进入 `manifest.json` 和 `delivery.zip`。
 
+## 钣金垂直
+
+输入契约 `design.sheetmetal@1.0.0`：材料（牌号 SPCC / SGCC / SUS304 / AL5052、板厚、板材尺寸、单价）、零件（主面宽高、折弯翻边、圆孔与腰形孔、焊接长度、表面处理）、工艺参数（激光割缝、排版间距、边料、切割速度、折弯工时、焊接速度）与计价参数。
+
+### 展开计算
+
+按 90° 折弯的常规公式计算，内半径 R、板厚 T、折弯角 θ：
+
+- 折弯余量 `BA = θ·(R + 0.44T)`（θ 用弧度）
+- 外补偿 `OSSB = R + T`
+- 折弯扣除 `BD = 2·OSSB − BA`
+- 展开尺寸 = 主面尺寸 + Σ(翻边高 − BD)
+
+折弯线画在距该侧展开边 `h − OSSB` 的位置；孔位按主面偏移量平移到展开图坐标。
+
+### 阶段与产物
+
+| 阶段 | 产物 |
+|---|---|
+| `decompose` 展开与清单 | `cutlist.csv`（材料、板厚、展开尺寸、折弯线、焊接长度、表面处理、单重）、每个零件一张 `P1.dxf`… |
+| `nest` 排版 | `nesting.json`、`nesting.svg`（展开件排在 2500×1250 的板上，割缝间距来自输入） |
+| `cost` 用料与报价 | `quote.json`、`quote.md`（材料按张计重、切割/折弯/焊接按工时、喷粉按面积） |
+
+DXF 为 AutoCAD R12，毫米单位，四个图层：`CUT`（展开轮廓）、`BEND`（折弯线）、`HOLES`（圆孔与腰形孔）、`LABEL`（零件编号与规格）。
+
+规则包 `sheetmetal-dfm.yaml` 共 12 条，全部是可算的判据：展开尺寸放得进板材、折弯半径不小于牌号倍数、孔到折弯线净距、翻边高度下限、孔到板边净距、孔最小尺寸、孔间距、牌号与板厚区间、表面处理与材料兼容、激光割缝范围、排版间距范围（以上 error），以及焊缝占比提示（warning）。
+
+### 样例与生成器
+
+`verticals/sheetmetal/samples/cabinet.json` 是一个电气柜样例。生成器覆盖 10 个品类（电气柜、控制箱、机箱、支架、层板、外壳、面板、门板、框架、散热件），每个候选规格生成后都用真实规则包自检，只有无 error 级失败才输出，因此 `forge generate --vertical sheetmetal` 的产出必然能被 `forge batch` 接受。
+
+## 石材/玻璃垂直
+
+输入契约 `design.stone@1.0.0`：材料（花岗岩 / 大理石 / 石英石 / 玻璃，厚度 15 / 20 / 30 mm，板材尺寸、每平方米单价）、单件（宽高、边缘造型、哪些边磨边、倒角、矩形开孔与圆孔）、工艺参数（刀缝、排版间距、边料、切割速度、磨边与倒角工时）与计价参数。
+
+单件的计算都是面积与米数：面积 = 宽 × 高，重量 = 面积 × 厚度 × 密度；磨边米数按磨边边的实际长度累加；开孔按矩形周长与圆周长计入切割长度。
+
+### 阶段与产物
+
+| 阶段 | 产物 |
+|---|---|
+| `decompose` 拆图与清单 | `cutlist.csv`（材料、厚度、尺寸、面积、边缘造型、磨边米数、开孔、倒角、单重）、每个单件一张 `P1.dxf`… |
+| `nest` 排版 | `nesting.json`、`nesting.svg`（单件排在 3200×1600 的板上） |
+| `cost` 用料与报价 | `quote.json`、`quote.md`（面积、边缘米数、开孔个数、倒角米数、切割工时） |
+
+DXF 同样为 R12、毫米单位，四个图层：`CUT`（外轮廓）、`EDGE`（磨边边，CAM 侧据此排磨边工序）、`HOLE`（矩形开孔与圆孔）、`LABEL`（单件编号、厚度、造型）。
+
+规则包 `stone-dfm.yaml` 共 9 条：单件尺寸放得进板材、板厚必须是常备规格、开孔到板边净距（石材 60 / 玻璃 40 mm）、开孔之间净距（大孔之间 100 / 70 mm，小圆孔 25 / 15 mm）、圆孔直径下限、边缘造型与厚度/材质匹配（bullnose ≥ 20 mm、ogee ≥ 30 mm、玻璃只做平边/直边/斜边）、倒角尺寸范围（2 mm 到板厚的 1/4）、刀缝范围、开孔面积占比提示（warning）。
+
+### 样例与生成器
+
+`verticals/stone/samples/countertop.json` 是一个台面样例。生成器覆盖 10 个品类（台面、浴室台、桌面、墙面、楼梯踏步、窗台、吧台、地砖、柱面、标识板），同样在生成时用真实规则包自检，开孔位置用拒绝采样保证边距与间距。
+
 ## 测试
 
 ```bash
@@ -321,13 +394,15 @@ forge pack-docs out/batch --out "out/batch/product-docs-$SEED.zip"
 
 ## 当前边界
 
-- 排版是确定性的贪心算法，不保证最优。样例的板材利用率为 67% 到 80%。
-- DXF 只画轮廓、孔位和编号，不含刀路、封边和纹理方向。
+- 排版是确定性的贪心算法，不保证最优。家具样例的板材利用率为 67% 到 80%。
+- 家具的 DXF 只画轮廓、孔位和编号，不含刀路、封边和纹理方向；钣金与石材的 DXF 也不含刀路参数（进给、功率、磨边遍数）。
 - Word 文档里的图是示意图，不是渲染效果图。
 - 书柜和书桌两个样例各带板材利用率告警（warning），不阻断交付。生成的 100 个规格里大多数也带这项告警：小件在 2440×1220 的标准大板上余料多。
 - 柜体模型有限：板式柜，每个柜体最多两扇平开门，抽屉为内抽屉。
+- 钣金只做单件展开，不做焊接组件的装配约束；腰形孔在 DXF 里画成矩形轮廓。
+- 石材/玻璃按矩形单件计算，不支持异形（圆弧、多边形）轮廓；边缘造型按米计价，不区分造型的加工道次。
 - 不做结构强度和稳定性校核。报价费率全部来自输入。
-- `cutlist` 契约校验的是内存中的板件数据，`cutlist.csv` 是它的渲染。
+- `cutlist` 契约校验的是内存中的板件/单件数据，`cutlist.csv` 是它的渲染。
 - CI 跑测试；produce 工作流手动触发，按种子批量产出。没有发布流程。
 
 ## 新增行业

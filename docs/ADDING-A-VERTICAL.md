@@ -99,6 +99,22 @@ STAGES = [
 
 尺寸只在一个地方计算，其余阶段从它的结果派生，校验也读同一份数据。
 
+### 复用 `core.fab`
+
+三个输出能力放在 `core/fab`，新垂直直接调用，不必重写：
+
+| 模块 | 用途 |
+|---|---|
+| `core.fab.dxf` | AutoCAD R12 ASCII DXF 写出器（POLYLINE / LINE / CIRCLE / TEXT），毫米单位，图层可自定义 |
+| `core.fab.word` | A4 的 `WordDocument`：标题、段落、表格（可指定列宽）、图片、分节 |
+| `core.fab.images` | 中文字体解析、PNG 编码、板材排版图、目录缩略图、图片网格拼接 |
+| `core.fab.nesting` | 把矩形件的排版输入交给 `GuillotineNester`，并把结果转成报告/图片共用的字典 |
+| `core.fab.svg` | 排版的 SVG 总览 |
+
+`core.fab.nesting.to_dict` 需要传入本垂直的契约 id（会写进 `contract` 字段），排版间距在两个新垂直里叫 `spacing_mm`，转换后要把 `kerf_mm` 改名。
+
+家具垂直早于 `core.fab` 实现，自带一套渲染代码；新垂直请复用 `core.fab`，不要再复制一份。
+
 ## 规则包
 
 规则包是 YAML 或 JSON，必须符合 `rulepack@1.0.0` 契约：
@@ -207,7 +223,23 @@ def thumbnail(self, design: Mapping[str, Any], *, width: int = 420) -> bytes: ..
     # 返回 PNG 字节，用作总目录的缩略图
 ```
 
-- `generate` 要保证生成的每个规格都能通过本垂直的规则校验。
+- `generate` 要保证生成的每个规格都能通过本垂直的规则校验。推荐在生成器里直接调用真实规则包自检，只有无 error 级失败才接受候选：
+
+```python
+def design_passes(design) -> tuple[bool, str]:
+    try:
+        parts = MyProcessEngine().process(design)
+    except DesignError as exc:
+        return False, str(exc)
+    checks = RuleEngine(RULE_EVALUATORS).evaluate(
+        load_rule_pack(_HERE / "rules" / "my-dfm.yaml", registry),
+        RuleContext(design=design, data={"parts": parts}),
+    )
+    bad = [c for c in checks if c.status == FAIL and c.severity == ERROR]
+    return (False, bad[0].message) if bad else (True, "")
+```
+
+  这样生成器、批量运行和测试用的是同一套判据，不会出现“生成通过、批量失败”。
 - `summarize` 在批量运行和生成总目录时各调用一次，`thumbnail` 在生成总目录时调用；垂直没有实现时，目录里用“—”占位。
 - `thumbnail` 生成失败（例如缺中文字体）时总目录直接报错，不会输出方框。
 
@@ -222,6 +254,8 @@ def thumbnail(self, design: Mapping[str, Any], *, width: int = 420) -> bytes: ..
 ## 检查清单
 
 - [ ] 输入契约和每个阶段的产物契约已编写，并通过 `ContractRegistry` 加载。
+- [ ] `pyproject.toml` 的 `packages` 与 `package-data` 已加入新垂直（`contracts/`、`rules/`、`samples/`）。
+- [ ] `verticals/__init__.py` 的 `VERTICALS` 已加入新垂直名，`forge` 才能通过 `--vertical` 找到它。
 - [ ] 阶段只从一个地方计算尺寸，后续阶段和校验复用同一份数据。
 - [ ] 规则包里的每条规则都有评估器，或明确预期为 NOT_VERIFIED。
 - [ ] 每条规则的 `explain` 写清了理由。
