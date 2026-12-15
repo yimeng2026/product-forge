@@ -1,0 +1,184 @@
+contract: rulepack@1.0.0
+id: signage-dfm
+version: 1.0.0
+vertical: signage
+title: 标识/亚克力可制造性规则
+description: >-
+  面向激光切割 + 雕刻 + UV 打印 + 折弯 + 粘接 + LED 安装的标识件规则。阈值单位见 unit；
+  改阈值或严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: ITEM_SIZE_WITHIN_SHEET
+    title: 展开尺寸必须放得进板材
+    severity: error
+    enabled: true
+    threshold: 0
+    unit: mm
+    applies_to: item
+    explain: >-
+      展开长宽（允许旋转 90°）不得超过所选材料的标准板材尺寸。超出只能拼接，拼缝在灯箱面板与
+      发光字底板上都不可接受。
+
+  - id: THICKNESS_STANDARD
+    title: 板厚必须是常备规格
+    severity: error
+    enabled: true
+    threshold:
+      acrylic:
+        - 3
+        - 5
+        - 8
+        - 10
+      pvc:
+        - 5
+        - 10
+      acp:
+        - 3
+      stainless:
+        - 1.0
+        - 1.2
+    unit: mm
+    applies_to: material
+    explain: >-
+      亚克力 3/5/8/10 mm、PVC 5/10 mm、铝塑板 3 mm、不锈钢 1.0/1.2 mm 是常备规格；
+      非标厚度需要开料定制，交期与成本不可控。
+
+  - id: MIN_TEXT_HEIGHT
+    title: 最小字高
+    severity: error
+    enabled: true
+    threshold: 25
+    unit: mm
+    applies_to: item
+    explain: >-
+      有文字的单件，字高不得小于 25 mm；再小笔画无法独立成形，远距离也不可读。
+
+  - id: MIN_STROKE_WIDTH
+    title: 最小笔画宽度
+    severity: error
+    enabled: true
+    threshold:
+      min_mm: 2.0
+      thickness_factor: 0.4
+    unit: mm
+    applies_to: item
+    explain: >-
+      笔画宽度至少为 max(2 mm, 0.4 × 板厚)。笔画过窄时切割后容易断裂，尤其是亚克力发光字。
+
+  - id: HOLE_EDGE_DISTANCE
+    title: 孔到板边的净距
+    severity: error
+    enabled: true
+    threshold:
+      thickness_factor: 1.5
+      floor_mm: 3.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      挂孔边到主面外缘至少为 max(1.5T, 3 mm)。孔边过近会在悬挂时崩裂，亚克力尤其明显。
+
+  - id: HOLE_DIAMETER_MIN
+    title: 挂孔直径下限
+    severity: error
+    enabled: true
+    threshold: 3.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      挂孔直径小于 3 mm 时吊挂件与螺丝都难以穿过，且孔边应力集中。
+
+  - id: ENGRAVE_DEPTH_LIMIT
+    title: 雕刻深度不能切穿
+    severity: error
+    enabled: true
+    threshold: 0.3
+    unit: mm
+    applies_to: item
+    explain: >-
+      雕刻深度必须小于板厚并至少留 0.3 mm 余量。切穿会露底、漏光，也会破坏结构。
+
+  - id: BEND_RADIUS_MIN
+    title: 折弯半径下限
+    severity: error
+    enabled: true
+    threshold:
+      acrylic: 2.0
+      pvc: 1.5
+      acp: 1.0
+      stainless: 1.0
+    unit: 倍板厚
+    applies_to: item
+    explain: >-
+      亚克力热弯内半径至少 2 倍板厚，PVC 1.5 倍，铝塑板与不锈钢 1 倍。半径过小会发白、
+      开裂或起皱。
+
+  - id: MATERIAL_PROCESS_MATCH
+    title: 工艺与材料兼容
+    severity: error
+    enabled: true
+    threshold:
+      engrave:
+        - acrylic
+        - pvc
+        - acp
+      uv:
+        - acrylic
+        - pvc
+        - acp
+      bend:
+        - acrylic
+        - pvc
+        - acp
+        - stainless
+      led:
+        - acrylic
+        - pvc
+        - acp
+        - stainless
+      glue:
+        - acrylic
+        - pvc
+        - acp
+        - stainless
+    applies_to: item
+    explain: >-
+      雕刻与 UV 打印不做不锈钢（附着与成形都不可靠）；折弯、LED 安装、粘接对所有牌号适用。
+      不兼容的组合在产线上会直接报废。
+
+  - id: LED_CHANNEL_SIZE
+    title: LED 槽尺寸
+    severity: error
+    enabled: true
+    threshold:
+      min_width_mm: 8
+      min_depth_mm: 5
+      max_depth_ratio: 0.8
+    unit: mm
+    applies_to: item
+    explain: >-
+      LED 槽宽至少 8 mm、深至少 5 mm 才能容纳灯带；深度不得超过板厚的 80%，否则槽底过薄，
+      背光会透出来或直接切穿。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距需要覆盖割缝与热影响区，通常在 2–20 mm。过小会共用割缝导致尺寸偏差，过大浪费板材。
+
+  - id: BEAM_KERF_RANGE
+    title: 激光割缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 0.05
+      max: 0.6
+    unit: mm
+    applies_to: process
+    explain: >-
+      激光束割缝通常在 0.05–0.6 mm，超出说明参数写错，排版间距与零件尺寸都会随之出错。

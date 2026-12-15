@@ -1,0 +1,197 @@
+contract: rulepack@1.0.0
+id: packaging-dfm
+version: 1.0.0
+vertical: packaging
+title: 包装/纸箱可制造性规则
+description: >-
+  面向模切 + 压痕 + 印刷 + 粘箱的纸制品规则。阈值单位见 unit；改阈值或严重度后请提升 version：
+  证据会同时记录版本与内容摘要。
+
+rules:
+  - id: BLANK_SIZE_WITHIN_SHEET
+    title: 展开尺寸必须放得进纸板
+    severity: error
+    enabled: true
+    threshold: 0
+    unit: mm
+    applies_to: item
+    explain: >-
+      展开长宽（允许旋转 90°）不得超过所选纸板的标准尺寸。超出的展开图只能拼接，
+      接缝处无法模切和压痕，纸箱强度也会失效。
+
+  - id: PAPER_THICKNESS_RANGE
+    title: 纸厚必须在纸种范围内
+    severity: error
+    enabled: true
+    threshold:
+      corrugated:
+        - 1.0
+        - 8.0
+      kraft:
+        - 0.08
+        - 0.5
+      white_card:
+        - 0.15
+        - 1.2
+      coated:
+        - 0.08
+        - 0.6
+    unit: mm
+    applies_to: material
+    explain: >-
+      瓦楞 B/C/E 楞对应 1.5–4 mm 左右，牛皮纸、白卡纸、双铜纸通常在 0.1–0.6 mm。
+      超出范围说明厚度与纸种标错，压痕宽度和模切刀缝都会失配。
+
+  - id: GRAMMAGE_RANGE
+    title: 克重必须与纸种匹配
+    severity: error
+    enabled: true
+    threshold:
+      corrugated:
+        - 250
+        - 900
+      kraft:
+        - 70
+        - 250
+      white_card:
+        - 180
+        - 450
+      coated:
+        - 100
+        - 350
+    unit: g/m²
+    applies_to: material
+    explain: >-
+      瓦楞纸板按综合克重计，B/C/E 楞在 350–550 g/m²；牛皮纸 70–250、白卡 180–450、
+      双铜 100–350。克重与纸种不符时，报价按面积折算会失真。
+
+  - id: CREASE_SPACING_MIN
+    title: 压痕线最小间距
+    severity: error
+    enabled: true
+    threshold: 12
+    unit: mm
+    applies_to: item
+    explain: >-
+      同向压痕线间距小于 12 mm 时，压痕会连成一片，折线位置无法控制，纸板也会被压塌。
+
+  - id: CREASE_WIDTH_MATCH
+    title: 压痕宽度与纸厚匹配
+    severity: error
+    enabled: true
+    threshold:
+      min_factor: 1.5
+      max_factor: 3.0
+    unit: 倍纸厚
+    applies_to: item
+    explain: >-
+      压痕线宽度应为纸厚的 1.5–3 倍。过窄压不透，折线会爆裂；过宽把纸压塌，回弹后折角不挺。
+
+  - id: DIE_KERF_RANGE
+    title: 模切刀缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 0.2
+      max: 2.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      模切刀缝通常在 0.2–2.0 mm。刀缝过大时，小尺寸卡盒的搭边会被切断；过小则刀模无法加工。
+
+  - id: PRINT_BLEED_MIN
+    title: 印刷出血范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 8.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      印刷出血至少 2 mm，否则模切公差会露出白边；超过 8 mm 会侵入压痕区，折线处油墨开裂。
+
+  - id: GLUE_TAB_WIDTH
+    title: 粘口宽度下限
+    severity: error
+    enabled: true
+    threshold: 12
+    unit: mm
+    applies_to: item
+    explain: >-
+      粘口小于 12 mm 时上胶量不足，糊盒机也无法稳定折合，成品会开胶。
+
+  - id: FLUTE_CATEGORY
+    title: 楞型与品类匹配
+    severity: error
+    enabled: true
+    threshold:
+      carton:
+        - B
+        - C
+        - E
+      color_box:
+        - none
+      bag:
+        - none
+      display_box:
+        - E
+        - B
+      label:
+        - none
+      insert:
+        - none
+        - E
+      tray:
+        - B
+        - C
+        - E
+      floor_stand:
+        - B
+        - C
+      envelope:
+        - none
+      card_box:
+        - none
+    applies_to: item
+    explain: >-
+      运输纸箱用 B/C 楞，展示盒与内衬可用 E 楞，彩盒、手提袋、标签、信封、卡盒用卡纸。
+      楞型选错会同时影响印刷适性与承重。
+
+  - id: FLUTE_LOAD_CAPACITY
+    title: 堆码载荷不得超过楞型承重
+    severity: error
+    enabled: true
+    threshold:
+      ect:
+        B: 4.5
+        C: 5.5
+        E: 3.0
+      safety_factor: 0.04
+    unit: kg
+    applies_to: item
+    explain: >-
+      按边压强度 ECT、箱底周长与安全系数估算承重：ECT × 周长 × 0.04，换算为 kg。
+      实际堆码载荷超过估算值时，纸箱会鼓包或塌箱。
+
+  - id: PRINT_AREA_FITS
+    title: 印刷面积不得超过展开面积
+    severity: error
+    enabled: true
+    threshold: 0
+    unit: m²
+    applies_to: item
+    explain: >-
+      印刷面积按展开面积计算，超过说明面积填错；多出来的面积既无法印刷，也会让报价虚高。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 3.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      展开件之间的间距需要容纳刀缝与压痕模具，通常 3–20 mm。过小会共用刀线，过大浪费纸板。

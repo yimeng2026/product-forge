@@ -39,6 +39,8 @@ packages = [
     "verticals.furniture",
     "verticals.sheetmetal",
     "verticals.stone",
+    "verticals.signage",
+    "verticals.packaging",
 ]
 
 [tool.setuptools.package-data]
@@ -46,6 +48,8 @@ packages = [
 "verticals.furniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.sheetmetal" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.stone" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.signage" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.packaging" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

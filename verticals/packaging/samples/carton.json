@@ -1,0 +1,60 @@
+{
+  "contract": "design.packaging@1.0.0",
+  "vertical": "packaging",
+  "project": {
+    "name": "纸箱 01",
+    "notes": "由 forge generate 按固定种子生成"
+  },
+  "process": {
+    "die_kerf_mm": 0.7,
+    "spacing_mm": 7.2,
+    "trim_mm": 15.0,
+    "die_speed_m_per_min": 12.0,
+    "crease_speed_m_per_min": 30.0,
+    "print_speed_m2_per_min": 8.0,
+    "glue_minutes_per_box": 0.6
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 75.0,
+    "print_per_m2_per_color": 12.0,
+    "setup_per_item": 60.0,
+    "overhead_rate": 0.08,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "corrugated-B",
+      "name": "corrugated-B-450",
+      "kind": "corrugated",
+      "flute": "B",
+      "grammage": 450.0,
+      "thickness": 3.0,
+      "sheet": {
+        "length": 2400.0,
+        "width": 1200.0
+      },
+      "price_per_sheet": 18.0
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "纸箱",
+      "category": "carton",
+      "material": "corrugated-B",
+      "quantity": 20,
+      "width_mm": 500.0,
+      "depth_mm": 300.0,
+      "height_mm": 460.0,
+      "glue_tab_mm": 22.0,
+      "flap_mm": 47.0,
+      "bleed_mm": 4.0,
+      "crease_width_mm": 5.61,
+      "print_colors": 1,
+      "print_area_m2": 0.549111,
+      "load_kg": 9.0
+    }
+  ]
+}
