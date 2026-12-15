@@ -1,0 +1,204 @@
+contract: rulepack@1.0.0
+id: seniorfurniture-dfm
+version: 1.0.0
+vertical: seniorfurniture
+title: 养老家具可制造性与适老安全规则
+description: >-
+  面向开料 + 封边 + CNC 钻孔 + 组装的养老家具规则，阈值覆盖圆角、扶手、台面高度、防夹、
+  易清洁、承载与五金。阈值单位见 unit；改阈值或严重度后请提升 version：证据会同时记录
+  版本与内容摘要。
+
+rules:
+  - id: CORNER_RADIUS
+    title: 外露角圆角
+    severity: error
+    enabled: true
+    threshold:
+      min_radius_mm: 10
+      min_front_radius_mm: 15
+    unit: mm
+    applies_to: item
+    explain: >-
+      所有外露角（侧板、门板、抽屉面板、台面）倒圆半径不小于 10 mm 且不超过板厚，否则磕碰
+      时会划伤老人；台面前缘圆角不小于 15 mm，前臂倚靠时不硌手。
+
+  - id: HANDRAIL_SPEC
+    title: 扶手规格
+    severity: error
+    enabled: true
+    threshold:
+      required_categories: ["bathroom_cabinet", "bathing_cabinet", "handrail_cabinet"]
+      height_mm: [800, 900]
+      diameter_mm: [30, 40]
+      wall_gap_mm: [35, 45]
+      min_grip_clearance_mm: 60
+    unit: mm
+    applies_to: item
+    explain: >-
+      浴室柜、助浴柜与扶手柜必须配扶手；扶手高度 800–900 mm、直径 30–40 mm、离墙间隙
+      35–45 mm，且必须连续无断开，扶手中心至少高出台面 60 mm 留出握持空间。
+
+  - id: HANDRAIL_LOAD
+    title: 扶手承载与挠度
+    severity: error
+    enabled: true
+    threshold:
+      min_rated_load_kn: 1.0
+      point_load_n: 981
+      deflection_divisor: 200
+    unit: kN
+    applies_to: item
+    explain: >-
+      扶手额定承载不小于 1.0 kN；按 100 kg 集中力作用在跨中做简支梁 FL³/(48EI) 计算，
+      挠度不得超过跨距的 1/200。挠度超限时老人借力会感到晃动，存在跌倒风险。
+
+  - id: WORKTOP_HEIGHT
+    title: 台面高度窗口
+    severity: error
+    enabled: true
+    threshold:
+      bands:
+        dining_table: [720, 760]
+        bathroom_cabinet: [800, 850]
+        bathing_cabinet: [800, 850]
+        nursing_station: [780, 820]
+        bedside_cabinet: [450, 550]
+        console: [850, 900]
+      knee_categories: ["dining_table"]
+      min_knee_clearance_mm: 680
+    unit: mm
+    applies_to: item
+    explain: >-
+      餐桌台面 720–760 mm 且桌下净高不小于 680 mm，轮椅才能靠近；浴室柜与助浴柜 800–850 mm、
+      护理台 780–820 mm、床头柜 450–550 mm、玄关柜 850–900 mm，过高或过低都会让老人弯腰或耸肩。
+
+  - id: ANTI_PINCH
+    title: 防夹间隙
+    severity: error
+    enabled: true
+    threshold:
+      safe_door_gap_mm: [3, 5]
+      wide_door_gap_min_mm: 25
+      danger_drawer_gap_mm: [8, 25]
+    unit: mm
+    applies_to: item
+    explain: >-
+      门缝取 3–5 mm 或不小于 25 mm，手指要么伸不进去、要么能自由抽出；抽屉与柜体的间隙
+      不得落在 8–25 mm 的危险区内，否则手指会被夹住。
+
+  - id: EASY_CLEAN
+    title: 易清洁
+    severity: error
+    enabled: true
+    threshold:
+      min_plinth_recess_mm: 30
+      min_floor_clearance_mm: 100
+      max_top_joints: 0
+    unit: mm
+    applies_to: item
+    explain: >-
+      踢脚内缩不小于 30 mm，或整柜离地不小于 100 mm，拖把与吸尘器才伸得进去；台面必须
+      一体成型、不得有接缝，否则积水与污垢会从缝里渗入滋生细菌。
+
+  - id: CABINET_LOAD
+    title: 层板与整柜承载
+    severity: error
+    enabled: true
+    threshold:
+      capacity_by_kind:
+        eco_board:
+          18: 25
+          25: 40
+        moisture_board:
+          18: 30
+          25: 45
+    unit: kg
+    applies_to: item
+    explain: >-
+      层板承载按材料与板厚查表（环保板 18/25 mm → 25/40 kg，防潮板 18/25 mm → 30/45 kg），
+      整柜承载 = 层数 × 单层承载；标称层载不得超过单层承载，否则层板会下挠甚至断裂。
+
+  - id: HANDLE_SPEC
+    title: 拉手形式与长度
+    severity: error
+    enabled: true
+    threshold:
+      required_type: d_handle
+      min_length_mm: 120
+    unit: mm
+    applies_to: item
+    explain: >-
+      有门或抽屉的单件必须用 D 形大拉手，长度不小于 120 mm。手指不灵活的老人捏不住小圆钮，
+      D 形大拉手可以四指勾拉。
+
+  - id: OPENING_FORCE
+    title: 开门力
+    severity: error
+    enabled: true
+    threshold:
+      max_force_n: 22
+    unit: N
+    applies_to: item
+    explain: >-
+      开门力不得超过 22 N。握力下降的老人拉不动过紧的门，会放弃取物甚至在用力时失去平衡。
+
+  - id: DOOR_HINGE
+    title: 铰链数量
+    severity: error
+    enabled: true
+    threshold:
+      tall_door_mm: 900
+      hinges_low: 2
+      hinges_tall: 3
+    unit: 只
+    applies_to: item
+    explain: >-
+      铰链数按门高分档：门高不超过 900 mm 用两只，超过 900 mm 用三只。铰链不足时门扇下垂、
+      缝隙变大，既漏风又夹手。
+
+  - id: SHEET_FIT
+    title: 部件放得进标准板
+    severity: error
+    enabled: true
+    threshold:
+      sheets: [[2440, 1220]]
+    unit: mm
+    applies_to: item
+    explain: >-
+      每块板材与人造石部件都要放得进 2440×1220 的标准板（允许旋转 90°），否则只能拼接，
+      拼接缝既影响强度又不利于清洁。
+
+  - id: EDGE_BAND_SPEC
+    title: 封边条厚度
+    severity: error
+    enabled: true
+    threshold:
+      thickness_mm: [0.4, 3.0]
+    unit: mm
+    applies_to: process
+    explain: >-
+      封边条厚度取 0.4–3.0 mm。太薄封不住甲醛释放与水汽，太厚在门缝处会顶住相邻部件。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖锯缝与夹持余量，通常 2–20 mm；过小会切到相邻件，过大浪费板材。
+
+  - id: SAW_KERF_RANGE
+    title: 锯缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 5.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      板材开料锯的锯缝通常在 2–5 mm；超出说明设备参数写错，排版尺寸会随之偏差。

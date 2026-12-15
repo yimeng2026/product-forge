@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/design.seniorfurniture/1.0.0",
+  "title": "养老家具设计输入",
+  "description": "AI 可生成的养老家具设计：E0 环保板/防潮板柜体、人造石或板材台面、铝合金扶手与踢脚型材、适老安全参数（圆角、门缝、拉手、开门力、扶手、承载）。尺寸单位 mm，重量单位 kg，力单位 N。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "vertical", "project", "process", "pricing", "materials", "items"],
+  "properties": {
+    "contract": { "const": "design.seniorfurniture@1.0.0" },
+    "vertical": { "const": "seniorfurniture" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "saw_kerf_mm", "sheet_spacing_mm", "trim_mm", "edge_band_thickness_mm",
+        "cut_speed_m_per_min", "edge_band_speed_m_per_min", "cnc_seconds_per_hole",
+        "assembly_minutes_per_part"
+      ],
+      "properties": {
+        "saw_kerf_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_spacing_mm": { "type": "number", "minimum": 0 },
+        "trim_mm": { "type": "number", "minimum": 0 },
+        "edge_band_thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "cut_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_band_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "cnc_seconds_per_hole": { "type": "number", "exclusiveMinimum": 0 },
+        "assembly_minutes_per_part": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency", "labor_rate_per_hour", "hinge_price", "slide_price", "handle_price",
+        "bracket_price", "setup_per_item", "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "hinge_price": { "type": "number", "minimum": 0 },
+        "slide_price": { "type": "number", "minimum": 0 },
+        "handle_price": { "type": "number", "minimum": 0 },
+        "bracket_price": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "non_negative": { "type": "number", "minimum": 0 },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "thickness", "finish"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["eco_board", "moisture_board", "solid_surface", "aluminum"] },
+        "thickness": { "$ref": "#/$defs/positive" },
+        "sheet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "width"],
+          "properties": {
+            "length": { "$ref": "#/$defs/positive" },
+            "width": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "price_per_m2": { "$ref": "#/$defs/positive" },
+        "price_per_m": { "$ref": "#/$defs/positive" },
+        "density_kg_m3": { "$ref": "#/$defs/positive" },
+        "finish": { "enum": ["melamine", "hpl", "polished", "anodized"] },
+        "emission_grade": { "enum": ["E0", "E1", "none"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "enum": ["eco_board", "moisture_board", "solid_surface"] } }, "required": ["kind"] },
+          "then": { "required": ["sheet", "price_per_m2"] }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "aluminum" } }, "required": ["kind"] },
+          "then": { "required": ["price_per_m"] }
+        },
+        {
+          "if": { "properties": { "kind": { "enum": ["eco_board", "moisture_board"] } }, "required": ["kind"] },
+          "then": { "required": ["emission_grade"], "properties": { "emission_grade": { "const": "E0" } } }
+        }
+      ]
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "category", "material", "quantity", "width_mm", "depth_mm", "height_mm", "corner_radius_mm"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": [
+            "senior_wardrobe", "bedside_cabinet", "dining_table", "bathroom_cabinet", "storage_cabinet",
+            "tv_cabinet", "console", "nursing_station", "bathing_cabinet", "handrail_cabinet"
+          ]
+        },
+        "material": { "type": "string", "minLength": 1 },
+        "top_material": { "type": "string", "minLength": 1 },
+        "handrail_material": { "type": "string", "minLength": 1 },
+        "kick_material": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "depth_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "floor_clearance_mm": { "$ref": "#/$defs/non_negative" },
+        "plinth_recess_mm": { "$ref": "#/$defs/non_negative" },
+        "shelf_count": { "type": "integer", "minimum": 0 },
+        "door_count": { "type": "integer", "minimum": 0 },
+        "drawer_count": { "type": "integer", "minimum": 0 },
+        "corner_radius_mm": { "$ref": "#/$defs/non_negative" },
+        "top_front_radius_mm": { "$ref": "#/$defs/non_negative" },
+        "door_gap_mm": { "$ref": "#/$defs/non_negative" },
+        "drawer_gap_mm": { "$ref": "#/$defs/non_negative" },
+        "handle_type": { "enum": ["d_handle", "bar", "knob", "none"] },
+        "handle_length_mm": { "$ref": "#/$defs/non_negative" },
+        "opening_force_n": { "$ref": "#/$defs/non_negative" },
+        "hinge_count": { "type": "integer", "minimum": 0 },
+        "shelf_load_kg": { "$ref": "#/$defs/non_negative" },
+        "top_joint_count": { "type": "integer", "minimum": 0 },
+        "backsplash_height_mm": { "$ref": "#/$defs/non_negative" },
+        "drain_hole_diameter_mm": { "$ref": "#/$defs/non_negative" },
+        "cable_hole_diameter_mm": { "$ref": "#/$defs/non_negative" },
+        "apron_height_mm": { "$ref": "#/$defs/non_negative" },
+        "leg_width_mm": { "$ref": "#/$defs/non_negative" },
+        "handrail": { "$ref": "#/$defs/handrail" }
+      }
+    },
+    "handrail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["height_mm", "diameter_mm", "wall_gap_mm", "support_count", "rated_load_kn"],
+      "properties": {
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "diameter_mm": { "$ref": "#/$defs/positive" },
+        "wall_gap_mm": { "$ref": "#/$defs/non_negative" },
+        "support_count": { "type": "integer", "minimum": 2 },
+        "continuous": { "type": "boolean" },
+        "rated_load_kn": { "$ref": "#/$defs/positive" }
+      }
+    }
+  }
+}

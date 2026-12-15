@@ -1,0 +1,128 @@
+{
+  "contract": "design.medicalfurniture@1.0.0",
+  "vertical": "medicalfurniture",
+  "project": {
+    "name": "医用洗手池柜 01",
+    "notes": "不锈钢柜体 + 人造石台面，带池体开孔、龙头孔与挡水"
+  },
+  "process": {
+    "sheet_spacing_mm": 6.4,
+    "trim_mm": 10.0,
+    "edge_band_thickness_mm": 1.0,
+    "cut_speed_m_per_min": 16.0,
+    "edge_band_speed_m_per_min": 12.0,
+    "cnc_seconds_per_hole": 12.0,
+    "bend_speed_m_per_min": 5.0,
+    "weld_speed_m_per_min": 0.6,
+    "assembly_minutes_per_part": 6.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 90.0,
+    "ss304_per_kg": 38.0,
+    "edge_band_per_m": 3.5,
+    "weld_per_m": 14.0,
+    "hinge_price": 12.0,
+    "slide_price": 45.0,
+    "handle_price": 18.0,
+    "pedal_price": 160.0,
+    "faucet_price": 320.0,
+    "setup_per_item": 30.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "ss304-1.2",
+      "name": "304 不锈钢 1.2 mm",
+      "kind": "ss304",
+      "finish": "brushed",
+      "thickness": 1.2,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 365.0,
+      "density_kg_m3": 7930.0,
+      "fire_rating": "A1",
+      "antibacterial_rate": 99.9,
+      "disinfectants": [
+        "alcohol",
+        "chlorine"
+      ]
+    },
+    {
+      "id": "stone12",
+      "name": "人造石 12 mm",
+      "kind": "solid_surface",
+      "finish": "matte",
+      "thickness": 12.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 520.0,
+      "density_kg_m3": 2100.0,
+      "fire_rating": "A2",
+      "antibacterial_rate": 99.2,
+      "disinfectants": [
+        "alcohol",
+        "chlorine"
+      ]
+    },
+    {
+      "id": "ss304-1.0",
+      "name": "304 不锈钢 1.0 mm",
+      "kind": "ss304",
+      "finish": "brushed",
+      "thickness": 1.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 330.0,
+      "density_kg_m3": 7930.0,
+      "fire_rating": "A1",
+      "antibacterial_rate": 99.9,
+      "disinfectants": [
+        "alcohol",
+        "chlorine"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "医用洗手池柜",
+      "category": "scrub_sink_cabinet",
+      "quantity": 2,
+      "width_mm": 910.0,
+      "depth_mm": 570.0,
+      "height_mm": 960.0,
+      "body_material": "ss304-1.2",
+      "worktop_material": "stone12",
+      "basin_material": "ss304-1.0",
+      "worktop_height_mm": 880.0,
+      "backsplash_height_mm": 80.0,
+      "plinth_height_mm": 100.0,
+      "door_count": 2,
+      "shelf_count": 1,
+      "door_gap_mm": 2.5,
+      "hinges_per_door": 3,
+      "corner_radius_mm": 6.0,
+      "sink": {
+        "cutout_width_mm": 470.0,
+        "cutout_depth_mm": 290.0,
+        "bowl_depth_mm": 180.0,
+        "edge_margin_mm": 120.0,
+        "faucet_hole_diameter_mm": 28.0
+      },
+      "load": {
+        "shelf_load_kg": 34.0,
+        "cabinet_load_kg": 34.0,
+        "worktop_load_kg_m2": 108.0
+      }
+    }
+  ]
+}

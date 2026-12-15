@@ -1,0 +1,87 @@
+{
+  "contract": "design.medicalfurniture@1.0.0",
+  "vertical": "medicalfurniture",
+  "project": {
+    "name": "候诊台 01",
+    "notes": "四座候诊台：抗菌板座椅板 + 靠背板 + 铝型材支架"
+  },
+  "process": {
+    "sheet_spacing_mm": 10.6,
+    "trim_mm": 10.0,
+    "edge_band_thickness_mm": 2.0,
+    "cut_speed_m_per_min": 16.0,
+    "edge_band_speed_m_per_min": 12.0,
+    "cnc_seconds_per_hole": 12.0,
+    "bend_speed_m_per_min": 5.0,
+    "weld_speed_m_per_min": 0.6,
+    "assembly_minutes_per_part": 6.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 90.0,
+    "ss304_per_kg": 38.0,
+    "edge_band_per_m": 3.5,
+    "weld_per_m": 14.0,
+    "hinge_price": 12.0,
+    "slide_price": 45.0,
+    "handle_price": 18.0,
+    "pedal_price": 160.0,
+    "faucet_price": 320.0,
+    "setup_per_item": 30.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "ab25",
+      "name": "抗菌防火板 25 mm",
+      "kind": "antibacterial",
+      "finish": "antibacterial",
+      "thickness": 25.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 215.0,
+      "density_kg_m3": 720.0,
+      "fire_rating": "B1",
+      "antibacterial_rate": 99.5,
+      "disinfectants": [
+        "alcohol",
+        "chlorine"
+      ]
+    },
+    {
+      "id": "alu40",
+      "name": "铝合金型材 40×40",
+      "kind": "aluminum",
+      "finish": "anodized",
+      "price_per_m": 46.0,
+      "mass_per_m": 1.65,
+      "fire_rating": "A2"
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "候诊台",
+      "category": "waiting_bench",
+      "quantity": 4,
+      "width_mm": 1870.0,
+      "depth_mm": 430.0,
+      "height_mm": 750.0,
+      "body_material": "ab25",
+      "frame_material": "alu40",
+      "seat_count": 4,
+      "seat_height_mm": 420.0,
+      "back_height_mm": 330.0,
+      "corner_radius_mm": 10.0,
+      "load": {
+        "shelf_load_kg": 0.0,
+        "cabinet_load_kg": 0.0,
+        "worktop_load_kg_m2": 0.0
+      }
+    }
+  ]
+}

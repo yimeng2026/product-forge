@@ -1,0 +1,101 @@
+{
+  "contract": "design.seniorfurniture@1.0.0",
+  "vertical": "seniorfurniture",
+  "project": {
+    "name": "浴室柜 01",
+    "notes": "适老家具样例：人造石一体台面、挡水、台盆口与排水孔，墙面扶手"
+  },
+  "process": {
+    "saw_kerf_mm": 3.0,
+    "sheet_spacing_mm": 8.0,
+    "trim_mm": 10.0,
+    "edge_band_thickness_mm": 1.0,
+    "cut_speed_m_per_min": 12.0,
+    "edge_band_speed_m_per_min": 15.0,
+    "cnc_seconds_per_hole": 8.0,
+    "assembly_minutes_per_part": 6.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 95.0,
+    "hinge_price": 9.0,
+    "slide_price": 38.0,
+    "handle_price": 16.0,
+    "bracket_price": 28.0,
+    "setup_per_item": 35.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "moisture_board-18",
+      "name": "E0 防潮板 18 mm",
+      "kind": "moisture_board",
+      "thickness": 18.0,
+      "sheet": { "length": 2440.0, "width": 1220.0 },
+      "price_per_m2": 187.2,
+      "density_kg_m3": 760.0,
+      "finish": "hpl",
+      "emission_grade": "E0"
+    },
+    {
+      "id": "solid_surface-12",
+      "name": "人造石台面 12 mm",
+      "kind": "solid_surface",
+      "thickness": 12.0,
+      "sheet": { "length": 2440.0, "width": 1220.0 },
+      "price_per_m2": 680.0,
+      "density_kg_m3": 2100.0,
+      "finish": "polished",
+      "emission_grade": "none"
+    },
+    {
+      "id": "aluminum-rail-35",
+      "name": "铝合金扶手型材 ⌀35×5",
+      "kind": "aluminum",
+      "thickness": 5.0,
+      "price_per_m": 81.6,
+      "density_kg_m3": 2700.0,
+      "finish": "anodized",
+      "emission_grade": "none"
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "浴室柜",
+      "category": "bathroom_cabinet",
+      "material": "moisture_board-18",
+      "top_material": "solid_surface-12",
+      "handrail_material": "aluminum-rail-35",
+      "quantity": 2,
+      "width_mm": 900.0,
+      "depth_mm": 500.0,
+      "height_mm": 820.0,
+      "floor_clearance_mm": 120.0,
+      "shelf_count": 1,
+      "door_count": 2,
+      "drawer_count": 0,
+      "corner_radius_mm": 11.5,
+      "top_front_radius_mm": 20.0,
+      "door_gap_mm": 4.0,
+      "handle_type": "d_handle",
+      "handle_length_mm": 160.0,
+      "opening_force_n": 14.0,
+      "hinge_count": 2,
+      "shelf_load_kg": 25.0,
+      "top_joint_count": 0,
+      "backsplash_height_mm": 60.0,
+      "drain_hole_diameter_mm": 40.0,
+      "handrail": {
+        "height_mm": 890.0,
+        "diameter_mm": 35.0,
+        "wall_gap_mm": 40.0,
+        "support_count": 3,
+        "continuous": true,
+        "rated_load_kn": 1.5
+      }
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/design.medicalfurniture/1.0.0",
+  "title": "医疗家具设计输入",
+  "description": "AI 可生成的医疗家具设计：柜体/台面/池体/铝型材材料、外形与人体工学高度、门与抽屉、缝隙、圆角、水电孔、洗手池开孔、通风百叶孔与承载声明。尺寸单位 mm，承载单位 kg 与 kg/m²。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "vertical", "project", "process", "pricing", "materials", "items"],
+  "properties": {
+    "contract": { "const": "design.medicalfurniture@1.0.0" },
+    "vertical": { "const": "medicalfurniture" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sheet_spacing_mm", "trim_mm", "edge_band_thickness_mm", "cut_speed_m_per_min",
+        "edge_band_speed_m_per_min", "cnc_seconds_per_hole", "bend_speed_m_per_min",
+        "weld_speed_m_per_min", "assembly_minutes_per_part"
+      ],
+      "properties": {
+        "sheet_spacing_mm": { "type": "number", "minimum": 0 },
+        "trim_mm": { "type": "number", "minimum": 0 },
+        "edge_band_thickness_mm": { "$ref": "#/$defs/positive" },
+        "cut_speed_m_per_min": { "$ref": "#/$defs/positive" },
+        "edge_band_speed_m_per_min": { "$ref": "#/$defs/positive" },
+        "cnc_seconds_per_hole": { "$ref": "#/$defs/positive" },
+        "bend_speed_m_per_min": { "$ref": "#/$defs/positive" },
+        "weld_speed_m_per_min": { "$ref": "#/$defs/positive" },
+        "assembly_minutes_per_part": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency", "labor_rate_per_hour", "ss304_per_kg", "edge_band_per_m", "weld_per_m",
+        "hinge_price", "slide_price", "handle_price", "pedal_price", "faucet_price",
+        "setup_per_item", "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "labor_rate_per_hour": { "$ref": "#/$defs/positive" },
+        "ss304_per_kg": { "type": "number", "minimum": 0 },
+        "edge_band_per_m": { "type": "number", "minimum": 0 },
+        "weld_per_m": { "type": "number", "minimum": 0 },
+        "hinge_price": { "type": "number", "minimum": 0 },
+        "slide_price": { "type": "number", "minimum": 0 },
+        "handle_price": { "type": "number", "minimum": 0 },
+        "pedal_price": { "type": "number", "minimum": 0 },
+        "faucet_price": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "non_negative": { "type": "number", "minimum": 0 },
+    "count": { "type": "integer", "minimum": 0 },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "finish"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["antibacterial", "ss304", "solid_surface", "aluminum"] },
+        "thickness": { "$ref": "#/$defs/non_negative" },
+        "sheet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "width"],
+          "properties": {
+            "length": { "$ref": "#/$defs/positive" },
+            "width": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "price_per_m2": { "$ref": "#/$defs/non_negative" },
+        "density_kg_m3": { "$ref": "#/$defs/positive" },
+        "finish": { "enum": ["antibacterial", "brushed", "polished", "matte", "anodized"] },
+        "fire_rating": { "enum": ["A1", "A2", "B1", "B2", "C"] },
+        "antibacterial_rate": { "type": "number", "minimum": 0, "maximum": 100 },
+        "disinfectants": { "type": "array", "items": { "enum": ["alcohol", "chlorine"] } },
+        "price_per_m": { "$ref": "#/$defs/non_negative" },
+        "mass_per_m": { "$ref": "#/$defs/non_negative" }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "name", "category", "quantity", "width_mm", "depth_mm", "height_mm",
+        "body_material", "corner_radius_mm"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": [
+            "nurse_station", "treatment_cabinet", "medicine_cabinet", "medical_record_cabinet",
+            "bedside_cabinet", "scrub_sink_cabinet", "lab_bench", "soiled_utility_cabinet",
+            "linen_cabinet", "waiting_bench"
+          ]
+        },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "depth_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "body_material": { "type": "string", "minLength": 1 },
+        "worktop_material": { "type": "string", "minLength": 1 },
+        "basin_material": { "type": "string", "minLength": 1 },
+        "frame_material": { "type": "string", "minLength": 1 },
+        "plinth_height_mm": { "$ref": "#/$defs/non_negative" },
+        "counter_height_mm": { "$ref": "#/$defs/non_negative" },
+        "worktop_height_mm": { "$ref": "#/$defs/non_negative" },
+        "seat_height_mm": { "$ref": "#/$defs/non_negative" },
+        "back_height_mm": { "$ref": "#/$defs/non_negative" },
+        "backsplash_height_mm": { "$ref": "#/$defs/non_negative" },
+        "door_count": { "$ref": "#/$defs/count" },
+        "drawer_count": { "$ref": "#/$defs/count" },
+        "shelf_count": { "$ref": "#/$defs/count" },
+        "seat_count": { "$ref": "#/$defs/count" },
+        "door_gap_mm": { "$ref": "#/$defs/positive" },
+        "drawer_gap_mm": { "$ref": "#/$defs/positive" },
+        "hinges_per_door": { "$ref": "#/$defs/count" },
+        "corner_radius_mm": { "$ref": "#/$defs/non_negative" },
+        "foot_pedal": { "type": "boolean" },
+        "sealed": { "type": "boolean" },
+        "utility_holes": { "$ref": "#/$defs/utility_holes" },
+        "sink": { "$ref": "#/$defs/sink" },
+        "vent_holes": { "$ref": "#/$defs/vent_holes" },
+        "load": { "$ref": "#/$defs/load" }
+      }
+    },
+    "utility_holes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "diameter_mm", "edge_margin_mm", "spacing_mm"],
+      "properties": {
+        "count": { "$ref": "#/$defs/count" },
+        "diameter_mm": { "$ref": "#/$defs/positive" },
+        "edge_margin_mm": { "$ref": "#/$defs/non_negative" },
+        "spacing_mm": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "sink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cutout_width_mm", "cutout_depth_mm", "bowl_depth_mm", "edge_margin_mm", "faucet_hole_diameter_mm"
+      ],
+      "properties": {
+        "cutout_width_mm": { "$ref": "#/$defs/positive" },
+        "cutout_depth_mm": { "$ref": "#/$defs/positive" },
+        "bowl_depth_mm": { "$ref": "#/$defs/positive" },
+        "edge_margin_mm": { "$ref": "#/$defs/positive" },
+        "faucet_hole_diameter_mm": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "vent_holes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "diameter_mm"],
+      "properties": {
+        "count": { "$ref": "#/$defs/count" },
+        "diameter_mm": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "load": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shelf_load_kg", "cabinet_load_kg", "worktop_load_kg_m2"],
+      "properties": {
+        "shelf_load_kg": { "$ref": "#/$defs/non_negative" },
+        "cabinet_load_kg": { "$ref": "#/$defs/non_negative" },
+        "worktop_load_kg_m2": { "$ref": "#/$defs/non_negative" }
+      }
+    }
+  }
+}

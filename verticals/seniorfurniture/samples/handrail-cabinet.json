@@ -1,0 +1,100 @@
+{
+  "contract": "design.seniorfurniture@1.0.0",
+  "vertical": "seniorfurniture",
+  "project": {
+    "name": "扶手柜 01",
+    "notes": "适老家具样例：带铝合金扶手与踢脚条的走廊扶手柜"
+  },
+  "process": {
+    "saw_kerf_mm": 3.2,
+    "sheet_spacing_mm": 6.0,
+    "trim_mm": 10.0,
+    "edge_band_thickness_mm": 1.5,
+    "cut_speed_m_per_min": 12.0,
+    "edge_band_speed_m_per_min": 15.0,
+    "cnc_seconds_per_hole": 8.0,
+    "assembly_minutes_per_part": 6.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 95.0,
+    "hinge_price": 9.0,
+    "slide_price": 38.0,
+    "handle_price": 16.0,
+    "bracket_price": 28.0,
+    "setup_per_item": 35.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "eco_board-18",
+      "name": "E0 环保板 18 mm",
+      "kind": "eco_board",
+      "thickness": 18.0,
+      "sheet": { "length": 2440.0, "width": 1220.0 },
+      "price_per_m2": 153.6,
+      "density_kg_m3": 700.0,
+      "finish": "melamine",
+      "emission_grade": "E0"
+    },
+    {
+      "id": "aluminum-rail-35",
+      "name": "铝合金扶手型材 ⌀35×5",
+      "kind": "aluminum",
+      "thickness": 5.0,
+      "price_per_m": 81.6,
+      "density_kg_m3": 2700.0,
+      "finish": "anodized",
+      "emission_grade": "none"
+    },
+    {
+      "id": "aluminum-kick-2",
+      "name": "铝合金踢脚条 100×2",
+      "kind": "aluminum",
+      "thickness": 2.0,
+      "price_per_m": 32.0,
+      "density_kg_m3": 2700.0,
+      "finish": "anodized",
+      "emission_grade": "none"
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "扶手柜",
+      "category": "handrail_cabinet",
+      "material": "eco_board-18",
+      "top_material": "eco_board-18",
+      "kick_material": "aluminum-kick-2",
+      "handrail_material": "aluminum-rail-35",
+      "quantity": 2,
+      "width_mm": 1200.0,
+      "depth_mm": 420.0,
+      "height_mm": 680.0,
+      "plinth_recess_mm": 35.0,
+      "shelf_count": 2,
+      "door_count": 2,
+      "drawer_count": 1,
+      "corner_radius_mm": 12.0,
+      "top_front_radius_mm": 15.0,
+      "door_gap_mm": 4.0,
+      "drawer_gap_mm": 3.0,
+      "handle_type": "d_handle",
+      "handle_length_mm": 160.0,
+      "opening_force_n": 15.0,
+      "hinge_count": 2,
+      "shelf_load_kg": 20.0,
+      "top_joint_count": 0,
+      "handrail": {
+        "height_mm": 860.0,
+        "diameter_mm": 35.0,
+        "wall_gap_mm": 40.0,
+        "support_count": 3,
+        "continuous": true,
+        "rated_load_kn": 1.2
+      }
+    }
+  ]
+}

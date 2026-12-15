@@ -1,0 +1,114 @@
+{
+  "contract": "design.medicalfurniture@1.0.0",
+  "vertical": "medicalfurniture",
+  "project": {
+    "name": "门诊护士站 01",
+    "notes": "双层台面护士站：低位工作台 + 高位接待台面，带挡水与走线孔"
+  },
+  "process": {
+    "sheet_spacing_mm": 6.0,
+    "trim_mm": 10.0,
+    "edge_band_thickness_mm": 1.0,
+    "cut_speed_m_per_min": 16.0,
+    "edge_band_speed_m_per_min": 12.0,
+    "cnc_seconds_per_hole": 12.0,
+    "bend_speed_m_per_min": 5.0,
+    "weld_speed_m_per_min": 0.6,
+    "assembly_minutes_per_part": 6.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 90.0,
+    "ss304_per_kg": 38.0,
+    "edge_band_per_m": 3.5,
+    "weld_per_m": 14.0,
+    "hinge_price": 12.0,
+    "slide_price": 45.0,
+    "handle_price": 18.0,
+    "pedal_price": 160.0,
+    "faucet_price": 320.0,
+    "setup_per_item": 30.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "ab18",
+      "name": "抗菌防火板 18 mm",
+      "kind": "antibacterial",
+      "finish": "antibacterial",
+      "thickness": 18.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 168.0,
+      "density_kg_m3": 720.0,
+      "fire_rating": "B1",
+      "antibacterial_rate": 99.5,
+      "disinfectants": [
+        "alcohol",
+        "chlorine"
+      ]
+    },
+    {
+      "id": "stone12",
+      "name": "人造石 12 mm",
+      "kind": "solid_surface",
+      "finish": "matte",
+      "thickness": 12.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 520.0,
+      "density_kg_m3": 2100.0,
+      "fire_rating": "A2",
+      "antibacterial_rate": 99.2,
+      "disinfectants": [
+        "alcohol",
+        "chlorine"
+      ]
+    },
+    {
+      "id": "alu40",
+      "name": "铝合金型材 40×40",
+      "kind": "aluminum",
+      "finish": "anodized",
+      "price_per_m": 46.0,
+      "mass_per_m": 1.65,
+      "fire_rating": "A2"
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "护士站",
+      "category": "nurse_station",
+      "quantity": 2,
+      "width_mm": 2040.0,
+      "depth_mm": 650.0,
+      "height_mm": 1160.0,
+      "body_material": "ab18",
+      "worktop_material": "stone12",
+      "frame_material": "alu40",
+      "counter_height_mm": 1080.0,
+      "worktop_height_mm": 730.0,
+      "backsplash_height_mm": 80.0,
+      "plinth_height_mm": 100.0,
+      "corner_radius_mm": 8.0,
+      "utility_holes": {
+        "count": 2,
+        "diameter_mm": 60.0,
+        "edge_margin_mm": 110.0,
+        "spacing_mm": 470.0
+      },
+      "load": {
+        "shelf_load_kg": 0.0,
+        "cabinet_load_kg": 0.0,
+        "worktop_load_kg_m2": 120.0
+      }
+    }
+  ]
+}

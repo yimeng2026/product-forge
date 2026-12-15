@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/quote.medicalfurniture/1.0.0",
+  "title": "医疗家具用料与报价",
+  "description": "板材与人造石按面积、304 不锈钢按重量、铝型材按米、封边条与焊缝按米、五金按件计价；开料、封边、CNC、折弯、焊接、组装按工时，金额保留两位小数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract", "project", "currency", "materials", "auxiliary", "hardware", "items", "lines",
+    "process_hours", "direct_cost", "overhead", "margin", "tax", "total", "rates"
+  ],
+  "properties": {
+    "contract": { "const": "quote.medicalfurniture@1.0.0" },
+    "project": { "type": "string", "minLength": 1 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "auxiliary": { "type": "array", "items": { "$ref": "#/$defs/auxiliary" } },
+    "hardware": { "type": "array", "items": { "$ref": "#/$defs/hardware" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } },
+    "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } },
+    "process_hours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cut", "edge_band", "cnc", "bend", "weld", "assembly", "total"],
+      "properties": {
+        "cut": { "type": "number", "minimum": 0 },
+        "edge_band": { "type": "number", "minimum": 0 },
+        "cnc": { "type": "number", "minimum": 0 },
+        "bend": { "type": "number", "minimum": 0 },
+        "weld": { "type": "number", "minimum": 0 },
+        "assembly": { "type": "number", "minimum": 0 },
+        "total": { "type": "number", "minimum": 0 }
+      }
+    },
+    "direct_cost": { "type": "number", "minimum": 0 },
+    "overhead": { "type": "number", "minimum": 0 },
+    "margin": { "type": "number", "minimum": 0 },
+    "tax": { "type": "number", "minimum": 0 },
+    "total": { "type": "number", "minimum": 0 },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "labor_rate_per_hour", "ss304_per_kg", "edge_band_per_m", "weld_per_m", "hinge_price",
+        "slide_price", "handle_price", "pedal_price", "faucet_price", "setup_per_item",
+        "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "ss304_per_kg": { "type": "number", "minimum": 0 },
+        "edge_band_per_m": { "type": "number", "minimum": 0 },
+        "weld_per_m": { "type": "number", "minimum": 0 },
+        "hinge_price": { "type": "number", "minimum": 0 },
+        "slide_price": { "type": "number", "minimum": 0 },
+        "handle_price": { "type": "number", "minimum": 0 },
+        "pedal_price": { "type": "number", "minimum": 0 },
+        "faucet_price": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material_id", "name", "kind", "thickness_mm", "finish", "fire_rating", "sheets",
+        "sheet_length_mm", "sheet_width_mm", "sheet_area_m2", "sheet_weight_kg", "area_m2",
+        "weight_kg", "price_per_m2", "pricing_unit", "billing_quantity", "unit_price", "amount"
+      ],
+      "properties": {
+        "material_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["antibacterial", "ss304", "solid_surface"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "finish": { "type": "string", "minLength": 1 },
+        "fire_rating": { "type": "string", "minLength": 1 },
+        "sheets": { "type": "integer", "minimum": 1 },
+        "sheet_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "price_per_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "pricing_unit": { "enum": ["m²", "kg"] },
+        "billing_quantity": { "type": "number", "exclusiveMinimum": 0 },
+        "unit_price": { "type": "number", "exclusiveMinimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    },
+    "auxiliary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["material_id", "name", "kind", "quantity", "unit", "unit_price", "amount"],
+      "properties": {
+        "material_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["aluminum"] },
+        "quantity": { "type": "number", "exclusiveMinimum": 0 },
+        "unit": { "const": "m" },
+        "unit_price": { "type": "number", "exclusiveMinimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "quantity", "unit_price", "amount"],
+      "properties": {
+        "kind": { "enum": ["hinge", "slide", "handle", "pedal", "faucet"] },
+        "name": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "unit_price": { "type": "number", "exclusiveMinimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "category", "structure", "quantity", "body_material_id",
+        "board_area_m2", "steel_area_m2", "steel_weight_kg", "stone_area_m2", "aluminum_length_m",
+        "weight_kg", "total_weight_kg", "part_count", "hole_count", "shelf_count",
+        "shelf_capacity_kg", "cabinet_capacity_kg", "worktop_capacity_kg_m2", "hinge_count",
+        "slide_count", "handle_count", "pedal_count", "faucet_count", "door_height_mm",
+        "corner_radius_mm", "edge_band_length_m", "bend_length_m", "weld_length_m"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "structure": { "enum": ["cabinet", "station", "bench", "sink_cabinet", "seat_bench"] },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "body_material_id": { "type": "string", "minLength": 1 },
+        "worktop_material_id": { "type": "string", "minLength": 1 },
+        "board_area_m2": { "type": "number", "minimum": 0 },
+        "steel_area_m2": { "type": "number", "minimum": 0 },
+        "steel_weight_kg": { "type": "number", "minimum": 0 },
+        "stone_area_m2": { "type": "number", "minimum": 0 },
+        "aluminum_length_m": { "type": "number", "minimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "total_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "part_count": { "type": "integer", "minimum": 1 },
+        "hole_count": { "type": "integer", "minimum": 0 },
+        "shelf_count": { "type": "integer", "minimum": 0 },
+        "shelf_capacity_kg": { "type": "number", "minimum": 0 },
+        "cabinet_capacity_kg": { "type": "number", "minimum": 0 },
+        "worktop_capacity_kg_m2": { "type": "number", "minimum": 0 },
+        "hinge_count": { "type": "integer", "minimum": 0 },
+        "slide_count": { "type": "integer", "minimum": 0 },
+        "handle_count": { "type": "integer", "minimum": 0 },
+        "pedal_count": { "type": "integer", "minimum": 0 },
+        "faucet_count": { "type": "integer", "minimum": 0 },
+        "door_height_mm": { "type": "number", "minimum": 0 },
+        "corner_radius_mm": { "type": "number", "minimum": 0 },
+        "edge_band_length_m": { "type": "number", "minimum": 0 },
+        "bend_length_m": { "type": "number", "minimum": 0 },
+        "weld_length_m": { "type": "number", "minimum": 0 }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "detail", "quantity", "unit", "unit_price", "amount"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" },
+        "quantity": { "type": "number", "minimum": 0 },
+        "unit": { "type": "string", "minLength": 1 },
+        "unit_price": { "type": "number", "minimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

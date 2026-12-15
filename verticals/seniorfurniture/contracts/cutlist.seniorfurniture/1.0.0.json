@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.seniorfurniture/1.0.0",
+  "title": "养老家具下料与五金清单",
+  "description": "每件家具的结构、外形、适老参数、面积与重量、扶手力学、下料部件、开孔与台面开孔。字段与 Item.to_dict() 一一对应。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "items"],
+  "properties": {
+    "contract": { "const": "cutlist.seniorfurniture@1.0.0" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "non_negative": { "type": "number", "minimum": 0 },
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "category", "structure", "quantity", "width_mm", "depth_mm", "height_mm",
+        "material_id", "kind", "thickness_mm", "finish", "emission_grade",
+        "floor_clearance_mm", "plinth_recess_mm", "base_height_mm", "body_height_mm", "inner_width_mm",
+        "top_thickness_mm", "worktop_height_mm", "knee_clearance_mm",
+        "shelf_count", "shelf_load_kg", "shelf_capacity_kg", "cabinet_capacity_kg",
+        "door_count", "door_width_mm", "door_height_mm", "door_gap_mm", "hinge_count", "required_hinges",
+        "drawer_count", "drawer_gap_mm", "corner_radius_mm", "top_front_radius_mm",
+        "handle_type", "handle_length_mm", "opening_force_n", "top_joint_count",
+        "backsplash_height_mm", "drain_hole_diameter_mm", "cable_hole_diameter_mm",
+        "apron_height_mm", "leg_width_mm",
+        "eco_area_m2", "moisture_area_m2", "stone_area_m2", "flat_area_m2",
+        "board_weight_kg", "stone_weight_kg", "aluminum_length_m", "aluminum_weight_kg", "weight_kg",
+        "cut_length_mm", "edge_band_length_mm", "hole_count", "opening_count",
+        "hardware", "part_count", "piece_count", "materials", "parts", "holes", "openings"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "structure": { "enum": ["carcass", "table"] },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "depth_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "material_id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["eco_board", "moisture_board", "solid_surface", "aluminum"] },
+        "thickness_mm": { "$ref": "#/$defs/positive" },
+        "finish": { "enum": ["melamine", "hpl", "polished", "anodized"] },
+        "emission_grade": { "enum": ["E0", "E1", "none"] },
+        "floor_clearance_mm": { "$ref": "#/$defs/non_negative" },
+        "plinth_recess_mm": { "$ref": "#/$defs/non_negative" },
+        "base_height_mm": { "$ref": "#/$defs/non_negative" },
+        "body_height_mm": { "$ref": "#/$defs/positive" },
+        "inner_width_mm": { "$ref": "#/$defs/positive" },
+        "top_thickness_mm": { "$ref": "#/$defs/non_negative" },
+        "worktop_height_mm": { "$ref": "#/$defs/positive" },
+        "knee_clearance_mm": { "$ref": "#/$defs/non_negative" },
+        "shelf_count": { "type": "integer", "minimum": 0 },
+        "shelf_load_kg": { "$ref": "#/$defs/non_negative" },
+        "shelf_capacity_kg": { "$ref": "#/$defs/non_negative" },
+        "cabinet_capacity_kg": { "$ref": "#/$defs/non_negative" },
+        "door_count": { "type": "integer", "minimum": 0 },
+        "door_width_mm": { "$ref": "#/$defs/non_negative" },
+        "door_height_mm": { "$ref": "#/$defs/non_negative" },
+        "door_gap_mm": { "$ref": "#/$defs/non_negative" },
+        "hinge_count": { "type": "integer", "minimum": 0 },
+        "required_hinges": { "type": "integer", "minimum": 0 },
+        "drawer_count": { "type": "integer", "minimum": 0 },
+        "drawer_gap_mm": { "$ref": "#/$defs/non_negative" },
+        "corner_radius_mm": { "$ref": "#/$defs/non_negative" },
+        "top_front_radius_mm": { "$ref": "#/$defs/non_negative" },
+        "handle_type": { "enum": ["d_handle", "bar", "knob", "none"] },
+        "handle_length_mm": { "$ref": "#/$defs/non_negative" },
+        "opening_force_n": { "$ref": "#/$defs/non_negative" },
+        "top_joint_count": { "type": "integer", "minimum": 0 },
+        "backsplash_height_mm": { "$ref": "#/$defs/non_negative" },
+        "drain_hole_diameter_mm": { "$ref": "#/$defs/non_negative" },
+        "cable_hole_diameter_mm": { "$ref": "#/$defs/non_negative" },
+        "apron_height_mm": { "$ref": "#/$defs/non_negative" },
+        "leg_width_mm": { "$ref": "#/$defs/non_negative" },
+        "eco_area_m2": { "$ref": "#/$defs/non_negative" },
+        "moisture_area_m2": { "$ref": "#/$defs/non_negative" },
+        "stone_area_m2": { "$ref": "#/$defs/non_negative" },
+        "flat_area_m2": { "$ref": "#/$defs/positive" },
+        "board_weight_kg": { "$ref": "#/$defs/non_negative" },
+        "stone_weight_kg": { "$ref": "#/$defs/non_negative" },
+        "aluminum_length_m": { "$ref": "#/$defs/non_negative" },
+        "aluminum_weight_kg": { "$ref": "#/$defs/non_negative" },
+        "weight_kg": { "$ref": "#/$defs/positive" },
+        "cut_length_mm": { "$ref": "#/$defs/non_negative" },
+        "edge_band_length_mm": { "$ref": "#/$defs/non_negative" },
+        "hole_count": { "type": "integer", "minimum": 0 },
+        "opening_count": { "type": "integer", "minimum": 0 },
+        "hardware": { "$ref": "#/$defs/hardware" },
+        "part_count": { "type": "integer", "minimum": 1 },
+        "piece_count": { "type": "integer", "minimum": 1 },
+        "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+        "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } },
+        "openings": { "type": "array", "items": { "$ref": "#/$defs/opening" } },
+        "handrail": { "$ref": "#/$defs/handrail" }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hinge", "slide", "handle", "bracket"],
+      "properties": {
+        "hinge": { "type": "integer", "minimum": 0 },
+        "slide": { "type": "integer", "minimum": 0 },
+        "handle": { "type": "integer", "minimum": 0 },
+        "bracket": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material_id", "name", "kind", "thickness_mm", "finish", "emission_grade",
+        "sheet_length_mm", "sheet_width_mm", "price_per_m2", "price_per_m", "density_kg_m3"
+      ],
+      "properties": {
+        "material_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["eco_board", "moisture_board", "solid_surface", "aluminum"] },
+        "thickness_mm": { "$ref": "#/$defs/positive" },
+        "finish": { "enum": ["melamine", "hpl", "polished", "anodized"] },
+        "emission_grade": { "enum": ["E0", "E1", "none"] },
+        "sheet_length_mm": { "$ref": "#/$defs/non_negative" },
+        "sheet_width_mm": { "$ref": "#/$defs/non_negative" },
+        "price_per_m2": { "$ref": "#/$defs/non_negative" },
+        "price_per_m": { "$ref": "#/$defs/non_negative" },
+        "density_kg_m3": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "part_id", "key", "role", "material_id", "kind", "length_mm", "width_mm",
+        "quantity", "area_m2", "mass_per_m", "edge_band_sides", "exposed"
+      ],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["eco_board", "moisture_board", "solid_surface", "aluminum"] },
+        "length_mm": { "$ref": "#/$defs/positive" },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "area_m2": { "$ref": "#/$defs/non_negative" },
+        "mass_per_m": { "$ref": "#/$defs/non_negative" },
+        "edge_band_sides": { "type": "array", "items": { "enum": ["left", "right", "top", "bottom"] } },
+        "exposed": { "type": "boolean" }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "part_id", "x_mm", "y_mm", "diameter_mm", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "part_id": { "type": "string", "minLength": 1 },
+        "x_mm": { "$ref": "#/$defs/non_negative" },
+        "y_mm": { "$ref": "#/$defs/non_negative" },
+        "diameter_mm": { "$ref": "#/$defs/positive" },
+        "kind": { "type": "string", "minLength": 1 }
+      }
+    },
+    "opening": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "part_id", "x_mm", "y_mm", "length_mm", "width_mm", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "part_id": { "type": "string", "minLength": 1 },
+        "x_mm": { "$ref": "#/$defs/non_negative" },
+        "y_mm": { "$ref": "#/$defs/non_negative" },
+        "length_mm": { "$ref": "#/$defs/positive" },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "kind": { "type": "string", "minLength": 1 }
+      }
+    },
+    "handrail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "height_mm", "diameter_mm", "wall_mm", "wall_gap_mm", "support_count", "continuous",
+        "rated_load_kn", "mounted", "length_mm", "post_length_mm", "span_mm", "inertia_mm4",
+        "mass_per_m", "weight_kg", "deflection_mm", "deflection_limit_mm", "allowable_load_kn"
+      ],
+      "properties": {
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "diameter_mm": { "$ref": "#/$defs/positive" },
+        "wall_mm": { "$ref": "#/$defs/positive" },
+        "wall_gap_mm": { "$ref": "#/$defs/non_negative" },
+        "support_count": { "type": "integer", "minimum": 2 },
+        "continuous": { "type": "boolean" },
+        "rated_load_kn": { "$ref": "#/$defs/positive" },
+        "mounted": { "enum": ["post", "wall"] },
+        "length_mm": { "$ref": "#/$defs/positive" },
+        "post_length_mm": { "$ref": "#/$defs/non_negative" },
+        "span_mm": { "$ref": "#/$defs/positive" },
+        "inertia_mm4": { "$ref": "#/$defs/positive" },
+        "mass_per_m": { "$ref": "#/$defs/positive" },
+        "weight_kg": { "$ref": "#/$defs/positive" },
+        "deflection_mm": { "$ref": "#/$defs/positive" },
+        "deflection_limit_mm": { "$ref": "#/$defs/positive" },
+        "allowable_load_kn": { "$ref": "#/$defs/positive" }
+      }
+    }
+  }
+}

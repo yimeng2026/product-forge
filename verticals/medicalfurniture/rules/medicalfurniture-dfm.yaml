@@ -1,0 +1,261 @@
+contract: rulepack@1.0.0
+id: medicalfurniture-dfm
+version: 1.0.0
+vertical: medicalfurniture
+title: 医疗家具可制造性与院感规则
+description: >-
+  面向抗菌防火板 / 304 不锈钢 / 人造石 / 铝型材的医疗家具规则：承载、人机高度、洁净防尘、
+  抗菌耐消毒、防火、水电孔位、池体开孔、圆角、铰链、通风与下料。阈值单位见 unit；
+  改阈值或严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: ANTIBACTERIAL
+    title: 抗菌与耐消毒等级
+    severity: error
+    enabled: true
+    threshold:
+      default_min_rate: 99.0
+      categories:
+        nurse_station: { min_rate: 99.0, disinfectants: [alcohol, chlorine] }
+        treatment_cabinet: { min_rate: 99.0, disinfectants: [alcohol, chlorine] }
+        medicine_cabinet: { min_rate: 99.0, disinfectants: [alcohol] }
+        medical_record_cabinet: { min_rate: 99.0, disinfectants: [alcohol] }
+        bedside_cabinet: { min_rate: 99.0, disinfectants: [alcohol, chlorine] }
+        scrub_sink_cabinet: { min_rate: 99.0, disinfectants: [chlorine] }
+        lab_bench: { min_rate: 99.0, disinfectants: [alcohol, chlorine] }
+        soiled_utility_cabinet: { min_rate: 99.0, disinfectants: [chlorine] }
+        linen_cabinet: { min_rate: 99.0, disinfectants: [chlorine] }
+        waiting_bench: { min_rate: 95.0, disinfectants: [alcohol] }
+    unit: "%"
+    applies_to: item
+    explain: >-
+      柜体与台面等面材必须声明抑菌率与耐消毒剂等级：治疗、洗手、污物、被服等高频消毒品类
+      抑菌率不低于 99% 且耐含氯消毒剂，护士站、治疗柜、检验台还要耐酒精擦拭。声明缺失或
+      等级不足时，院感验收不会放行。
+
+  - id: CABINET_LOAD
+    title: 层板与整柜承载
+    severity: error
+    enabled: true
+    threshold:
+      shelf_capacity:
+        antibacterial:
+          "18": 30
+          "25": 45
+        ss304:
+          "1.0": 35
+          "1.2": 45
+          "1.5": 60
+    unit: kg
+    applies_to: item
+    explain: >-
+      层板单层承载按材料与板厚查表：抗菌板 18/25 mm 为 30/45 kg，304 不锈钢 1.0/1.2/1.5 mm
+      为 35/45/60 kg；整柜承载 = 层数 × 单层承载。声明的层板荷载与整柜荷载都不得超过查表值，
+      否则层板会下挠、柜体连接件会松脱。
+
+  - id: WORKTOP_LOAD
+    title: 台面承载
+    severity: error
+    enabled: true
+    threshold:
+      solid_surface_factor: 17.0
+      min_capacity_kg_m2: 200
+      ss304_capacity:
+        ss304:
+          "1.0": 180
+          "1.2": 220
+          "1.5": 260
+    unit: kg/m²
+    applies_to: item
+    explain: >-
+      人造石台面承载按厚度折算（17 kg/m²/mm，12 mm 即 204 kg/m²），且不得低于 200 kg/m²；
+      不锈钢台面按板厚取 180/220/260 kg/m²。声明的台面荷载超过折算值时，台面会开裂或塌陷。
+
+  - id: ERGONOMIC_HEIGHT
+    title: 人体工学高度窗口
+    severity: error
+    enabled: true
+    threshold:
+      windows:
+        nurse_station:
+          counter_height_mm: [1050, 1100]
+          worktop_height_mm: [720, 760]
+        treatment_cabinet:
+          height_mm: [0, 1800]
+          plinth_height_mm: [100, 400]
+        medicine_cabinet:
+          height_mm: [0, 1800]
+          plinth_height_mm: [100, 400]
+        medical_record_cabinet:
+          height_mm: [0, 1800]
+          plinth_height_mm: [100, 400]
+        bedside_cabinet:
+          height_mm: [650, 850]
+          plinth_height_mm: [100, 250]
+        scrub_sink_cabinet:
+          worktop_height_mm: [800, 900]
+        lab_bench:
+          worktop_height_mm: [720, 780]
+        soiled_utility_cabinet:
+          height_mm: [0, 1800]
+          plinth_height_mm: [100, 400]
+        linen_cabinet:
+          height_mm: [0, 2000]
+          plinth_height_mm: [100, 400]
+        waiting_bench:
+          seat_height_mm: [420, 460]
+    unit: mm
+    applies_to: item
+    explain: >-
+      护士站高位台面 1050–1100 mm、下部工作台 720–760 mm；治疗柜、药品柜、病历柜与污物柜
+      高不超过 1800 mm 且底板离地不少于 100 mm；检验台 720–780 mm；洗手池柜 800–900 mm；
+      候诊座高 420–460 mm。超出窗口会导致医护弯腰操作或患者起身困难。
+
+  - id: CLEAN_GAP
+    title: 洁净缝隙与污物柜密封
+    severity: error
+    enabled: true
+    threshold:
+      door_gap_mm: [1.5, 3.0]
+      drawer_gap_max_mm: 2.5
+      max_visible_gap_mm: 3.0
+      sealed_categories: [soiled_utility_cabinet]
+    unit: mm
+    applies_to: item
+    explain: >-
+      门缝取 1.5–3.0 mm：小于 1.5 mm 开关门会擦边，大于 3.0 mm 积尘藏菌；抽屉面缝不超过
+      2.5 mm，可视缝隙不得超过 3 mm。污物柜必须带脚踏与门密封，否则污物气味与病原会外溢。
+
+  - id: FIRE_RATING
+    title: 防火等级
+    severity: error
+    enabled: true
+    threshold:
+      ratings:
+        antibacterial: B1
+        ss304: A1
+        solid_surface: A2
+        aluminum: A2
+      default_min_rating: B1
+      min_rating_by_category:
+        nurse_station: B1
+        waiting_bench: B1
+        soiled_utility_cabinet: B1
+        scrub_sink_cabinet: B1
+    applies_to: item
+    explain: >-
+      抗菌防火板 B1、304 不锈钢 A1、人造石 A2、铝合金 A2：声明的防火等级必须与材料大类一致，
+      并且不低于品类要求（诊疗区家具至少 B1）。等级不符时消防验收不通过。
+
+  - id: UTILITY_HOLES
+    title: 台面水电孔与龙头孔
+    severity: error
+    enabled: true
+    threshold:
+      min_edge_mm: 60
+      min_spacing_mm: 120
+      diameter_mm: [25, 60]
+    unit: mm
+    applies_to: item
+    explain: >-
+      台面水电孔与龙头孔到台面边的净距不少于 60 mm，相邻孔心间距不少于 120 mm，孔径取
+      25–60 mm。边距不足会崩边开裂，间距过小会削弱台面并让线缆互相干涉。
+
+  - id: SINK_CUTOUT
+    title: 洗手池开孔
+    severity: error
+    enabled: true
+    threshold:
+      min_edge_mm: 80
+      max_area_ratio: 0.35
+      min_faucet_gap_mm: 20
+    unit: mm
+    applies_to: item
+    explain: >-
+      洗手池池体开孔到台面边的净距不少于 80 mm，开孔面积不超过台面的 35%，龙头孔与池孔之间
+      至少留 20 mm。边距不足会切断台面受力筋，面积过大则台面无法承托池体。
+
+  - id: CORNER_RADIUS
+    title: 外露圆角
+    severity: error
+    enabled: true
+    threshold:
+      min_radius_mm: 3.0
+      contact_min_radius_mm: 5.0
+      contact_categories: [nurse_station, waiting_bench]
+      sheet_metal_factor: 3.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      外露角 R 不小于 3 mm 且不超过面板板厚；护士站与候诊台的人流接触面不小于 5 mm。
+      不锈钢薄板的圆角由折弯保证，上限取 3 倍板厚。圆角过小会割手，过大则封边与折边无法成型。
+
+  - id: DOOR_HINGE
+    title: 铰链数与门高
+    severity: error
+    enabled: true
+    threshold:
+      bands:
+        - max_door_height_mm: 900
+          hinges: 2
+        - max_door_height_mm: 1600
+          hinges: 3
+        - max_door_height_mm: 100000
+          hinges: 4
+    unit: 只
+    applies_to: item
+    explain: >-
+      门高不超过 900 mm 用两铰、不超过 1600 mm 用三铰、更高用四铰。铰链不足时门板会下垂、
+      门缝变大，洁净与防尘性能随之失效。
+
+  - id: VENTILATION
+    title: 被服柜通风孔
+    severity: error
+    enabled: true
+    threshold:
+      vent_categories: [linen_cabinet]
+      min_area_ratio: 0.01
+      max_area_ratio: 0.15
+      min_holes: 2
+    unit: "%"
+    applies_to: item
+    explain: >-
+      被服柜门板上的通风百叶孔至少 2 个，面积占门板 1%–15%：低于 1% 被服会返潮发霉，
+      高于 15% 则灰尘与飞虫进入柜内。
+
+  - id: EDGE_BAND_SPEC
+    title: 封边条规格
+    severity: error
+    enabled: true
+    threshold:
+      min: 0.4
+      max: 3.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      封边条厚度取 0.4–3.0 mm：太薄封不住板芯的甲醛与潮气，太厚则门缝与抽屉缝会被顶开。
+
+  - id: SHEET_FIT
+    title: 部件与标准板
+    severity: error
+    enabled: true
+    threshold:
+      sheet_length_mm: 2440
+      sheet_width_mm: 1220
+    unit: mm
+    applies_to: item
+    explain: >-
+      每块下料部件都要放得进 2440×1220 的标准板（允许旋转 90°）。放不下的部件只能拼接，
+      拼缝会破坏抗菌面层与洁净密封。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖锯缝与夹持余量，通常 2–20 mm；过小会切到相邻件，过大浪费板材。

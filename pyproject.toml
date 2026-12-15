@@ -51,6 +51,8 @@ packages = [
     "verticals.hospitalityfurniture",
     "verticals.aluminum",
     "verticals.solarmount",
+    "verticals.medicalfurniture",
+    "verticals.seniorfurniture",
 ]
 
 [tool.setuptools.package-data]
@@ -70,6 +72,8 @@ packages = [
 "verticals.hospitalityfurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.aluminum" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.solarmount" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.medicalfurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.seniorfurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
