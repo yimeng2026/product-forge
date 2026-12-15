@@ -1,8 +1,13 @@
-"""批量运行：逐个处理规格文件，单个失败不阻塞其他，最后生成汇总索引。"""
+"""批量运行：逐个处理规格文件，单个失败不阻塞其他，最后生成汇总索引。
+
+jobs > 1 时用进程池并行。每个产品的输出只取决于它的输入，汇总按规格文件名排序，
+所以并行不改变结果。
+"""
 
 from __future__ import annotations
 
 import json
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,6 +32,8 @@ class BatchItem:
     error: str | None = None
     quote_total: float | None = None
     currency: str | None = None
+    category: str | None = None  # 垂直提供 summarize 时才有
+    size: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -78,6 +85,10 @@ def _run_one(spec: Path, product_dir: Path, rule_pack_path: Path | None, vertica
         item.error = f"{type(exc).__name__}: {exc}"
         return item
     item.name = design["project"]["name"]
+    summarizer = getattr(load_vertical(name), "summarize", None)
+    if summarizer is not None:
+        summary = summarizer(design, spec.name)
+        item.category, item.size = summary.get("category"), summary.get("size")
     item.verdict = result.verdict
     item.packaged = result.packaged
     quote_path = product_dir / "quote.json"
@@ -102,12 +113,24 @@ def _index_html(result: BatchResult) -> str:
             if item.packaged:
                 links.append(f'<a href="{escape(base)}/delivery.zip">交付包</a>')
         quote = "—" if item.quote_total is None else f"{item.quote_total:,.2f} {item.currency}"
-        rows.append([item.spec, item.name or "—", status, item.files, quote, RawHTML(" · ".join(links)) or "—", item.error or ""])
+        rows.append(
+            [
+                item.spec,
+                item.category or "—",
+                item.name or "—",
+                item.size or "—",
+                status,
+                item.files,
+                quote,
+                RawHTML(" · ".join(links)) or "—",
+                item.error or "",
+            ]
+        )
     summary = f"共 {len(result.items)} 个规格，成功 {len(result.items) - len(result.failures)} 个，失败 {len(result.failures)} 个 · {result.generated_at}"
     body = (
         f"<section><h1>批量产出索引 {badge('PASS' if not result.failures else 'FAIL')}</h1>"
         f'<p class="note">{escape(summary)}</p>'
-        + table(["规格", "产品", "判定", "文件数", "报价", "入口", "错误"], rows)
+        + table(["规格", "品类", "产品", "尺寸 mm", "判定", "文件数", "报价", "入口", "错误"], rows)
         + "</section>"
     )
     return page("批量产出索引", body)
@@ -119,13 +142,24 @@ def run_batch(
     *,
     rule_pack_path: Path | None = None,
     vertical_name: str | None = None,
+    jobs: int = 1,
 ) -> BatchResult:
     """处理 specs_dir 下全部 JSON 规格，每个产品一个子目录，并写出 index.json / index.html。"""
     specs = sorted(specs_dir.glob("*.json"))
     if not specs:
         raise InputError(f"{specs_dir} 下没有 JSON 规格文件")
+    if jobs < 1:
+        raise InputError("并行数必须为正整数")
     out_dir.mkdir(parents=True, exist_ok=True)
-    items = [_run_one(spec, out_dir / spec.stem, rule_pack_path, vertical_name) for spec in specs]
+    product_dirs = [out_dir / spec.stem for spec in specs]
+    if jobs > 1 and len(specs) > 1:
+        count = len(specs)
+        with ProcessPoolExecutor(max_workers=min(jobs, count)) as executor:
+            items = list(
+                executor.map(_run_one, specs, product_dirs, [rule_pack_path] * count, [vertical_name] * count)
+            )
+    else:
+        items = [_run_one(spec, product_dir, rule_pack_path, vertical_name) for spec, product_dir in zip(specs, product_dirs)]
     result = BatchResult(
         out_dir=out_dir,
         specs_dir=display_path(specs_dir),

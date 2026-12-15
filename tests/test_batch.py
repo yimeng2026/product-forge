@@ -1,4 +1,4 @@
-"""批量运行：产出数量、汇总索引、单个失败不阻塞其他、退出码。"""
+"""批量运行：产出数量、汇总索引、单个失败不阻塞其他、并行与串行一致、退出码。"""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,8 @@ def test_batch_runs_every_sample_into_its_own_directory(tmp_path):
     assert result.exit_code == 0
     assert result.failures == []
     assert [item.name for item in result.items] == ["书房书柜", "书房书桌", "主卧衣柜"]
+    assert [item.category for item in result.items] == ["书柜", "书桌", "衣柜"]
+    assert all(item.size and "×" in item.size for item in result.items)
 
     index = json.loads(result.index_path.read_text(encoding="utf-8"))
     assert (index["total"], index["succeeded"], index["failed"]) == (3, 3, 0)
@@ -68,6 +71,19 @@ def test_batch_needs_at_least_one_spec(tmp_path):
     empty.mkdir()
     with pytest.raises(InputError):
         run_batch(empty, tmp_path / "out")
+    with pytest.raises(InputError):
+        run_batch(SAMPLES_DIR, tmp_path / "out", jobs=0)
+
+
+def test_parallel_batch_matches_serial_batch(tmp_path):
+    def snapshot(result):
+        return [{key: value for key, value in asdict(item).items() if key != "out_dir"} for item in result.items]
+
+    serial = run_batch(SAMPLES_DIR, tmp_path / "serial")
+    parallel = run_batch(SAMPLES_DIR, tmp_path / "parallel", jobs=3)
+    assert parallel.exit_code == serial.exit_code == 0
+    assert snapshot(parallel) == snapshot(serial)
+    assert [item.out_dir for item in parallel.items] == [item.out_dir.replace("/serial/", "/parallel/") for item in serial.items]
 
 
 def run_cli(*args: str, cwd: Path) -> subprocess.CompletedProcess:

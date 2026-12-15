@@ -25,6 +25,8 @@ from .checks import (
 from .costing import FurnitureCostModel
 from .dxf import MEDIA_TYPE as DXF_MEDIA_TYPE
 from .dxf import render_sheet_dxf
+from .generator import generate_specs, summarize_design
+from .images import THUMBNAIL_WIDTH, render_thumbnail
 from .model import load_materials
 from .nesting import nest_panels, nesting_to_dict
 from .process import DesignError, FurnitureProcessEngine
@@ -136,6 +138,18 @@ class FurnitureVertical:
     def document(self, ctx: RunContext, evidence: Mapping[str, Any]) -> Document:
         """Word 交付文档（可选接口）：在判定之后、报告之前生成，随证据登记并进入交付包。"""
         return build_product_document(ctx, evidence)
+
+    def generate(self, count: int, seed: int) -> list[tuple[str, dict[str, Any]]]:
+        """规格生成器（可选接口）：返回（文件名, 设计）。同一个种子逐字节可复现。"""
+        return generate_specs(count, seed)
+
+    def summarize(self, design: Mapping[str, Any], name: str) -> Mapping[str, str]:
+        """目录摘要（可选接口）：品类与整体尺寸。"""
+        return summarize_design(design, name)
+
+    def thumbnail(self, design: Mapping[str, Any], *, width: int = THUMBNAIL_WIDTH) -> bytes:
+        """目录缩略图（可选接口）：柜体正视图的 PNG 字节。"""
+        return render_thumbnail(design, width=width)
 
 
 def get_vertical() -> FurnitureVertical:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Any, Callable
@@ -15,12 +16,13 @@ from typing import Any, Callable
 import pytest
 
 from core.contracts import ContractRegistry
-from core.pipeline import RunResult, run_vertical
+from core.pipeline import BatchResult, RunResult, run_batch, run_vertical
 from core.rules import RulePack, load_rule_pack
 from verticals import load_vertical
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_PATH = REPO_ROOT / "verticals" / "furniture" / "samples" / "wardrobe.json"
+SEED = 20261215
 
 
 def make_design(**overrides: Any) -> dict[str, Any]:
@@ -174,3 +176,12 @@ def run_design(vertical, tmp_path) -> Callable[..., RunResult]:
 
 def checks_by_id(evidence: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {check["id"]: check for check in evidence["checks"]}
+
+
+@pytest.fixture(scope="session")
+def batch_100(tmp_path_factory) -> BatchResult:
+    """生成 100 个规格并批量跑完，供生成器、目录与打包的测试共用。"""
+    specs_dir = tmp_path_factory.mktemp("specs")
+    for name, design in load_vertical("furniture").generate(count=100, seed=SEED):
+        (specs_dir / name).write_text(json.dumps(design, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return run_batch(specs_dir, tmp_path_factory.mktemp("batch"), jobs=min(4, os.cpu_count() or 1))

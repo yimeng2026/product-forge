@@ -22,6 +22,7 @@ DPI = 200
 PX_PER_MM = DPI / 25.4
 CONTENT_WIDTH_MM = 160.0  # A4 页面内容宽度
 CONTENT_WIDTH_PX = int(CONTENT_WIDTH_MM * PX_PER_MM)  # 1259 像素，插入后略低于 200 DPI
+THUMBNAIL_WIDTH = 420
 DISCLAIMER = "示意图，非渲染效果图"
 
 _INK = (17, 24, 39)
@@ -188,6 +189,13 @@ def render_elevation(design: Mapping[str, Any]) -> bytes:
         _draw_cabinet(draw, cabinet, float(materials[cabinet["material"]]["thickness"]), scale, margin, baseline)
     draw.text((CONTENT_WIDTH_PX / 2, height - 40), DISCLAIMER, font=_font(24), fill=_GRAY, anchor="mm")
     return _png(image)
+
+
+def render_thumbnail(design: Mapping[str, Any], *, width: int = THUMBNAIL_WIDTH) -> bytes:
+    """柜体正视图的缩略图（示意图），用于总目录。返回 PNG 字节。"""
+    full = Image.open(io.BytesIO(render_elevation(design)))
+    thumb = full.resize((width, round(full.height * width / full.width)), Image.LANCZOS)
+    return _png(thumb)
 
 
 def render_sheet(sheet: Mapping[str, Any], panels: Mapping[str, Panel], *, kerf: float, trim: float) -> bytes:
