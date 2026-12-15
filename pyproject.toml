@@ -43,6 +43,8 @@ packages = [
     "verticals.packaging",
     "verticals.wooddoor",
     "verticals.metalceiling",
+    "verticals.switchgear",
+    "verticals.labfurniture",
 ]
 
 [tool.setuptools.package-data]
@@ -54,6 +56,8 @@ packages = [
 "verticals.packaging" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.wooddoor" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.metalceiling" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.switchgear" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.labfurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

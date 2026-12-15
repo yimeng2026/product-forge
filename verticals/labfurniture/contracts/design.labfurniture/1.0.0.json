@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/design.labfurniture/1.0.0",
+  "title": "实验室家具设计输入",
+  "description": "AI 可生成的实验室家具设计：台面材料与柜体材料、外形尺寸、使用介质与台面载荷、水电孔、水槽、视窗与排风参数。尺寸单位 mm。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "vertical", "project", "process", "pricing", "materials", "items"],
+  "properties": {
+    "contract": { "const": "design.labfurniture@1.0.0" },
+    "vertical": { "const": "labfurniture" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "saw_kerf_mm", "spacing_mm", "trim_mm", "cut_speed_m_per_min", "edge_m_per_min",
+        "cnc_minutes_per_hole", "weld_speed_m_per_min", "assembly_minutes_per_item"
+      ],
+      "properties": {
+        "saw_kerf_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "spacing_mm": { "type": "number", "minimum": 0 },
+        "trim_mm": { "type": "number", "minimum": 0 },
+        "cut_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "cnc_minutes_per_hole": { "type": "number", "exclusiveMinimum": 0 },
+        "weld_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "assembly_minutes_per_item": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency", "labor_rate_per_hour", "edge_band_per_m", "hinge_price", "handle_price",
+        "fan_price", "duct_per_m", "setup_per_item", "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_band_per_m": { "type": "number", "minimum": 0 },
+        "hinge_price": { "type": "number", "minimum": 0 },
+        "handle_price": { "type": "number", "minimum": 0 },
+        "fan_price": { "type": "number", "minimum": 0 },
+        "duct_per_m": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "thickness", "sheet", "price_per_m2"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["epoxy", "phenolic", "ceramic", "ss304", "ss316", "pp", "moisture_board", "pp_board"] },
+        "thickness": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "width"],
+          "properties": {
+            "length": { "$ref": "#/$defs/positive" },
+            "width": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "price_per_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "density_kg_m3": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "name", "category", "body", "quantity", "width_mm", "height_mm", "depth_mm",
+        "medium", "load_kg_m2", "edge_band_mm"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": [
+            "lab_bench", "fume_hood", "chemical_cabinet", "glassware_cabinet", "balance_table",
+            "sink_table", "center_bench", "side_bench", "reagent_shelf", "exhaust_hood"
+          ]
+        },
+        "worktop": { "type": "string", "minLength": 1 },
+        "body": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "depth_mm": { "$ref": "#/$defs/positive" },
+        "medium": { "enum": ["acid", "alkali", "solvent", "heat", "none"] },
+        "load_kg_m2": { "type": "number", "minimum": 0 },
+        "edge_band_mm": { "$ref": "#/$defs/positive" },
+        "edge_overhang_mm": { "type": "number", "minimum": 0 },
+        "shelf_layers": { "type": "integer", "minimum": 0 },
+        "shelf_load_kg": { "type": "number", "minimum": 0 },
+        "leveling_feet": { "type": "integer", "minimum": 0 },
+        "vibration_pad": { "type": "boolean" },
+        "utilities": { "type": "array", "items": { "$ref": "#/$defs/utility" } },
+        "sink": { "$ref": "#/$defs/sink" },
+        "sash": { "$ref": "#/$defs/sash" },
+        "airflow": { "$ref": "#/$defs/airflow" }
+      }
+    },
+    "utility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "x_mm", "y_mm", "diameter_mm"],
+      "properties": {
+        "kind": { "enum": ["water", "gas", "electric", "drain"] },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "sink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width_mm", "height_mm", "depth_mm"],
+      "properties": {
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "depth_mm": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "sash": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width_mm", "height_mm", "thickness_mm"],
+      "properties": {
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "thickness_mm": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "airflow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "airflow_m3h", "opening_width_mm", "opening_height_mm", "duct_diameter_mm",
+        "fan_count", "duct_length_m"
+      ],
+      "properties": {
+        "airflow_m3h": { "$ref": "#/$defs/positive" },
+        "opening_width_mm": { "$ref": "#/$defs/positive" },
+        "opening_height_mm": { "$ref": "#/$defs/positive" },
+        "duct_diameter_mm": { "$ref": "#/$defs/positive" },
+        "fan_count": { "type": "integer", "minimum": 1 },
+        "duct_length_m": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

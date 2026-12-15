@@ -1,0 +1,105 @@
+{
+  "contract": "design.labfurniture@1.0.0",
+  "vertical": "labfurniture",
+  "project": {
+    "name": "通风柜 01",
+    "notes": "由 forge generate 按固定种子生成"
+  },
+  "process": {
+    "saw_kerf_mm": 3.2,
+    "spacing_mm": 10.4,
+    "trim_mm": 10.0,
+    "cut_speed_m_per_min": 12.0,
+    "edge_m_per_min": 6.0,
+    "cnc_minutes_per_hole": 0.5,
+    "weld_speed_m_per_min": 0.6,
+    "assembly_minutes_per_item": 20.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 105.0,
+    "edge_band_per_m": 4.5,
+    "hinge_price": 8.0,
+    "handle_price": 12.0,
+    "fan_price": 850.0,
+    "duct_per_m": 95.0,
+    "setup_per_item": 30.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.16,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "epoxy-16",
+      "name": "环氧树脂台面 16 mm",
+      "kind": "epoxy",
+      "thickness": 16.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 437.9,
+      "density_kg_m3": 1900.0
+    },
+    {
+      "id": "pp_board-18",
+      "name": "PP 柜体板 18 mm",
+      "kind": "pp_board",
+      "thickness": 18.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 320.0,
+      "density_kg_m3": 930.0
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "通风柜",
+      "category": "fume_hood",
+      "body": "pp_board-18",
+      "quantity": 1,
+      "width_mm": 1750.0,
+      "height_mm": 2120.0,
+      "depth_mm": 740.0,
+      "medium": "alkali",
+      "load_kg_m2": 160.0,
+      "edge_band_mm": 1.0,
+      "edge_overhang_mm": 15.0,
+      "shelf_layers": 0,
+      "shelf_load_kg": 0.0,
+      "leveling_feet": 0,
+      "vibration_pad": false,
+      "worktop": "epoxy-16",
+      "airflow": {
+        "airflow_m3h": 1219.3,
+        "opening_width_mm": 1630.0,
+        "opening_height_mm": 450.0,
+        "duct_diameter_mm": 207.7,
+        "fan_count": 1,
+        "duct_length_m": 3.7
+      },
+      "sash": {
+        "width_mm": 1630.0,
+        "height_mm": 750.0,
+        "thickness_mm": 6.0
+      },
+      "utilities": [
+        {
+          "kind": "water",
+          "x_mm": 648.7,
+          "y_mm": 596.1,
+          "diameter_mm": 50.0
+        },
+        {
+          "kind": "gas",
+          "x_mm": 1554.2,
+          "y_mm": 603.1,
+          "diameter_mm": 35.0
+        }
+      ]
+    }
+  ]
+}

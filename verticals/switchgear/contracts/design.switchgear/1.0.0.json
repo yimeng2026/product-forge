@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/design.switchgear/1.0.0",
+  "title": "电气成套/配电柜设计输入",
+  "description": "AI 可生成的成套设计：柜体材料与表面处理、外形尺寸、防护等级、元件清单、铜排与线缆、电气间隙与爬电距离。尺寸单位 mm，电流单位 A。母线槽的 depth_mm 表示沿母线方向的长度。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "vertical", "project", "process", "pricing", "materials", "items"],
+  "properties": {
+    "contract": { "const": "design.switchgear@1.0.0" },
+    "vertical": { "const": "switchgear" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "laser_kerf_mm", "sheet_spacing_mm", "trim_mm", "door_gap_mm", "bend_radius_mm",
+        "cut_speed_m_per_min", "bend_speed_m_per_min", "weld_speed_m_per_min", "paint_m2_per_hour",
+        "assembly_minutes_per_component", "wiring_minutes_per_component"
+      ],
+      "properties": {
+        "laser_kerf_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_spacing_mm": { "type": "number", "minimum": 0 },
+        "trim_mm": { "type": "number", "minimum": 0 },
+        "door_gap_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "bend_radius_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "cut_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "bend_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "weld_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "paint_m2_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "assembly_minutes_per_component": { "type": "number", "exclusiveMinimum": 0 },
+        "wiring_minutes_per_component": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency", "labor_rate_per_hour", "busbar_per_kg", "cable_per_m", "paint_per_m2",
+        "weld_per_m", "setup_per_item", "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "busbar_per_kg": { "type": "number", "minimum": 0 },
+        "cable_per_m": { "type": "number", "minimum": 0 },
+        "paint_per_m2": { "type": "number", "minimum": 0 },
+        "weld_per_m": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "thickness", "sheet", "price_per_m2", "finish"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["spcc", "aluzinc", "ss304"] },
+        "thickness": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "width"],
+          "properties": {
+            "length": { "$ref": "#/$defs/positive" },
+            "width": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "price_per_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "density_kg_m3": { "type": "number", "exclusiveMinimum": 0 },
+        "finish": { "enum": ["powder", "galvanized", "none"] }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "name", "category", "material", "quantity", "width_mm", "height_mm", "depth_mm",
+        "ip_rating", "gasket", "voltage_v", "components", "busbar", "cable",
+        "clearance_mm", "creepage_mm", "pe_busbar_mm2", "busbar_support_count"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": [
+            "power_cabinet", "lighting_box", "control_cabinet", "vfd_cabinet", "softstarter_cabinet",
+            "ats_cabinet", "capacitor_cabinet", "metering_cabinet", "console", "busway"
+          ]
+        },
+        "material": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "depth_mm": { "$ref": "#/$defs/positive" },
+        "ip_rating": { "type": "string", "pattern": "^IP[0-9][0-9]$" },
+        "gasket": { "type": "boolean" },
+        "voltage_v": { "type": "number", "exclusiveMinimum": 0 },
+        "components": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/component" }
+        },
+        "busbar": { "$ref": "#/$defs/busbar" },
+        "cable": { "$ref": "#/$defs/cable" },
+        "clearance_mm": { "type": "number", "minimum": 0 },
+        "creepage_mm": { "type": "number", "minimum": 0 },
+        "pe_busbar_mm2": { "$ref": "#/$defs/positive" },
+        "busbar_support_count": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "quantity"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": {
+          "enum": ["breaker", "contactor", "vfd", "softstarter", "ats", "meter", "capacitor", "terminal", "fan", "lock"]
+        },
+        "quantity": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "busbar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width_mm", "thickness_mm", "length_mm", "phases", "current_a"],
+      "properties": {
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "thickness_mm": { "$ref": "#/$defs/positive" },
+        "length_mm": { "$ref": "#/$defs/positive" },
+        "phases": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "current_a": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "cable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["length_m", "section_mm2", "cores"],
+      "properties": {
+        "length_m": { "type": "number", "minimum": 0 },
+        "section_mm2": { "$ref": "#/$defs/positive" },
+        "cores": { "type": "integer", "minimum": 2, "maximum": 5 }
+      }
+    }
+  }
+}

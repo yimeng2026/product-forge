@@ -1,0 +1,220 @@
+contract: rulepack@1.0.0
+id: labfurniture-dfm
+version: 1.0.0
+vertical: labfurniture
+title: 实验室家具可制造性规则
+description: >-
+  面向开料 + 封边 + CNC 开孔 + 焊接 + 装配的实验室家具规则。阈值单位见 unit；
+  改阈值或严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: WORKTOP_MEDIUM
+    title: 台面耐腐蚀与介质匹配
+    severity: error
+    enabled: true
+    threshold:
+      mediums:
+        acid: [epoxy, pp, ceramic]
+        alkali: [epoxy, pp, ceramic]
+        solvent: [phenolic, ceramic, ss316]
+        heat: [ceramic, ss304, ss316, epoxy]
+        none: [epoxy, phenolic, ceramic, ss304, ss316, pp]
+    applies_to: item
+    explain: >-
+      酸碱环境只能用环氧树脂、PP 或陶瓷台面；有机溶剂用理化板、陶瓷或 316 不锈钢；
+      高温台面用陶瓷、不锈钢或环氧。材料不耐介质时台面会起泡、变色、开裂。
+
+  - id: WORKTOP_LOAD
+    title: 台面承重
+    severity: error
+    enabled: true
+    threshold:
+      factors:
+        epoxy: 13.0
+        phenolic: 11.0
+        ceramic: 16.0
+        pp: 8.0
+      fixed_capacity_kg_m2:
+        ss304: 250
+        ss316: 250
+    unit: kg/m²
+    applies_to: item
+    explain: >-
+      实心台面按单位厚度承载力折算（环氧 13、理化板 11、陶瓷 16、PP 8 kg/m²/mm），
+      不锈钢复合台面按固定 250 kg/m²。设计载荷超过承载能力时台面会下挠甚至断裂。
+
+  - id: WORKTOP_THICKNESS_EDGE
+    title: 台面厚度与边缘
+    severity: error
+    enabled: true
+    threshold:
+      thickness:
+        epoxy: [16, 19, 25, 40]
+        phenolic: [12.7, 13.0, 20.0]
+        ceramic: [20, 25, 30]
+        ss304: [1.2, 1.5, 2.0]
+        ss316: [1.2, 1.5, 2.0]
+        pp: [12, 15, 20]
+      min_edge_mm: 10
+      max_edge_mm: 30
+    unit: mm
+    applies_to: item
+    explain: >-
+      台面厚度必须是常备规格；台面悬挑控制在 10–30 mm，过大时边缘受力会崩边，过小则
+      挡不住台面与柜体之间的缝隙。
+
+  - id: BODY_MEDIUM
+    title: 柜体防酸碱
+    severity: error
+    enabled: true
+    threshold:
+      mediums:
+        acid: [pp_board]
+        alkali: [pp_board]
+        solvent: [moisture_board, pp_board]
+        heat: [moisture_board, pp_board]
+        none: [moisture_board, pp_board]
+    applies_to: item
+    explain: >-
+      酸碱环境必须用 PP 柜体板；普通环境可用 18 mm 防潮板。防潮板在酸碱蒸气下会膨胀、
+      脱胶，柜体先坏在层板和背板上。
+
+  - id: UTILITY_HOLES
+    title: 水电孔位
+    severity: error
+    enabled: true
+    threshold:
+      min_margin_mm: 50
+      min_spacing_mm: 100
+      min_diameter_mm: 25
+      max_diameter_mm: 60
+      max_count: 4
+    unit: mm
+    applies_to: item
+    explain: >-
+      水电孔到台面边至少 50 mm，孔间距至少 100 mm，孔径 25–60 mm，每块台面不超过 4 个。
+      边距过小会打穿台面边缘，孔太密会削弱台面。
+
+  - id: FACE_VELOCITY
+    title: 通风柜面风速
+    severity: error
+    enabled: true
+    threshold:
+      min_m_s: 0.4
+      max_m_s: 0.6
+    unit: m/s
+    applies_to: item
+    explain: >-
+      面风速 = 排风量 ÷ 开口面积（m³/h ÷ 3600 ÷ m²）。低于 0.4 m/s 无法有效捕集有害气体，
+      高于 0.6 m/s 会产生涡流、把气体带出柜外。
+
+  - id: DUCT_VELOCITY
+    title: 排风管道风速
+    severity: error
+    enabled: true
+    threshold:
+      min_m_s: 8
+      max_m_s: 12
+    unit: m/s
+    applies_to: item
+    explain: >-
+      管内风速 = 排风量 ÷ 管道截面积，应控制在 8–12 m/s。低于 8 m/s 粉尘与冷凝物会沉积，
+      高于 12 m/s 噪声与阻力骤增。
+
+  - id: SINK_SPEC
+    title: 水槽开孔
+    severity: error
+    enabled: true
+    threshold:
+      min_margin_mm: 80
+      max_area_ratio: 0.45
+    unit: mm
+    applies_to: item
+    explain: >-
+      洗涤台必须有水槽；水槽到台面边至少 80 mm，面积不超过台面的 45%。边距不足台面会
+      从开孔处开裂，占比过大则台面几乎没有承重区。
+
+  - id: SHELF_LOAD
+    title: 试剂架层板承重
+    severity: error
+    enabled: true
+    threshold:
+      max_per_layer_kg: 45
+      min_layers: 1
+      max_layers: 4
+    unit: kg
+    applies_to: item
+    explain: >-
+      试剂架每层载荷不超过 45 kg，层数 1–4 层。超载会让 18 mm 层板长期蠕变下挠，
+      层数过多则立柱稳定性不足。
+
+  - id: BALANCE_TABLE_SPEC
+    title: 天平台配置
+    severity: error
+    enabled: true
+    threshold:
+      materials: [epoxy, ceramic]
+      min_thickness_mm: 25
+      min_feet: 4
+    unit: mm
+    applies_to: item
+    explain: >-
+      天平台必须用 25 mm 以上的环氧或陶瓷台面，配 4 个以上调平脚和减振垫。薄台面和
+      刚性连接会把振动直接传到天平上。
+
+  - id: OVERALL_SIZE
+    title: 整体尺寸与板材
+    severity: error
+    enabled: true
+    threshold:
+      lab_bench: { max_width_mm: 1800, max_height_mm: 900, max_depth_mm: 750 }
+      fume_hood: { max_width_mm: 1800, max_height_mm: 2400, max_depth_mm: 900 }
+      chemical_cabinet: { max_width_mm: 1200, max_height_mm: 2000, max_depth_mm: 600 }
+      glassware_cabinet: { max_width_mm: 1200, max_height_mm: 2000, max_depth_mm: 600 }
+      balance_table: { max_width_mm: 1200, max_height_mm: 850, max_depth_mm: 700 }
+      sink_table: { max_width_mm: 1800, max_height_mm: 900, max_depth_mm: 750 }
+      center_bench: { max_width_mm: 2400, max_height_mm: 900, max_depth_mm: 1200 }
+      side_bench: { max_width_mm: 2000, max_height_mm: 900, max_depth_mm: 600 }
+      reagent_shelf: { max_width_mm: 1500, max_height_mm: 1200, max_depth_mm: 350 }
+      exhaust_hood: { max_width_mm: 1500, max_height_mm: 1200, max_depth_mm: 1200 }
+    unit: mm
+    applies_to: item
+    explain: >-
+      各品类有常规外形窗口；每块下料部件都必须放得进 2440×1220 的标准板材（允许旋转
+      90°）。放不进时只能拼接，拼缝在台面和柜体正面都不可接受。
+
+  - id: EDGE_BAND_SPEC
+    title: 封边条厚度
+    severity: error
+    enabled: true
+    threshold:
+      min_mm: 0.4
+      max_mm: 3.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      封边条厚度 0.4–3.0 mm。过薄容易磨穿、露出板芯；过厚在圆弧过渡处会起鼓。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖锯缝与修边，通常 2–20 mm；过小会共用锯路导致尺寸偏差，过大浪费板材。
+
+  - id: SAW_KERF_RANGE
+    title: 锯缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 5.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      电子开料锯的锯缝通常在 2–5 mm；超出说明设备参数写错，排版尺寸会随之偏差。

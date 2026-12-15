@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.labfurniture/1.0.0",
+  "title": "实验室家具下料与排风清单",
+  "description": "每个单件的台面与柜体材料、部件、封边、孔位、水电孔、水槽、视窗与排风参数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "items"],
+  "properties": {
+    "contract": { "const": "cutlist.labfurniture@1.0.0" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "category", "structure", "quantity", "width_mm", "height_mm", "depth_mm",
+        "worktop_kind", "worktop_thickness_mm", "body_kind", "body_thickness_mm", "medium",
+        "load_kg_m2", "edge_band_mm", "edge_overhang_mm", "worktop_area_m2", "body_area_m2",
+        "panel_weight_kg", "weight_kg", "edge_length_mm", "weld_length_mm", "cut_length_mm",
+        "shelf_layers", "shelf_load_kg", "leveling_feet", "vibration_pad",
+        "hinge_count", "handle_count", "hardware_sets", "utility_count", "fan_count",
+        "duct_length_m", "face_velocity_m_s", "duct_velocity_m_s",
+        "part_count", "parts", "holes", "utilities", "sink", "sash", "airflow"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "structure": { "enum": ["bench", "cabinet", "hood", "shelf", "exhaust"] },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "depth_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "worktop_kind": { "enum": ["epoxy", "phenolic", "ceramic", "ss304", "ss316", "pp", "none"] },
+        "worktop_thickness_mm": { "type": "number", "minimum": 0 },
+        "body_kind": { "enum": ["moisture_board", "pp_board", "none"] },
+        "body_thickness_mm": { "type": "number", "minimum": 0 },
+        "medium": { "enum": ["acid", "alkali", "solvent", "heat", "none"] },
+        "load_kg_m2": { "type": "number", "minimum": 0 },
+        "edge_band_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_overhang_mm": { "type": "number", "minimum": 0 },
+        "worktop_area_m2": { "type": "number", "minimum": 0 },
+        "body_area_m2": { "type": "number", "minimum": 0 },
+        "panel_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_length_mm": { "type": "number", "minimum": 0 },
+        "weld_length_mm": { "type": "number", "minimum": 0 },
+        "cut_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "shelf_layers": { "type": "integer", "minimum": 0 },
+        "shelf_load_kg": { "type": "number", "minimum": 0 },
+        "leveling_feet": { "type": "integer", "minimum": 0 },
+        "vibration_pad": { "type": "boolean" },
+        "hinge_count": { "type": "integer", "minimum": 0 },
+        "handle_count": { "type": "integer", "minimum": 0 },
+        "hardware_sets": { "type": "integer", "minimum": 0 },
+        "utility_count": { "type": "integer", "minimum": 0 },
+        "fan_count": { "type": "integer", "minimum": 0 },
+        "duct_length_m": { "type": "number", "minimum": 0 },
+        "face_velocity_m_s": { "type": "number", "minimum": 0 },
+        "duct_velocity_m_s": { "type": "number", "minimum": 0 },
+        "part_count": { "type": "integer", "minimum": 1 },
+        "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } },
+        "utilities": { "type": "array", "items": { "$ref": "#/$defs/utility" } },
+        "sink": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/sink" }
+          ]
+        },
+        "sash": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/sash" }
+          ]
+        },
+        "airflow": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/airflow" }
+          ]
+        }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part_id", "key", "role", "material_id", "length_mm", "width_mm", "area_m2", "edge_sides"],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_sides": { "type": "array", "items": { "enum": ["left", "right", "top", "bottom"] } }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "part_id", "x_mm", "y_mm", "diameter_mm", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "part_id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "kind": { "type": "string", "minLength": 1 }
+      }
+    },
+    "utility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "x_mm", "y_mm", "diameter_mm"],
+      "properties": {
+        "kind": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "sink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width_mm", "height_mm", "depth_mm", "area_m2"],
+      "properties": {
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "depth_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "sash": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width_mm", "height_mm", "thickness_mm", "area_m2", "weight_kg"],
+      "properties": {
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "airflow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "airflow_m3h", "opening_width_mm", "opening_height_mm", "opening_area_m2",
+        "duct_diameter_mm", "duct_area_m2", "duct_length_m", "fan_count",
+        "face_velocity_m_s", "duct_velocity_m_s"
+      ],
+      "properties": {
+        "airflow_m3h": { "type": "number", "exclusiveMinimum": 0 },
+        "opening_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "opening_height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "opening_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "duct_diameter_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "duct_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "duct_length_m": { "type": "number", "minimum": 0 },
+        "fan_count": { "type": "integer", "minimum": 1 },
+        "face_velocity_m_s": { "type": "number", "minimum": 0 },
+        "duct_velocity_m_s": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

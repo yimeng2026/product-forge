@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.switchgear/1.0.0",
+  "title": "电气成套/配电柜下料与元件清单",
+  "description": "每台柜体的结构、外形、板件、折弯/焊接长度、元件排布、开孔、铜排与线缆参数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "items"],
+  "properties": {
+    "contract": { "const": "cutlist.switchgear@1.0.0" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "category", "structure", "material_id", "kind", "thickness_mm", "finish",
+        "ip_rating", "voltage_v", "quantity", "width_mm", "height_mm", "depth_mm",
+        "flat_area_m2", "panel_weight_kg", "weight_kg", "bend_length_mm", "weld_length_mm",
+        "paint_area_m2", "heat_load_w", "gasket", "clearance_mm", "creepage_mm", "pe_busbar_mm2",
+        "busbar_support_count", "component_count", "part_count", "parts", "holes", "components",
+        "busbar", "cable"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "structure": { "enum": ["cabinet", "console", "busway"] },
+        "material_id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["spcc", "aluzinc", "ss304"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "finish": { "enum": ["powder", "galvanized", "none"] },
+        "ip_rating": { "type": "string", "minLength": 3 },
+        "voltage_v": { "type": "number", "exclusiveMinimum": 0 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "depth_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "flat_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "panel_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "bend_length_mm": { "type": "number", "minimum": 0 },
+        "weld_length_mm": { "type": "number", "minimum": 0 },
+        "paint_area_m2": { "type": "number", "minimum": 0 },
+        "heat_load_w": { "type": "number", "minimum": 0 },
+        "gasket": { "type": "boolean" },
+        "clearance_mm": { "type": "number", "minimum": 0 },
+        "creepage_mm": { "type": "number", "minimum": 0 },
+        "pe_busbar_mm2": { "type": "number", "exclusiveMinimum": 0 },
+        "busbar_support_count": { "type": "integer", "minimum": 1 },
+        "component_count": { "type": "integer", "minimum": 0 },
+        "part_count": { "type": "integer", "minimum": 1 },
+        "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } },
+        "components": { "type": "array", "items": { "$ref": "#/$defs/component" } },
+        "busbar": { "$ref": "#/$defs/busbar" },
+        "cable": { "$ref": "#/$defs/cable" }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part_id", "key", "role", "length_mm", "width_mm", "area_m2", "bend_sides", "weld_sides"],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "bend_sides": { "type": "array", "items": { "enum": ["left", "right", "top", "bottom"] } },
+        "weld_sides": { "type": "array", "items": { "enum": ["left", "right", "top", "bottom"] } }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "part_id", "x_mm", "y_mm", "diameter_mm", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "part_id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "kind": { "type": "string", "minLength": 1 }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_id", "name", "kind", "quantity", "width_mm", "height_mm", "depth_mm",
+        "heat_w", "mounted_on", "x_mm", "y_mm"
+      ],
+      "properties": {
+        "component_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "depth_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "heat_w": { "type": "number", "minimum": 0 },
+        "mounted_on": { "enum": ["door", "plate"] },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 }
+      }
+    },
+    "busbar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width_mm", "thickness_mm", "length_mm", "phases", "current_a", "area_mm2",
+        "weight_kg", "current_density_a_per_mm2", "temp_rise_k"
+      ],
+      "properties": {
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "phases": { "type": "integer", "minimum": 1 },
+        "current_a": { "type": "number", "exclusiveMinimum": 0 },
+        "area_mm2": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "current_density_a_per_mm2": { "type": "number", "minimum": 0 },
+        "temp_rise_k": { "type": "number", "minimum": 0 }
+      }
+    },
+    "cable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["length_m", "section_mm2", "cores"],
+      "properties": {
+        "length_m": { "type": "number", "minimum": 0 },
+        "section_mm2": { "type": "number", "exclusiveMinimum": 0 },
+        "cores": { "type": "integer", "minimum": 2 }
+      }
+    }
+  }
+}
