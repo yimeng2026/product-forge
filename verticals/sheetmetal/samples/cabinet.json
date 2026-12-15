@@ -1,0 +1,235 @@
+{
+  "contract": "design.sheetmetal@1.0.0",
+  "vertical": "sheetmetal",
+  "project": {
+    "name": "电气柜 01",
+    "notes": "由 forge generate 按固定种子生成"
+  },
+  "process": {
+    "beam_kerf_mm": 0.2,
+    "spacing_mm": 4.0,
+    "trim_mm": 10.0,
+    "cut_speed_m_per_min": 6.0,
+    "bend_minutes_per_line": 0.8,
+    "weld_speed_m_per_min": 0.6
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 60.0,
+    "powder_per_m2": 45.0,
+    "setup_per_part": 6.0,
+    "overhead_rate": 0.08,
+    "margin_rate": 0.12,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "SPCC-0.8",
+      "name": "SPCC 钢板",
+      "grade": "SPCC",
+      "thickness": 0.8,
+      "sheet": {
+        "length": 2500.0,
+        "width": 1250.0
+      },
+      "price_per_kg": 5.6,
+      "bend_radius_factor": 1.0
+    }
+  ],
+  "parts": [
+    {
+      "id": "P1",
+      "name": "侧板",
+      "category": "电气柜",
+      "material": "SPCC-0.8",
+      "quantity": 2,
+      "width_mm": 610.0,
+      "height_mm": 1360.0,
+      "bend_radius_mm": 1.2,
+      "bends": [
+        {
+          "id": "B1",
+          "edge": "left",
+          "height_mm": 33.0,
+          "angle_deg": 90.0
+        },
+        {
+          "id": "B2",
+          "edge": "right",
+          "height_mm": 30.0,
+          "angle_deg": 90.0
+        }
+      ],
+      "holes": [
+        {
+          "id": "H1",
+          "x_mm": 305.0,
+          "y_mm": 60.0,
+          "shape": "round",
+          "diameter_mm": 10.0
+        },
+        {
+          "id": "H2",
+          "x_mm": 305.0,
+          "y_mm": 370.0,
+          "shape": "round",
+          "diameter_mm": 12.0
+        },
+        {
+          "id": "H3",
+          "x_mm": 305.0,
+          "y_mm": 680.0,
+          "shape": "round",
+          "diameter_mm": 6.0
+        },
+        {
+          "id": "H4",
+          "x_mm": 305.0,
+          "y_mm": 990.0,
+          "shape": "round",
+          "diameter_mm": 6.0
+        },
+        {
+          "id": "H5",
+          "x_mm": 305.0,
+          "y_mm": 1300.0,
+          "shape": "round",
+          "diameter_mm": 12.0
+        }
+      ],
+      "weld_length_mm": 204.4,
+      "finish": "powder"
+    },
+    {
+      "id": "P2",
+      "name": "顶底板",
+      "category": "电气柜",
+      "material": "SPCC-0.8",
+      "quantity": 2,
+      "width_mm": 600.0,
+      "height_mm": 370.0,
+      "bend_radius_mm": 1.2,
+      "bends": [
+        {
+          "id": "B1",
+          "edge": "left",
+          "height_mm": 14.0,
+          "angle_deg": 90.0
+        },
+        {
+          "id": "B2",
+          "edge": "right",
+          "height_mm": 40.0,
+          "angle_deg": 90.0
+        },
+        {
+          "id": "B3",
+          "edge": "top",
+          "height_mm": 13.0,
+          "angle_deg": 90.0
+        }
+      ],
+      "holes": [
+        {
+          "id": "H1",
+          "x_mm": 60.0,
+          "y_mm": 185.0,
+          "shape": "round",
+          "diameter_mm": 12.0
+        },
+        {
+          "id": "H2",
+          "x_mm": 540.0,
+          "y_mm": 185.0,
+          "shape": "round",
+          "diameter_mm": 12.0
+        }
+      ],
+      "weld_length_mm": 0.0,
+      "finish": "none"
+    },
+    {
+      "id": "P3",
+      "name": "背板",
+      "category": "电气柜",
+      "material": "SPCC-0.8",
+      "quantity": 1,
+      "width_mm": 820.0,
+      "height_mm": 1570.0,
+      "bend_radius_mm": 1.2,
+      "bends": [],
+      "holes": [
+        {
+          "id": "H1",
+          "x_mm": 410.0,
+          "y_mm": 60.0,
+          "shape": "round",
+          "diameter_mm": 8.0
+        },
+        {
+          "id": "H2",
+          "x_mm": 410.0,
+          "y_mm": 1510.0,
+          "shape": "round",
+          "diameter_mm": 12.0
+        }
+      ],
+      "weld_length_mm": 0.0,
+      "finish": "powder"
+    },
+    {
+      "id": "P4",
+      "name": "门板",
+      "category": "电气柜",
+      "material": "SPCC-0.8",
+      "quantity": 2,
+      "width_mm": 720.0,
+      "height_mm": 1600.0,
+      "bend_radius_mm": 0.8,
+      "bends": [
+        {
+          "id": "B1",
+          "edge": "left",
+          "height_mm": 14.0,
+          "angle_deg": 90.0
+        },
+        {
+          "id": "B2",
+          "edge": "right",
+          "height_mm": 10.0,
+          "angle_deg": 90.0
+        },
+        {
+          "id": "B3",
+          "edge": "top",
+          "height_mm": 33.0,
+          "angle_deg": 90.0
+        },
+        {
+          "id": "B4",
+          "edge": "bottom",
+          "height_mm": 29.0,
+          "angle_deg": 90.0
+        }
+      ],
+      "holes": [
+        {
+          "id": "H1",
+          "x_mm": 360.0,
+          "y_mm": 60.0,
+          "shape": "round",
+          "diameter_mm": 12.0
+        },
+        {
+          "id": "H2",
+          "x_mm": 360.0,
+          "y_mm": 1540.0,
+          "shape": "round",
+          "diameter_mm": 8.0
+        }
+      ],
+      "weld_length_mm": 0.0,
+      "finish": "galvanized"
+    }
+  ]
+}

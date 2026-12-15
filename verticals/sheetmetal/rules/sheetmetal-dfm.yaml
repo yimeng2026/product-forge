@@ -1,0 +1,181 @@
+contract: rulepack@1.0.0
+id: sheetmetal-dfm
+version: 1.0.0
+vertical: sheetmetal
+title: 钣金可制造性规则
+description: >-
+  面向激光切割 + 折弯 + 焊接 + 喷粉的钣金件可制造性规则。阈值单位见 unit 字段；
+  改阈值或严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: FLAT_SIZE_WITHIN_SHEET
+    title: 展开尺寸必须放得进板材
+    severity: error
+    enabled: true
+    threshold: 0
+    unit: mm
+    applies_to: part
+    explain: >-
+      零件的展开长宽（允许旋转 90°）不得超过所选材料的标准板材尺寸，超出量不得大于阈值。
+      超出的零件无法用整张板下料，需要拼接或换板。
+
+  - id: BEND_RADIUS_MIN
+    title: 折弯半径不小于牌号下限
+    severity: error
+    enabled: true
+    threshold:
+      SPCC: 1.0
+      SGCC: 1.0
+      SUS304: 1.5
+      AL5052: 1.0
+    unit: 倍板厚
+    applies_to: part
+    explain: >-
+      每种牌号有最小折弯半径系数：内半径 R 至少为系数 × 板厚。半径过小会开裂，
+      不锈钢尤其明显（SUS304 取 1.5 倍）。
+
+  - id: BEND_TO_HOLE_MIN
+    title: 孔到折弯线的安全净距
+    severity: error
+    enabled: true
+    threshold: 4.0
+    unit: mm
+    applies_to: part
+    explain: >-
+      折弯时折弯线附近的材料会被拉伸，孔边到折弯线的净距（含腰形孔包容圆）不得小于阈值，
+      否则孔会变成椭圆或撕裂。
+
+  - id: FLANGE_HEIGHT_MIN
+    title: 翻边高度下限
+    severity: error
+    enabled: true
+    threshold:
+      thickness_factor: 2.0
+    unit: mm
+    applies_to: part
+    explain: >-
+      翻边高度必须覆盖折弯圆弧并留出夹持量：h ≥ R + 2T（R 为内半径，T 为板厚）。
+      翻边太矮时折弯机上模压不住，成形不可控。
+
+  - id: HOLE_EDGE_DISTANCE
+    title: 孔到板边的净距
+    severity: error
+    enabled: true
+    threshold:
+      thickness_factor: 1.5
+      floor_mm: 1.0
+    unit: mm
+    applies_to: part
+    explain: >-
+      孔边到主面外缘的净距至少为 max(1.5T, 1 mm)。贴近板边开孔会导致边缘塌陷，
+      运输与装配时也容易变形。
+
+  - id: HOLE_DIAMETER_MIN
+    title: 孔的最小可加工尺寸
+    severity: error
+    enabled: true
+    threshold:
+      thickness_factor: 1.0
+      floor_mm: 1.0
+    unit: mm
+    applies_to: part
+    explain: >-
+      圆孔直径、腰形孔宽度不得小于板厚（且不小于 1 mm）。激光切小孔时焦点与辅助气体
+      难以保证，孔壁质量不可控。
+
+  - id: HOLE_SPACING_MIN
+    title: 孔间距下限
+    severity: error
+    enabled: true
+    threshold:
+      thickness_factor: 0.5
+      floor_mm: 2.0
+    unit: mm
+    applies_to: part
+    explain: >-
+      相邻孔之间的净距至少为 max(0.5T, 2 mm)，否则孔间材料过窄，折弯或受力时撕裂。
+
+  - id: GRADE_THICKNESS_RANGE
+    title: 牌号与板厚匹配
+    severity: error
+    enabled: true
+    threshold:
+      SPCC:
+        - 0.8
+        - 3.0
+      SGCC:
+        - 0.8
+        - 2.5
+      SUS304:
+        - 0.8
+        - 3.0
+      AL5052:
+        - 1.0
+        - 3.0
+    unit: mm
+    applies_to: material
+    explain: >-
+      每种牌号有实际供货与成形能力范围：SPCC 0.8–3.0、SGCC 0.8–2.5、SUS304 0.8–3.0、
+      AL5052 1.0–3.0 mm。板厚超出范围需要改牌号或改工艺（例如铝板太薄无法折弯）。
+
+  - id: FINISH_MATCH
+    title: 表面处理与材料兼容
+    severity: error
+    enabled: true
+    threshold:
+      none:
+        - SPCC
+        - SGCC
+        - SUS304
+        - AL5052
+      powder:
+        - SPCC
+        - SGCC
+        - SUS304
+        - AL5052
+      galvanized:
+        - SPCC
+        - SGCC
+      anodized:
+        - AL5052
+    applies_to: part
+    explain: >-
+      阳极氧化只能做铝件；电镀锌适用于冷轧与镀锌钢板；喷粉对所有牌号适用。
+      不兼容的组合在产线上会直接报废。
+
+  - id: LASER_KERF_RANGE
+    title: 激光割缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 0.05
+      max: 0.6
+    unit: mm
+    applies_to: process
+    explain: >-
+      激光束割缝是设备与功率决定的窄缝，通常在 0.05–0.6 mm。超出说明参数写错，
+      排版间距与零件尺寸都会随之出错。
+
+  - id: WELD_RATIO_MAX
+    title: 焊缝占比提示
+    severity: warning
+    enabled: true
+    threshold: 0.5
+    unit: 比例
+    applies_to: part
+    explain: >-
+      焊缝总长相对零件周长超过阈值时提示焊接变形与打磨成本风险。属于工艺提示，
+      不阻断交付。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版割缝间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 1.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版时零件之间的割缝间距需要覆盖割缝宽度与热变形，通常在 1–20 mm。
+      间距过小会共用割缝导致尺寸偏差，过大浪费板材。
