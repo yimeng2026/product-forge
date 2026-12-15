@@ -9,7 +9,7 @@ AI 能快速生成设计、方案和代码，但生成物本身不可信：不�
 - **语义契约**：输入和每一步产物都用带版本的 JSON Schema 约束。
 - **可版本化规则包**：每条规则有 id、阈值、严重度、解释，可以单独启停。
 - **证据与门禁**：每次运行生成 `evidence.json`；没验证的记 NOT_VERIFIED，过期的记 STALE，只有判定通过才打包交付。
-- **行业垂直**：把平台能力落到具体行业。目前有五个：板式家具（`verticals/furniture`）、钣金（`verticals/sheetmetal`）、石材/玻璃（`verticals/stone`）、标识/亚克力（`verticals/signage`）、包装/纸箱（`verticals/packaging`），都跑通了端到端闭环。
+- **行业垂直**：把平台能力落到具体行业。目前有七个：板式家具（`verticals/furniture`）、钣金（`verticals/sheetmetal`）、石材/玻璃（`verticals/stone`）、标识/亚克力（`verticals/signage`）、包装/纸箱（`verticals/packaging`）、木门/定制门（`verticals/wooddoor`）、金属吊顶/墙面（`verticals/metalceiling`），都跑通了端到端闭环。
 
 仓库是 monorepo：`core/` 放平台能力，`verticals/<行业>/` 放行业垂直。设计思路借鉴了 ai-revit-refactored 的“单一几何真相”和“证据门禁”，代码为独立实现。
 
@@ -50,6 +50,13 @@ forge generate --vertical packaging --count 50 --seed 20261218 --out out/sigpack
 forge batch out/sigpack-specs --out out/sigpack --jobs 4
 forge catalog out/sigpack
 forge pack-docs out/sigpack --out out/sigpack/product-docs-100-signage-packaging.zip
+
+# 木门 50 + 金属吊顶 50：固定种子 20261219，一次批量 100 个全部 PASS
+forge generate --vertical wooddoor --count 50 --seed 20261219 --out out/wm-specs
+forge generate --vertical metalceiling --count 50 --seed 20261219 --out out/wm-specs
+forge batch out/wm-specs --out out/wm --jobs 4
+forge catalog out/wm
+forge pack-docs out/wm --out out/wm/product-docs-100-woodmetal.zip
 
 # 测试
 pytest
@@ -191,6 +198,18 @@ verticals/
     model.py、process.py   RSC/盘式/平面/展架/信封展开、压痕线、刀线与承重
     costing.py             纸板张数 + 印刷面积与色数 + 模切/压痕工时 + 粘箱工时
     dxf.py                 CUT / CREASE / PRINT / LABEL 四层
+  wooddoor/                木门/定制门（平开门、防火门、门套等）
+    contracts/             设计、下料清单、排版、报价四个契约
+    rules/                 规则包 wooddoor-dfm.yaml
+    model.py、process.py   门板与门套三根型材、封边边、五金孔、玻璃洞、芯材、百叶槽
+    costing.py             面积 + 封边米数 + 五金套数 + 油漆面积 + 开料/CNC/钻孔/组装工时
+    dxf.py                 CUT / EDGE / HOLES / GROOVE / LABEL 五层
+  metalceiling/            金属吊顶/墙面（铝扣板、铝方通、铝单板、检修口等）
+    contracts/             设计、下料清单、排版、报价四个契约
+    rules/                 规则包 metalceiling-dfm.yaml
+    model.py、process.py   折弯展开、四面折边、冲孔阵列、涂层面积与龙骨用量
+    costing.py             面积 + 折边米数 + 孔数 + 涂层面积 + 龙骨/吊件 + 工时
+    dxf.py                 CUT / BEND / HOLES / LABEL 四层
 docs/ADDING-A-VERTICAL.md  新增行业的接口与规则包写法
 tests/                     测试
 ```
@@ -404,13 +423,76 @@ DXF 为 AutoCAD R12、毫米单位，四个图层：`CUT`（展开轮廓）、`C
 
 `verticals/packaging/samples/carton.json` 是一个纸箱样例。生成器覆盖 10 个品类（纸箱、彩盒、手提袋、展示盒、标签、内衬、托盘、纸展架、信封、卡盒），同样在生成时用真实规则包自检，堆码载荷按楞型承重上限反算。
 
+## 木门/定制门垂直
+
+输入契约 `design.wooddoor@1.0.0`：材料（实木 / 多层板 / MDF / 饰面板 / 防火板，门厚与板材尺寸、每平方米单价、密度）、单件（洞口或门板宽高、封边条厚度、封边边、铰链/锁具/滑轮数量、门套型材宽度，以及玻璃、防火芯材、百叶槽等结构参数）、工艺参数（锯缝、排版间距、边料、门缝、封边修边余量、开料/CNC/钻孔/封边速度、油漆效率、组装工时）与计价参数。
+
+### 下料计算
+
+一个单件在 `process` 里只展开一次：
+
+- 门板：一块下料部件，面积 = 宽 × 高。
+- 门套：两根立梃（洞口高 × 型材宽）+ 一根上槛（洞口宽 × 型材宽），共三块。
+- 封边米数：按声明的封边边逐条累加，门套三块各自计算。
+- 油漆/贴面面积：双面面积扣除玻璃洞与百叶槽。
+- 切割长度：部件外轮廓 + 玻璃洞周长 + 百叶槽周长。
+- 五金孔：铰链杯 35 mm（距边 22.5 mm）、锁孔 54 mm、滑轮孔 12 mm、门套安装孔 8 mm。
+- 重量：门板体积 × 密度，另加玻璃与芯材重量。
+
+### 阶段与产物
+
+| 阶段 | 产物 |
+|---|---|
+| `decompose` 拆图与下料 | `cutlist.csv`（门厚、部件、封边、五金、玻璃、芯材、百叶、单重）、每个单件一张 `P1.dxf`… |
+| `nest` 排版 | `nesting.json`、`nesting.svg`（门板与门套型材排在 2440×1220 板上） |
+| `cost` 用料与报价 | `quote.json`、`quote.md`（板材面积、封边米数、五金套数、油漆面积、开料/CNC/钻孔/封边/油漆/组装工时） |
+
+DXF 为 AutoCAD R12、毫米单位，五个图层：`CUT`（部件轮廓与玻璃洞）、`EDGE`（封边边）、`HOLES`（五金孔）、`GROOVE`（百叶槽）、`LABEL`（编号与规格）。门套三块按一排展开。
+
+规则包 `wooddoor-dfm.yaml` 共 14 条：门厚与品类匹配、门缝范围、五金孔边距/孔径/孔间距、铰链数量、封边条与修边余量、外露边必须封边、门板高厚比、防火门芯材、玻璃门安全厚度、百叶槽间距、门件尺寸与板材、饰面面积上限、排版间距、锯缝，全部是 error 级可算判据。
+
+### 样例与生成器
+
+`verticals/wooddoor/samples/swing-door.json` 是一扇平开门样例。生成器覆盖 10 个品类（平开门、推拉门、折叠门、防火门、入户门、橱柜门、衣柜门、百叶门、玻璃门、门套），门厚按品类取 35/40/45、18/20 或 18–25 mm，防火门自动配芯材、玻璃门自动配安全玻璃、百叶门自动排槽，每个候选规格都用真实规则包自检。
+
+## 金属吊顶/墙面垂直
+
+输入契约 `design.metalceiling@1.0.0`：材料（铝 1.0/1.5/2.0/2.5/3.0 mm、铝塑板 3/4 mm、蜂窝铝板 10/15/20 mm，板材尺寸、每平方米单价、密度）、单件（板面宽高、涂层 PVDF/粉末、四面折边、冲孔阵列或螺钉孔、龙骨间距）、工艺参数（激光割缝、排版间距、边料、板缝、切割/折弯/冲孔/焊接/喷涂效率）与计价参数。
+
+### 展开计算
+
+90° 折弯按中性层系数 K=0.44 计算：
+
+- 折弯余量 `BA = θ·(R + 0.44T)`，θ 用弧度
+- 外补偿 `OSSB = R + T`
+- 折弯扣除 `BD = 2·OSSB − BA`
+- 展开尺寸 = 板面尺寸 + Σ(折边高 − BD)
+
+折弯半径按材料取 1 倍板厚（铝板、铝塑板）或 0.4 倍（蜂窝铝板）。冲孔按行列与边距生成孔心坐标，开孔率 = 孔面积 / 板面面积。涂层面积按双面展开面积计，龙骨与吊件按品类每平方米用量计。
+
+### 阶段与产物
+
+| 阶段 | 产物 |
+|---|---|
+| `decompose` 拆图与下料 | `cutlist.csv`（板厚、展开、折边、孔数、涂层、龙骨间距、焊接、单重）、每个单件一张 `P1.dxf`… |
+| `nest` 排版 | `nesting.json`、`nesting.svg`（展开板排在 2440×1220 板材上） |
+| `cost` 用料与报价 | `quote.json`、`quote.md`（面积、折边米数、孔数、涂层面积、龙骨/吊件、切割/折弯/冲孔/焊接/喷涂工时） |
+
+DXF 为 AutoCAD R12、毫米单位，四个图层：`CUT`（展开轮廓）、`BEND`（折弯线）、`HOLES`（冲孔与螺钉孔）、`LABEL`（编号与规格）。
+
+规则包 `metalceiling-dfm.yaml` 共 14 条：板厚常备规格、折边高度与板厚/板面匹配、折弯半径下限、孔边距、孔间距、板缝范围、龙骨间距上限、涂层与材料兼容、检修口尺寸、展开尺寸放得进板材、开孔率上限、折边数量下限、排版间距、激光割缝，全部是 error 级可算判据。
+
+### 样例与生成器
+
+`verticals/metalceiling/samples/solid-panel.json` 是一块铝单板样例。生成器覆盖 10 个品类（铝扣板、铝方通、铝格栅、铝挂片、蜂窝铝板、铝单板、铝塑板、金属吊顶、墙面铝板、检修口），折边高度按板厚与板面反算，格栅自动排冲孔阵列、检修口自动配四角螺钉孔，每个候选规格都用真实规则包自检。
+
 ## 测试
 
 ```bash
 pytest
 ```
 
-共 235 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性、DXF 导出、Word 交付文档、批量产出、报告产物清单、规格生成器（数量、品类分布、确定性）、100 个规格批量全部通过、总目录与文档打包，以及命令行端到端。新增的标识与包装两个垂直各有独立的规则、展开、BOM、报价、DXF、Word 测试，并有一组 50+50 共 100 个规格的批量测试（种子 `20261218`）验证全部 PASS。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。测试需要系统里有中文字体，CI 会先安装 `fonts-noto-cjk`。
+共 278 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性、DXF 导出、Word 交付文档、批量产出、报告产物清单、规格生成器（数量、品类分布、确定性）、100 个规格批量全部通过、总目录与文档打包，以及命令行端到端。标识/包装与木门/金属吊顶四个垂直各有独立的规则、展开、BOM、报价、DXF、Word 测试，并各有一组 50+50 共 100 个规格的批量测试（种子分别是 `20261218` 与 `20261219`）验证全部 PASS。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。测试需要系统里有中文字体，CI 会先安装 `fonts-noto-cjk`。
 
 CI 在 push 和 pull_request 到 `main` 时，用 Python 3.11 和 3.13 各跑一遍。
 
@@ -487,6 +569,8 @@ forge pack-docs out/batch --out "out/batch/product-docs-$SEED.zip"
 - 石材/玻璃按矩形单件计算，不支持异形（圆弧、多边形）轮廓；边缘造型按米计价，不区分造型的加工道次。
 - 标识件按矩形主面 + 四边单条折弯展开，不支持多道折弯、圆弧边和异形切割；UV 面积与雕刻路径长度由输入给出，不做排版优化。
 - 纸制品只覆盖 10 种展开方式，不支持异形模切、自动拼版与糊盒机折合仿真；承重是按边压强度的简化估算，不做堆码试验。
+- 木门只做平板门与三根型材的门套，不做门芯骨架、异形门与多道折边；玻璃洞与百叶槽按矩形计算；封边按米计价，不区分封边条材质。
+- 金属板只做 90° 单道折边与规则冲孔阵列；蜂窝铝板按等效密度估算重量，不展开蜂窝芯结构；龙骨与吊件按每平方米经验用量计，不做吊顶龙骨排布。
 - 不做结构强度和稳定性校核。报价费率全部来自输入。
 - `cutlist` 契约校验的是内存中的板件/单件数据，`cutlist.csv` 是它的渲染。
 - CI 跑测试；produce 工作流手动触发，按种子批量产出。没有发布流程。

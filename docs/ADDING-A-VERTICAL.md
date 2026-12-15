@@ -124,8 +124,10 @@ STAGES = [
 | `verticals/stone` | 面积与边缘米数计价、开孔边距、CUT/EDGE/HOLE 分层 |
 | `verticals/signage` | 折弯余量与扣除、雕刻/UV/LED 槽、CUT/ENGRAVE/HOLES/LABEL 分层 |
 | `verticals/packaging` | 多品类展开（RSC/盘式/平面/展架/信封）、压痕线、CUT/CREASE/PRINT/LABEL 分层 |
+| `verticals/wooddoor` | 多部件单件（门套三根型材）、封边边、五金孔、玻璃洞/百叶槽、CUT/EDGE/HOLES/GROOVE/LABEL 分层 |
+| `verticals/metalceiling` | 四面折边展开、冲孔阵列、涂层面积、龙骨/吊件、CUT/BEND/HOLES/LABEL 分层 |
 
-标识与包装都是“输入尺寸 → 展开图 → 排版 → 按面积/米数/工时报价”的闭环，新增类似行业时可以直接照这两个垂直的结构写：`model.py` 放材料与单件，`process.py` 只做一次展开计算，`nesting.py`、`costing.py`、`rules.py`、`checks.py`、`dxf.py`、`document.py`、`generator.py` 各自复用同一份展开结果。
+标识、包装、木门与金属吊顶都是“输入尺寸 → 展开图 → 排版 → 按面积/米数/工时报价”的闭环，新增类似行业时可以直接照这几个垂直的结构写：`model.py` 放材料与单件，`process.py` 只做一次展开计算，`nesting.py`、`costing.py`、`rules.py`、`checks.py`、`dxf.py`、`document.py`、`generator.py` 各自复用同一份展开结果。如果一个单件由多块下料部件组成（例如门套的两根立梃加一根上槛），在 `model.py` 里用 `Part` 表示，并让排版、DXF 与校验都遍历 `parts`。
 
 ## 规则包
 
