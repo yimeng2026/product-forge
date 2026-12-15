@@ -301,7 +301,16 @@ forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
 
 ## 定时产出
 
-`.github/workflows/produce.yml` 每天 01:00 UTC（北京时间 09:00）定时运行，也可以在 GitHub 上手动触发。它用 Python 3.13 安装平台、运行 `forge batch`，把 `out/batch` 上传为 Actions artifact。`out/` 在 `.gitignore` 里，不会提交进仓库。
+`.github/workflows/produce.yml` 每天 01:00 UTC（北京时间 09:00）定时运行，也可以在 GitHub 上手动触发。用当天的日期（`date -u +%Y%m%d`）作种子，依次执行：
+
+```bash
+forge generate --count 100 --seed "$(date -u +%Y%m%d)" --out out/specs
+forge batch out/specs --out out/batch100 --jobs 4
+forge catalog out/batch100
+forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
+```
+
+整个 `out/batch100` 上传为 Actions artifact（`product-forge-daily`，保留 7 天），其中包含 100 个完整交付包、总目录和 `product-docs-100.zip`。每天种子不同，所以每天的 100 个规格也不同；同一个种子重跑结果一致。`out/` 在 `.gitignore` 里，不会提交进仓库。
 
 ## 当前边界
 
@@ -309,7 +318,6 @@ forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
 - DXF 只画轮廓、孔位和编号，不含刀路、封边和纹理方向。
 - Word 文档里的图是示意图，不是渲染效果图。
 - 书柜和书桌两个样例各带板材利用率告警（warning），不阻断交付。生成的 100 个规格里大多数也带这项告警：小件在 2440×1220 的标准大板上余料多。
-- produce 工作流定时跑的是 `samples/` 下的 3 个样例。100 个规格的产出要手动执行上面的命令。
 - 柜体模型有限：板式柜，每个柜体最多两扇平开门，抽屉为内抽屉。
 - 不做结构强度和稳定性校核。报价费率全部来自输入。
 - `cutlist` 契约校验的是内存中的板件数据，`cutlist.csv` 是它的渲染。
