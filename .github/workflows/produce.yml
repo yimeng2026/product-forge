@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   produce:
-    name: Batch deliverables
+    name: Daily 100 products
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -21,11 +21,21 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - name: Install
         run: python -m pip install .
+      - name: Generate 100 specs
+        run: |
+          SEED=$(date -u +%Y%m%d)
+          echo "seed: $SEED"
+          forge generate --count 100 --seed "$SEED" --out out/specs
       - name: Batch
-        run: forge batch verticals/furniture/samples --out out/batch
+        run: forge batch out/specs --out out/batch100 --jobs 4
+      - name: Catalog
+        run: forge catalog out/batch100
+      - name: Pack documents
+        run: forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
-          name: product-forge-deliveries
-          path: out/batch
+          name: product-forge-daily
+          path: out/batch100
+          retention-days: 7
           if-no-files-found: error
