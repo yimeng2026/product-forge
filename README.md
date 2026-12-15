@@ -299,18 +299,25 @@ forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
 
 `forge pack-docs` 把每个产品的 `product.docx` 和 `catalog.docx`、`catalog.csv` 打成一个 zip。
 
-## 定时产出
+## 按需产出
 
-`.github/workflows/produce.yml` 每天 01:00 UTC（北京时间 09:00）定时运行，也可以在 GitHub 上手动触发。用当天的日期（`date -u +%Y%m%d`）作种子，依次执行：
+`.github/workflows/produce.yml` 只能手动触发（GitHub 页面的 Run workflow，或 `gh workflow run produce.yml`）。参数有两个：
+
+| 输入 | 缺省 | 说明 |
+|---|---|---|
+| `count` | `100` | 生成的规格数量 |
+| `seed` | 当天日期（`date -u +%Y%m%d`） | 随机种子，必须是整数 |
+
+工作流依次执行：
 
 ```bash
-forge generate --count 100 --seed "$(date -u +%Y%m%d)" --out out/specs
-forge batch out/specs --out out/batch100 --jobs 4
-forge catalog out/batch100
-forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
+forge generate --count "$COUNT" --seed "$SEED" --out out/specs
+forge batch out/specs --out out/batch --jobs 4
+forge catalog out/batch
+forge pack-docs out/batch --out "out/batch/product-docs-$SEED.zip"
 ```
 
-整个 `out/batch100` 上传为 Actions artifact（`product-forge-daily`，保留 7 天），其中包含 100 个完整交付包、总目录和 `product-docs-100.zip`。每天种子不同，所以每天的 100 个规格也不同；同一个种子重跑结果一致。`out/` 在 `.gitignore` 里，不会提交进仓库。
+整个 `out/batch` 上传为 Actions artifact（`product-forge-batch`，保留 7 天），其中包含全部完整交付包、总目录和 `product-docs-<种子>.zip`。同一个种子重跑结果一致，换种子就换一批规格。`out/` 在 `.gitignore` 里，不会提交进仓库。
 
 ## 当前边界
 
@@ -321,7 +328,7 @@ forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
 - 柜体模型有限：板式柜，每个柜体最多两扇平开门，抽屉为内抽屉。
 - 不做结构强度和稳定性校核。报价费率全部来自输入。
 - `cutlist` 契约校验的是内存中的板件数据，`cutlist.csv` 是它的渲染。
-- CI 跑测试，produce 工作流定时跑批量产出，没有发布流程。
+- CI 跑测试；produce 工作流手动触发，按种子批量产出。没有发布流程。
 
 ## 新增行业
 

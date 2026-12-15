@@ -1,16 +1,23 @@
 name: Produce
 
 on:
-  schedule:
-    - cron: "0 1 * * *" # 01:00 UTC = 09:00 Asia/Shanghai
   workflow_dispatch:
+    inputs:
+      count:
+        description: 规格数量
+        type: string
+        default: "100"
+      seed:
+        description: 随机种子（整数；留空则用当天日期）
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
   produce:
-    name: Daily 100 products
+    name: Produce products
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -21,21 +28,27 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - name: Install
         run: python -m pip install .
-      - name: Generate 100 specs
+      - name: Generate specs
+        env:
+          INPUT_COUNT: ${{ inputs.count }}
+          INPUT_SEED: ${{ inputs.seed }}
         run: |
-          SEED=$(date -u +%Y%m%d)
+          COUNT="${INPUT_COUNT:-100}"
+          SEED="${INPUT_SEED:-$(date -u +%Y%m%d)}"
+          echo "count: $COUNT"
           echo "seed: $SEED"
-          forge generate --count 100 --seed "$SEED" --out out/specs
+          echo "SEED=$SEED" >> "$GITHUB_ENV"
+          forge generate --count "$COUNT" --seed "$SEED" --out out/specs
       - name: Batch
-        run: forge batch out/specs --out out/batch100 --jobs 4
+        run: forge batch out/specs --out out/batch --jobs 4
       - name: Catalog
-        run: forge catalog out/batch100
+        run: forge catalog out/batch
       - name: Pack documents
-        run: forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
+        run: forge pack-docs out/batch --out "out/batch/product-docs-$SEED.zip"
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
-          name: product-forge-daily
-          path: out/batch100
+          name: product-forge-batch
+          path: out/batch
           retention-days: 7
           if-no-files-found: error
