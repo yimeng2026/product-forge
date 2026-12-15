@@ -31,6 +31,12 @@ forge verify out/wardrobe
 # 批量：处理目录下全部规格，每个产品一个子目录，并生成汇总索引
 forge batch verticals/furniture/samples --out out/batch
 
+# 生成 100 个规格 → 批量产出 → 总目录 → 打包全部 Word
+forge generate --count 100 --seed 20261215 --out out/specs
+forge batch out/specs --out out/batch100 --jobs 4
+forge catalog out/batch100
+forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
+
 # 测试
 pytest
 ```
@@ -58,7 +64,10 @@ pytest
 |---|---|
 | `forge run INPUT --out DIR [--rules PACK] [--vertical NAME]` | 运行流水线并生成全部产物 |
 | `forge verify OUT_DIR [--input PATH] [--rules PACK]` | 复核输出目录中的证据 |
-| `forge batch SPECS_DIR --out DIR [--rules PACK] [--vertical NAME]` | 批量处理目录下的全部 JSON 规格 |
+| `forge batch SPECS_DIR --out DIR [--rules PACK] [--vertical NAME] [--jobs N]` | 批量处理目录下的全部 JSON 规格 |
+| `forge generate --count N --seed S --out DIR [--vertical NAME]` | 按品类生成可通过规则校验的规格 |
+| `forge catalog BATCH_DIR` | 为批量产出生成总目录 |
+| `forge pack-docs BATCH_DIR --out ZIP` | 把全部 `product.docx` 与总目录打成一个 zip |
 
 | 退出码 | 含义 |
 |---|---|
@@ -129,16 +138,19 @@ core/                      平台能力
   evidence/                证据模型、时效性、门禁
   delivery/                交付打包接口与 zip 打包器
   reporting/               HTML 报告
-  pipeline/                流水线运行器与垂直接口
+  pipeline/                流水线运行器、批量运行、总目录与垂直接口
   cli.py                   命令行入口
 verticals/
   furniture/               第一个行业垂直：板式家具
     contracts/             设计、板件清单、排版、报价四个契约
     rules/                 规则包 furniture-dfm.yaml
-    samples/               样例设计 wardrobe.json
+    samples/               样例设计 wardrobe.json、bookcase.json、desk.json
     process.py             板件分解、开孔、封边
     nesting.py             排版
     costing.py             用料与报价
+    dxf.py                 排版结果导出 DXF
+    document.py、images.py Word 交付文档与示意图
+    generator.py           10 个品类的规格生成器
     rules.py、checks.py    规则评估器与不变量
 docs/ADDING-A-VERTICAL.md  新增行业的接口与规则包写法
 tests/                     测试
@@ -241,7 +253,7 @@ AI 可生成的设计 JSON，尺寸单位为 mm：
 pytest
 ```
 
-共 147 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性、DXF 导出、Word 交付文档、批量产出、报告产物清单，以及命令行端到端。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。测试需要系统里有中文字体，CI 会先安装 `fonts-noto-cjk`。
+共 162 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性、DXF 导出、Word 交付文档、批量产出、报告产物清单、规格生成器（数量、品类分布、确定性）、100 个规格批量全部通过、总目录与文档打包，以及命令行端到端。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。测试需要系统里有中文字体，CI 会先安装 `fonts-noto-cjk`。
 
 CI 在 push 和 pull_request 到 `main` 时，用 Python 3.11 和 3.13 各跑一遍。
 
@@ -253,10 +265,39 @@ forge batch verticals/furniture/samples --out out/batch
 
 处理目录下全部 `*.json` 规格，每个产品一个子目录（以规格文件名命名），最后写出汇总索引：
 
-- `index.json`：每个产品的规格、项目名、判定、是否打包、文件数、报价、错误。
+- `index.json`：每个产品的规格、品类、项目名、尺寸、判定、是否打包、文件数、报价、错误。
 - `index.html`：同一份内容的网页版，带报告、Word、交付包的入口链接。
 
 单个规格失败（读不了、运行出错、判定不是 PASS）不影响其他规格。命令最后打印汇总，退出码见上文。
+
+`--jobs N` 用 N 个进程并行处理。每个产品的输出只取决于它的输入，汇总按规格文件名排序，并行与串行的结果一致。100 个规格在 4 个进程下约 20 秒，串行约 1 分钟。
+
+### 规格生成器
+
+```bash
+forge generate --count 100 --seed 20261215 --out out/specs
+```
+
+按品类生成能通过规则校验的规格。家具垂直有 10 个品类：衣柜、书柜、书桌、电视柜、鞋柜、餐边柜、床头柜、浴室柜、厨房地柜、阳台柜。数量在品类间尽量均分，余数按这个顺序分配。文件名是 `<品类键>-<序号>.json`。
+
+- 同一个种子生成的文件逐字节相同。每个规格用独立的随机序列，增删规格不改变其他规格。
+- 尺寸、门数、抽屉、层板、板材和颜色在常见范围内变化。抽屉高度、层板数、门数和滑轨长度按柜体尺寸推算，放不下时自动减少。
+- 板材利用率由排版决定，小件在标准大板上会触发 warning 级告警，不阻断交付。
+
+### 总目录与文档打包
+
+```bash
+forge catalog out/batch100
+forge pack-docs out/batch100 --out out/batch100/product-docs-100.zip
+```
+
+`forge catalog` 读批量索引，生成三份总目录，都含品类、尺寸、报价、文件数和缩略图（柜体正视图，标注“示意图，非渲染效果图”）：
+
+- `catalog.csv`：每行一个产品，带 BOM 的 UTF-8。
+- `catalog.html`：自包含网页，缩略图内嵌，带各产品的报告和 Word 入口。
+- `catalog.docx`：A4 横向，品类汇总表加逐行产品清单。
+
+`forge pack-docs` 把每个产品的 `product.docx` 和 `catalog.docx`、`catalog.csv` 打成一个 zip。
 
 ## 定时产出
 
@@ -267,7 +308,8 @@ forge batch verticals/furniture/samples --out out/batch
 - 排版是确定性的贪心算法，不保证最优。样例的板材利用率为 67% 到 80%。
 - DXF 只画轮廓、孔位和编号，不含刀路、封边和纹理方向。
 - Word 文档里的图是示意图，不是渲染效果图。
-- 书柜和书桌两个样例各带板材利用率告警（warning），不阻断交付。
+- 书柜和书桌两个样例各带板材利用率告警（warning），不阻断交付。生成的 100 个规格里大多数也带这项告警：小件在 2440×1220 的标准大板上余料多。
+- produce 工作流定时跑的是 `samples/` 下的 3 个样例。100 个规格的产出要手动执行上面的命令。
 - 柜体模型有限：板式柜，每个柜体最多两扇平开门，抽屉为内抽屉。
 - 不做结构强度和稳定性校核。报价费率全部来自输入。
 - `cutlist` 契约校验的是内存中的板件数据，`cutlist.csv` 是它的渲染。

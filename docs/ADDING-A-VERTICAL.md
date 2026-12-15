@@ -192,6 +192,25 @@ def document(ctx: RunContext, evidence: Mapping[str, Any]) -> Document | None:
 
 `evidence` 是判定后的证据快照，包含全部检查项和各阶段产物的摘要。返回的文档与其他产物一样登记进证据、清单和交付包。生成失败时门禁记 `gate:document` 未通过，整次运行判为 FAIL 且不打包；返回 `None` 表示不生成文档。
 
+## 规格生成器与总目录（可选）
+
+垂直可以实现下面三个方法，平台据此提供 `forge generate`、`forge catalog`，以及批量索引和总目录里的品类、尺寸、缩略图：
+
+```python
+def generate(self, count: int, seed: int) -> list[tuple[str, dict]]: ...
+    # 返回（文件名, 设计）；同一个种子必须逐字节可复现
+
+def summarize(self, design: Mapping[str, Any], name: str) -> Mapping[str, str]: ...
+    # 返回 {"category": 品类, "size": 尺寸}，name 是规格文件名
+
+def thumbnail(self, design: Mapping[str, Any], *, width: int = 420) -> bytes: ...
+    # 返回 PNG 字节，用作总目录的缩略图
+```
+
+- `generate` 要保证生成的每个规格都能通过本垂直的规则校验。
+- `summarize` 在批量运行和生成总目录时各调用一次，`thumbnail` 在生成总目录时调用；垂直没有实现时，目录里用“—”占位。
+- `thumbnail` 生成失败（例如缺中文字体）时总目录直接报错，不会输出方框。
+
 ## 平台自动做的事
 
 - 校验输入契约和每个阶段的产物契约，记录为 `contract` 类检查。
@@ -209,4 +228,5 @@ def document(ctx: RunContext, evidence: Mapping[str, Any]) -> Document | None:
 - [ ] 不变量覆盖：账目一致、几何不重叠、用料与金额守恒。
 - [ ] 样例输入能用一条 `forge run` 命令生成全部产物。
 - [ ] （可选）交付文档在判定后生成，生成失败时运行不会冒充通过。
+- [ ] （可选）规格生成器对同一个种子可复现，生成的规格全部通过规则校验。
 - [ ] 测试覆盖规则、分解、几何、守恒和证据时效性。
