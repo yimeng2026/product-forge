@@ -9,7 +9,7 @@ AI 能快速生成设计、方案和代码，但生成物本身不可信：不�
 - **语义契约**：输入和每一步产物都用带版本的 JSON Schema 约束。
 - **可版本化规则包**：每条规则有 id、阈值、严重度、解释，可以单独启停。
 - **证据与门禁**：每次运行生成 `evidence.json`；没验证的记 NOT_VERIFIED，过期的记 STALE，只有判定通过才打包交付。
-- **行业垂直**：把平台能力落到具体行业。目前有十五个：板式家具（`verticals/furniture`）、钣金（`verticals/sheetmetal`）、石材/玻璃（`verticals/stone`）、标识/亚克力（`verticals/signage`）、包装/纸箱（`verticals/packaging`）、木门/定制门（`verticals/wooddoor`）、金属吊顶/墙面（`verticals/metalceiling`）、电气成套/配电柜（`verticals/switchgear`）、实验室家具（`verticals/labfurniture`）、地板/木饰面（`verticals/flooring`）、展陈/展台（`verticals/exhibition`）、办公家具（`verticals/officefurniture`）、酒店家具（`verticals/hospitalityfurniture`）、铝型材/门窗（`verticals/aluminum`）、光伏支架（`verticals/solarmount`），都跑通了端到端闭环。
+- **行业垂直**：把平台能力落到具体行业。目前有十七个：板式家具（`verticals/furniture`）、钣金（`verticals/sheetmetal`）、石材/玻璃（`verticals/stone`）、标识/亚克力（`verticals/signage`）、包装/纸箱（`verticals/packaging`）、木门/定制门（`verticals/wooddoor`）、金属吊顶/墙面（`verticals/metalceiling`）、电气成套/配电柜（`verticals/switchgear`）、实验室家具（`verticals/labfurniture`）、地板/木饰面（`verticals/flooring`）、展陈/展台（`verticals/exhibition`）、办公家具（`verticals/officefurniture`）、酒店家具（`verticals/hospitalityfurniture`）、铝型材/门窗（`verticals/aluminum`）、光伏支架（`verticals/solarmount`）、医疗家具（`verticals/medicalfurniture`）、养老家具（`verticals/seniorfurniture`），都跑通了端到端闭环。
 
 仓库是 monorepo：`core/` 放平台能力，`verticals/<行业>/` 放行业垂直。设计思路借鉴了 ai-revit-refactored 的“单一几何真相”和“证据门禁”，代码为独立实现。
 
@@ -85,6 +85,13 @@ forge generate --vertical solarmount --count 50 --seed 20261223 --out out/as-spe
 forge batch out/as-specs --out out/as --jobs 4
 forge catalog out/as
 forge pack-docs out/as --out out/as/product-docs-100-aluminum-solar.zip
+
+# 医疗家具 50 + 养老家具 50：固定种子 20261224，一次批量 100 个全部 PASS
+forge generate --vertical medicalfurniture --count 50 --seed 20261224 --out out/ms-specs
+forge generate --vertical seniorfurniture --count 50 --seed 20261224 --out out/ms-specs
+forge batch out/ms-specs --out out/ms --jobs 4
+forge catalog out/ms
+forge pack-docs out/ms --out out/ms/product-docs-100-medical-senior.zip
 
 # 测试
 pytest
@@ -286,6 +293,18 @@ verticals/
     model.py、process.py   构件下料、截面与荷载、弯矩/应力/挠度、立柱稳定、基础与镀锌面积
     costing.py             钢/铝重量 + 镀锌面积 + 连接件 + 混凝土 + 切割/冲孔/折弯/焊接/镀锌/组装工时
     dxf.py                 CUT / HOLES / LABEL 三层（连接板与底板）
+  medicalfurniture/        医疗家具（护士站、治疗柜、药品柜、检验台、污物柜等）
+    contracts/             设计、下料清单、排版、报价四个契约
+    rules/                 规则包 medicalfurniture-dfm.yaml
+    model.py、process.py   多材料部件、承重查表、人机高度、洁净缝、水电孔与池孔、圆角
+    costing.py             板材面积 + 不锈钢面积/重量 + 人造石面积 + 五金 + 型材 + 开料/封边/CNC/折弯/焊接/组装工时
+    dxf.py                 CUT / EDGE / HOLES / LABEL 四层
+  seniorfurniture/         养老家具（适老衣柜、餐桌、浴室柜、护理台、扶手柜等）
+    contracts/             设计、下料清单、排版、报价四个契约
+    rules/                 规则包 seniorfurniture-dfm.yaml
+    model.py、process.py   多材料部件、圆角、扶手规格与简支梁挠度、台面高度、防夹间隙、开门力
+    costing.py             板材面积 + 人造石面积 + 铝合金米数 + 五金 + 开料/封边/CNC/组装工时
+    dxf.py                 CUT / EDGE / HOLES / LABEL 四层
 docs/ADDING-A-VERTICAL.md  新增行业的接口与规则包写法
 tests/                     测试
 ```
@@ -819,13 +838,80 @@ DXF 为 AutoCAD R12、毫米单位，三个图层：`CUT`（连接板与底板�
 
 `verticals/solarmount/samples/ground-mount.json` 是一套地面支架样例（地面支架 + 车棚 + 屋顶铝支架）。生成器覆盖 10 个品类（屋顶支架、地面支架、车棚、跟踪支架、立柱、横梁、斜撑、连接件、基础、逆变器支架），截面按跨度与荷载反算，配重按倾覆力矩反算，镀锌层与连接件按环境与节点配置，每个候选规格都用真实规则包自检。
 
+## 医疗家具垂直
+
+输入契约 `design.medicalfurniture@1.0.0`：材料（抗菌防火板 18/25 mm、304 不锈钢 1.0/1.2/1.5 mm、人造石 12/20 mm、铝型材按米，带防火等级、抗菌等级与耐消毒等级）、单件（品类、外形宽高深、层板与门板、抽屉、台面类型、洗手池开孔、水电孔、通风孔、圆角、离地高度）、工艺参数（锯缝、排版间距、边料、开料/封边/CNC/折弯/焊接/组装效率）与计价参数。
+
+### 拆件与计算
+
+一个单件在 `process` 里只展开一次，每块部件记住自己的材料编号：
+
+- 柜体板件（顶/底板、侧板、背板、层板、门板、抽屉面板）用抗菌板或 304 不锈钢；不锈钢件带折弯边，折弯米数按边累加。
+- 台面用人造石或不锈钢；护士站与检验台含台面 + 挡水 + 走线孔；洗手池柜含池体开孔与龙头孔；被服柜含通风百叶孔；候诊台含座板与支架。
+- 重量 = 面积 × 板厚 × 密度；铝型材按米计。
+- 承重：层板承载按材料与板厚查表（抗菌板 18/25 → 30/45 kg、304 不锈钢 1.0/1.2/1.5 → 35/45/60 kg），整柜承载 = 层数 × 单层；人造石台面承载 ≥ 200 kg/m²。
+- 人机高度：护士站台面 1050–1100、下部工作台 720–760；治疗柜/药品柜 ≤ 1800 且底板离地 ≥ 100；检验台 720–780；洗手池柜 800–900；候诊座高 420–460。
+- 洁净/防尘：门缝 1.5–3.0 mm、抽屉面缝 ≤ 2.5 mm、可视缝隙 ≤ 3 mm；污物柜带脚踏与密封。
+- 圆角：外露角 R ≥ 3 mm 且 ≤ 板厚（不锈钢薄板按 3 倍板厚放宽），护士站与候诊台人流接触面 R ≥ 5 mm。
+- 水电孔：到台面边 ≥ 60 mm、孔间距 ≥ 120 mm、孔径 25–60 mm；洗手池开孔到台面边 ≥ 80 mm、面积占比 ≤ 35%。
+
+### 阶段与产物
+
+| 阶段 | 产物 |
+|---|---|
+| `decompose` 拆图与下料 | `cutlist.csv`（品类、材料、板厚、部件、封边/折弯米数、层板承载、水电孔、池孔、通风孔、圆角、离地、单重）、每个单件一张 `P1.dxf`… |
+| `nest` 排版 | `nesting.json`、`nesting.svg`（板件与台面排在 2440×1220 板材上） |
+| `cost` 用料与报价 | `quote.json`、`quote.md`（板材面积、不锈钢面积与重量、人造石面积、五金、铝型材米数、封边条、开料/封边/CNC/折弯/焊接/组装工时） |
+
+DXF 为 AutoCAD R12、毫米单位，四个图层：`CUT`（板件与台面轮廓、池孔）、`EDGE`（封边边）、`HOLES`（水电孔、五金孔、通风孔）、`LABEL`（编号、品类与规格）。Word 除常规章节外含「承载与人机校核」。
+
+规则包 `medicalfurniture-dfm.yaml` 共 14 条：抗菌与耐消毒、柜体承重、台面承载、人体工学高度、洁净缝隙、防火等级、水电孔位、洗手池开孔、圆角、铰链数与门高、通风孔面积、封边条厚度、部件放得进板材、排版间距，全部是 error 级可算判据。
+
+### 样例与生成器
+
+`verticals/medicalfurniture/samples/nurse-station.json`、`scrub-sink-cabinet.json`、`waiting-bench.json` 分别是护士站、医用洗手池柜与候诊台样例。生成器覆盖 10 个品类（护士站、治疗柜、药品柜、病历柜、床头柜、医用洗手池柜、检验台、污物柜、被服柜、候诊台），台面与柜体材料按品类配置，承重按板厚查表，池孔与水电孔按边距与占比反算，每个候选规格都用真实规则包自检。
+
+## 养老家具垂直
+
+输入契约 `design.seniorfurniture@1.0.0`：材料（E0 环保板 18/25 mm、防潮板 18/25 mm、人造石 12/20 mm、铝合金扶手与踢脚按米）、单件（品类、外形宽高深、台面高度、层板与门板、抽屉、扶手高度/直径/离墙间隙/跨距、圆角、门缝、踢脚内缩或离地、拉手形式与长度、开门力）、工艺参数（锯缝、排版间距、边料、开料/封边/CNC/组装效率）与计价参数。
+
+### 拆件与计算
+
+一个单件在 `process` 里只展开一次，每块部件记住自己的材料编号：
+
+- 柜体板件用环保板或防潮板；台面用人造石或环保板；扶手柜含铝合金扶手杆与立柱；浴室柜与助浴柜含台面挡水、盆口与排水开孔；护理台含走线孔；餐桌含桌腿与横撑。
+- 重量 = 面积 × 板厚 × 密度；铝型材按米计重。
+- 圆角：外露角 R ≥ 10 mm 且 ≤ 板厚，台面前缘 R ≥ 15 mm。
+- 扶手：高度 800–900 mm、直径 30–40 mm、离墙间隙 35–45 mm、高于台面 ≥ 60 mm；承载按 100 kg 集中力做简支梁 `FL³/(48EI)`，挠度 ≤ L/200；浴室柜与助浴柜必须配扶手。
+- 台面高度：餐桌 720–760 且净高 ≥ 680（轮椅可接近）、浴室柜与助浴柜 800–850、护理台 780–820、床头柜 450–550、玄关柜 850–900。
+- 防夹：门缝 3–5 mm 或 ≥ 25 mm，抽屉与柜体间隙避开 8–25 mm 危险区。
+- 易清洁：踢脚内缩 ≥ 30 mm 或离地 ≥ 100 mm，台面一体无接缝。
+- 五金：D 形大拉手 ≥ 120 mm、开门力 ≤ 22 N、阻尼滑轨、铰链按门高。
+- 承重：层板按材料与板厚查表（环保板 18/25 → 25/40 kg、防潮板 18/25 → 30/45 kg），整柜承载 = 层数 × 单层。
+
+### 阶段与产物
+
+| 阶段 | 产物 |
+|---|---|
+| `decompose` 拆图与下料 | `cutlist.csv`（品类、材料、板厚、部件、封边米数、圆角、扶手规格与挠度、台面高度、门缝、开门力、层板承载、单重）、每个单件一张 `P1.dxf`… |
+| `nest` 排版 | `nesting.json`、`nesting.svg`（板件与台面排在 2440×1220 板材上） |
+| `cost` 用料与报价 | `quote.json`、`quote.md`（板材面积、人造石面积、铝合金米数、五金、封边条、开料/封边/CNC/组装工时） |
+
+DXF 为 AutoCAD R12、毫米单位，四个图层：`CUT`（板件与台面轮廓、开孔）、`EDGE`（封边边）、`HOLES`（拉手孔、铰链孔、排水孔、走线孔）、`LABEL`（编号、品类与规格）。Word 除常规章节外含「适老安全校核」。
+
+规则包 `seniorfurniture-dfm.yaml` 共 14 条：圆角、扶手规格、扶手承载与挠度、台面高度、防夹间隙、易清洁、柜体承重、拉手规格、开门力、铰链数、部件放得进板材、封边条厚度、排版间距、锯缝，全部是 error 级可算判据。
+
+### 样例与生成器
+
+`verticals/seniorfurniture/samples/handrail-cabinet.json`、`bathroom-cabinet.json` 分别是扶手柜与浴室柜样例。生成器覆盖 10 个品类（适老衣柜、床头柜、餐桌、浴室柜、储物柜、电视柜、玄关柜、护理台、助浴柜、扶手柜），台面高度按适老窗口取值，扶手按握持净空与挠度反算，圆角与门缝按防夹要求选取，每个候选规格都用真实规则包自检。
+
 ## 测试
 
 ```bash
 pytest
 ```
 
-共 519 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性、DXF 导出、Word 交付文档、批量产出、报告产物清单、规格生成器（数量、品类分布、确定性）、100 个规格批量全部通过、总目录与文档打包，以及命令行端到端。标识/包装、木门/金属吊顶、电气成套/实验室家具、地板/展陈、办公/酒店家具、铝型材门窗/光伏支架十二个垂直各有独立的规则、几何、BOM、报价、DXF、Word 测试，并各有一组 50+50 共 100 个规格的批量测试（种子分别是 `20261218`、`20261219`、`20261220`、`20261221`、`20261222` 与 `20261223`）验证全部 PASS。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。测试需要系统里有中文字体，CI 会先安装 `fonts-noto-cjk`。
+共 589 个测试，覆盖规则校验、板件分解、排版不重叠、成本与用料守恒、证据时效性、DXF 导出、Word 交付文档、批量产出、报告产物清单、规格生成器（数量、品类分布、确定性）、100 个规格批量全部通过、总目录与文档打包，以及命令行端到端。标识/包装、木门/金属吊顶、电气成套/实验室家具、地板/展陈、办公/酒店家具、铝型材门窗/光伏支架、医疗/养老家具十四个垂直各有独立的规则、几何、BOM、报价、DXF、Word 测试，并各有一组 50+50 共 100 个规格的批量测试（种子分别是 `20261218`、`20261219`、`20261220`、`20261221`、`20261222`、`20261223` 与 `20261224`）验证全部 PASS。测试只写临时目录；收尾测试会比对会话开始前后的 `git status`，确认工作树没有被改动。测试需要系统里有中文字体，CI 会先安装 `fonts-noto-cjk`。
 
 CI 在 push 和 pull_request 到 `main` 时，用 Python 3.11 和 3.13 各跑一遍。
 
@@ -912,6 +998,8 @@ forge pack-docs out/batch --out "out/batch/product-docs-$SEED.zip"
 - 酒店家具按单件建模：行李架按简支梁估算挠度，不含节点刚度与疲劳；洗手台只做台面防水与盆孔校核，不含给排水管路；酒柜只计算格数与玻璃门，不含恒温与制冷。
 - 铝型材门窗按单件建模：型材截面只取系列表里的等效惯性矩，不做多腔体有限元；抗风压按简化风荷载体型系数，不做风洞或整窗试验；玻璃只做厚度与安全校核，不做中空腔结露计算。
 - 光伏支架按单件建模：构件按简支梁与轴压构件估算，不做整体桁架与节点刚度分析；基础按抗倾覆配重反算，不做地基承载力与冻胀验算；跟踪支架只做静力工况，不做传动与疲劳。
+- 医疗家具按单件建模：抗菌与耐消毒等级由输入声明，不做抑菌试验；承重按材料与板厚查表，不做整柜倾覆试验；洁净缝隙只校核门缝与抽屉缝，不做洁净度与气流组织校核。
+- 养老家具按单件建模：扶手按集中力简支梁估算挠度，不含锚固与墙体承载；防夹只校核门缝与抽屉间隙，不做夹持力测试；开门力由输入给出，不做实测。
 - 不做结构强度和稳定性校核。报价费率全部来自输入。
 - `cutlist` 契约校验的是内存中的板件/单件数据，`cutlist.csv` 是它的渲染。
 - CI 跑测试；produce 工作流手动触发，按种子批量产出。没有发布流程。

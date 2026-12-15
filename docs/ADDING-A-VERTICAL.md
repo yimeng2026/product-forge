@@ -134,8 +134,10 @@ STAGES = [
 | `verticals/hospitalityfurniture` | 板件/饰面/人造石/不锈钢多材料部件、贴面面积、盆孔防水、行李架简支梁挠度、阻燃与耐磨、CUT/EDGE/HOLES/LABEL 分层 |
 | `verticals/aluminum` | 型材切割清单（长度/角度/数量/用途）、玻璃配置、抗风压挠度、开启扇与五金、排水孔、CUT/HOLES/LABEL 分层 |
 | `verticals/solarmount` | 截面表与荷载组合、弯矩/应力/挠度、立柱稳定、基础抗倾覆、镀锌面积、切割清单、CUT/HOLES/LABEL 分层 |
+| `verticals/medicalfurniture` | 板件/不锈钢/人造石/型材多材料部件、承重查表、人机高度、洁净缝、水电孔与池孔、圆角、CUT/EDGE/HOLES/LABEL 分层 |
+| `verticals/seniorfurniture` | 环保板/防潮板/人造石/铝型材部件、圆角、扶手规格与简支梁挠度、台面高度、防夹间隙、开门力、CUT/EDGE/HOLES/LABEL 分层 |
 
-标识、包装、木门、金属吊顶、电气成套、实验室家具、地板、展陈、办公家具、酒店家具、铝型材门窗与光伏支架都是“输入尺寸 → 展开图 → 排版 → 按面积/米数/工时报价”的闭环，新增类似行业时可以直接照这几个垂直的结构写：`model.py` 放材料与单件，`process.py` 只做一次展开计算，`nesting.py`、`costing.py`、`rules.py`、`checks.py`、`dxf.py`、`document.py`、`generator.py` 各自复用同一份展开结果。如果一个单件由多块下料部件组成（例如门套的两根立梃加一根上槛，或配电柜的前门/侧板/顶底板/安装板），在 `model.py` 里用 `Part` 表示，并让排版、DXF 与校验都遍历 `parts`；如果一个单件用多种材料（例如实验室家具的台面与柜体、展台的木板/型材/亚克力/喷绘/LED、办公家具的板材/钢件/布艺），让 `Part` 记住 `material_id` 或按材料建 `Usage`，排版按材料分板、报价按材料分行。型材类行业（门窗、支架）不进排版，改为在 `model.py` 里记录切割长度、角度、数量与用途，由 `artifacts.py` 输出切割清单 CSV。
+标识、包装、木门、金属吊顶、电气成套、实验室家具、地板、展陈、办公家具、酒店家具、铝型材门窗、光伏支架、医疗家具与养老家具都是“输入尺寸 → 展开图 → 排版 → 按面积/米数/工时报价”的闭环，新增类似行业时可以直接照这几个垂直的结构写：`model.py` 放材料与单件，`process.py` 只做一次展开计算，`nesting.py`、`costing.py`、`rules.py`、`checks.py`、`dxf.py`、`document.py`、`generator.py` 各自复用同一份展开结果。如果一个单件由多块下料部件组成（例如门套的两根立梃加一根上槛，或配电柜的前门/侧板/顶底板/安装板），在 `model.py` 里用 `Part` 表示，并让排版、DXF 与校验都遍历 `parts`；如果一个单件用多种材料（例如实验室家具的台面与柜体、展台的木板/型材/亚克力/喷绘/LED、办公家具的板材/钢件/布艺、医疗家具的板材/不锈钢/人造石），让 `Part` 记住 `material_id` 或按材料建 `Usage`，排版按材料分板、报价按材料分行。型材类行业（门窗、支架）不进排版，改为在 `model.py` 里记录切割长度、角度、数量与用途，由 `artifacts.py` 输出切割清单 CSV。
 
 ## 规则包
 
