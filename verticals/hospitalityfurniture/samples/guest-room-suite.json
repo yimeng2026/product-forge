@@ -1,0 +1,212 @@
+{
+  "contract": "design.hospitalityfurniture@1.0.0",
+  "vertical": "hospitalityfurniture",
+  "project": {
+    "name": "酒店客房家具套件 01",
+    "notes": "样例：衣柜 + 洗手台 + 行李架，覆盖多材料与承重/防水校核"
+  },
+  "process": {
+    "saw_kerf_mm": 3.2,
+    "sheet_spacing_mm": 8.3,
+    "trim_mm": 10.0,
+    "door_gap_mm": 2.4,
+    "cut_speed_m_per_min": 14.0,
+    "edge_m_per_min": 6.0,
+    "cnc_minutes_per_hole": 0.4,
+    "laminate_m2_per_hour": 12.0,
+    "paint_m2_per_hour": 10.0,
+    "assembly_minutes_per_item": 25.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 110.0,
+    "edge_band_per_m": 4.5,
+    "hinge_price": 9.0,
+    "slide_price": 22.0,
+    "handle_price": 15.0,
+    "paint_per_m2": 45.0,
+    "glass_per_m2": 180.0,
+    "stainless_per_kg": 48.0,
+    "setup_per_item": 35.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.16,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "fr_board-25",
+      "name": "阻燃板 25 mm",
+      "kind": "fr_board",
+      "thickness": 25.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 175.0,
+      "density_kg_m3": 700.0,
+      "fire_rating": "B1"
+    },
+    {
+      "id": "fr_board-18",
+      "name": "阻燃板 18 mm",
+      "kind": "fr_board",
+      "thickness": 18.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 175.0,
+      "density_kg_m3": 700.0,
+      "fire_rating": "B1"
+    },
+    {
+      "id": "veneer-0.6",
+      "name": "木饰面 0.6 mm",
+      "kind": "veneer",
+      "thickness": 0.6,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 95.0,
+      "density_kg_m3": 700.0,
+      "fire_rating": "B1"
+    },
+    {
+      "id": "hpl-25",
+      "name": "防火板 HPL 25 mm",
+      "kind": "hpl",
+      "thickness": 25.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 245.0,
+      "density_kg_m3": 700.0,
+      "fire_rating": "B1"
+    },
+    {
+      "id": "solid_surface-20",
+      "name": "人造石 20 mm",
+      "kind": "solid_surface",
+      "thickness": 20.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 680.0,
+      "density_kg_m3": 2100.0,
+      "fire_rating": "A2"
+    },
+    {
+      "id": "stainless-1",
+      "name": "不锈钢管 1 mm",
+      "kind": "stainless",
+      "thickness": 1.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "price_per_m2": 380.0,
+      "density_kg_m3": 7850.0,
+      "fire_rating": "A2"
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "客房衣柜",
+      "category": "wardrobe",
+      "quantity": 2,
+      "width_mm": 900.0,
+      "height_mm": 2050.0,
+      "depth_mm": 600.0,
+      "body": "fr_board-25",
+      "door": "fr_board-18",
+      "veneer": "veneer-0.6",
+      "shelf_count": 3,
+      "door_count": 3,
+      "drawer_count": 0,
+      "veneer_faces": "both",
+      "edge_band_mm": 1.0,
+      "abrasion_cycles": 4000,
+      "stain_grade": 3,
+      "ground_clearance_mm": 120.0,
+      "moisture_pad": false,
+      "moisture_class": "W2",
+      "hardware": {
+        "hinge_count": 9,
+        "handle_pitch_mm": 128,
+        "slide_length_mm": 0.0
+      }
+    },
+    {
+      "id": "P2",
+      "name": "洗手台",
+      "category": "vanity",
+      "quantity": 1,
+      "width_mm": 970.0,
+      "height_mm": 820.0,
+      "depth_mm": 600.0,
+      "body": "hpl-25",
+      "door": "fr_board-18",
+      "veneer": "veneer-0.6",
+      "shelf_count": 2,
+      "door_count": 2,
+      "drawer_count": 0,
+      "veneer_faces": "both",
+      "edge_band_mm": 2.0,
+      "abrasion_cycles": 6500,
+      "stain_grade": 4,
+      "ground_clearance_mm": 100.0,
+      "moisture_pad": false,
+      "moisture_class": "W2",
+      "hardware": {
+        "hinge_count": 4,
+        "handle_pitch_mm": 128,
+        "slide_length_mm": 0.0
+      },
+      "top": "solid_surface-20",
+      "countertop": {
+        "backsplash_height_mm": 80.0,
+        "basin_width_mm": 480.0,
+        "basin_height_mm": 340.0,
+        "basin_setback_mm": 80.0
+      }
+    },
+    {
+      "id": "P3",
+      "name": "行李架",
+      "category": "luggage_rack",
+      "quantity": 4,
+      "width_mm": 990.0,
+      "height_mm": 410.0,
+      "depth_mm": 490.0,
+      "body": "fr_board-25",
+      "door": "fr_board-25",
+      "veneer": "veneer-0.6",
+      "shelf_count": 0,
+      "door_count": 0,
+      "drawer_count": 0,
+      "veneer_faces": "both",
+      "edge_band_mm": 2.0,
+      "abrasion_cycles": 3000,
+      "stain_grade": 3,
+      "ground_clearance_mm": 110.0,
+      "moisture_pad": false,
+      "moisture_class": "W2",
+      "hardware": {
+        "hinge_count": 0,
+        "handle_pitch_mm": 128,
+        "slide_length_mm": 0.0
+      },
+      "steel": "stainless-1",
+      "rack": {
+        "tube_diameter_mm": 30.0,
+        "tube_wall_mm": 1.0,
+        "rated_load_kg": 70.0,
+        "tube_count": 2
+      }
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/design.hospitalityfurniture/1.0.0",
+  "title": "酒店家具设计输入",
+  "description": "AI 可生成的酒店客房家具设计：柜体板、门板、木饰面、台面与不锈钢材料，外形尺寸、饰面面数、五金配置、防潮措施、洗手台盆孔与行李架承重参数。尺寸单位 mm。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "vertical", "project", "process", "pricing", "materials", "items"],
+  "properties": {
+    "contract": { "const": "design.hospitalityfurniture@1.0.0" },
+    "vertical": { "const": "hospitalityfurniture" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "saw_kerf_mm", "sheet_spacing_mm", "trim_mm", "door_gap_mm",
+        "cut_speed_m_per_min", "edge_m_per_min", "cnc_minutes_per_hole",
+        "laminate_m2_per_hour", "paint_m2_per_hour", "assembly_minutes_per_item"
+      ],
+      "properties": {
+        "saw_kerf_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_spacing_mm": { "type": "number", "minimum": 0 },
+        "trim_mm": { "type": "number", "minimum": 0 },
+        "door_gap_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "cut_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "cnc_minutes_per_hole": { "type": "number", "exclusiveMinimum": 0 },
+        "laminate_m2_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "paint_m2_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "assembly_minutes_per_item": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency", "labor_rate_per_hour", "edge_band_per_m", "hinge_price", "slide_price",
+        "handle_price", "paint_per_m2", "glass_per_m2", "stainless_per_kg",
+        "setup_per_item", "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_band_per_m": { "type": "number", "minimum": 0 },
+        "hinge_price": { "type": "number", "minimum": 0 },
+        "slide_price": { "type": "number", "minimum": 0 },
+        "handle_price": { "type": "number", "minimum": 0 },
+        "paint_per_m2": { "type": "number", "minimum": 0 },
+        "glass_per_m2": { "type": "number", "minimum": 0 },
+        "stainless_per_kg": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "thickness", "sheet", "price_per_m2", "fire_rating"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["fr_board", "hpl", "veneer", "solid_surface", "stainless"] },
+        "thickness": { "$ref": "#/$defs/positive" },
+        "sheet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "width"],
+          "properties": {
+            "length": { "$ref": "#/$defs/positive" },
+            "width": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "price_per_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "density_kg_m3": { "type": "number", "exclusiveMinimum": 0 },
+        "fire_rating": { "enum": ["A1", "A2", "B1", "B2"] }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "name", "category", "quantity", "width_mm", "height_mm", "depth_mm",
+        "body", "door", "veneer", "shelf_count", "door_count", "drawer_count",
+        "veneer_faces", "edge_band_mm", "abrasion_cycles", "stain_grade",
+        "ground_clearance_mm", "moisture_pad", "moisture_class", "hardware"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": [
+            "wardrobe", "nightstand", "desk", "tv_cabinet", "luggage_rack",
+            "minibar", "vanity", "sideboard", "console", "wine_cabinet"
+          ]
+        },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "depth_mm": { "$ref": "#/$defs/positive" },
+        "body": { "type": "string", "minLength": 1 },
+        "door": { "type": "string", "minLength": 1 },
+        "veneer": { "type": "string", "minLength": 1 },
+        "top": { "type": "string", "minLength": 1 },
+        "steel": { "type": "string", "minLength": 1 },
+        "shelf_count": { "type": "integer", "minimum": 0 },
+        "door_count": { "type": "integer", "minimum": 0 },
+        "drawer_count": { "type": "integer", "minimum": 0 },
+        "veneer_faces": { "enum": ["none", "front", "both"] },
+        "edge_band_mm": { "$ref": "#/$defs/positive" },
+        "abrasion_cycles": { "type": "integer", "minimum": 0 },
+        "stain_grade": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "ground_clearance_mm": { "type": "number", "minimum": 0 },
+        "moisture_pad": { "type": "boolean" },
+        "moisture_class": { "enum": ["W1", "W2", "W3"] },
+        "hardware": { "$ref": "#/$defs/hardware" },
+        "countertop": { "$ref": "#/$defs/countertop" },
+        "rack": { "$ref": "#/$defs/rack" },
+        "wine": { "$ref": "#/$defs/wine" }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hinge_count", "handle_pitch_mm", "slide_length_mm"],
+      "properties": {
+        "hinge_count": { "type": "integer", "minimum": 0 },
+        "handle_pitch_mm": { "type": "integer", "minimum": 1 },
+        "slide_length_mm": { "type": "number", "minimum": 0 }
+      }
+    },
+    "countertop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["backsplash_height_mm", "basin_width_mm", "basin_height_mm", "basin_setback_mm"],
+      "properties": {
+        "backsplash_height_mm": { "$ref": "#/$defs/positive" },
+        "basin_width_mm": { "$ref": "#/$defs/positive" },
+        "basin_height_mm": { "$ref": "#/$defs/positive" },
+        "basin_setback_mm": { "type": "number", "minimum": 0 }
+      }
+    },
+    "rack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tube_diameter_mm", "tube_wall_mm", "rated_load_kg", "tube_count"],
+      "properties": {
+        "tube_diameter_mm": { "$ref": "#/$defs/positive" },
+        "tube_wall_mm": { "$ref": "#/$defs/positive" },
+        "rated_load_kg": { "$ref": "#/$defs/positive" },
+        "tube_count": { "type": "integer", "minimum": 2 }
+      }
+    },
+    "wine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rack_rows", "bottle_capacity", "glass_door"],
+      "properties": {
+        "rack_rows": { "type": "integer", "minimum": 1 },
+        "bottle_capacity": { "type": "integer", "minimum": 1 },
+        "glass_door": { "type": "boolean" }
+      }
+    }
+  }
+}

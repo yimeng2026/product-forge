@@ -20,6 +20,8 @@ VERTICALS = (
     "labfurniture",
     "flooring",
     "exhibition",
+    "officefurniture",
+    "hospitalityfurniture",
 )
 
 

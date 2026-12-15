@@ -1,0 +1,231 @@
+contract: rulepack@1.0.0
+id: hospitalityfurniture-dfm
+version: 1.0.0
+vertical: hospitalityfurniture
+title: 酒店家具可制造性规则
+description: >-
+  面向开料 + 封边 + CNC 开孔 + 贴面 + 油漆 + 装配的酒店客房家具规则。阈值单位见 unit；
+  改阈值或严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: FIRE_RATING
+    title: 阻燃等级
+    severity: error
+    enabled: true
+    threshold:
+      ratings:
+        fr_board: B1
+        hpl: B1
+        veneer: B1
+        solid_surface: A2
+        stainless: A2
+      acceptable: [A1, A2, B1]
+    applies_to: item
+    explain: >-
+      阻燃板 B1、防火板 HPL B1、木饰面 B1、人造石 A2、不锈钢 A2。材料声明的阻燃等级必须与
+      牌号一致，且客房家具所有可见材料至少达到 B1，否则火灾时无法抑制火焰蔓延。
+
+  - id: ABRASION_CLASS
+    title: 耐磨与耐污
+    severity: error
+    enabled: true
+    threshold:
+      min_cycles:
+        wardrobe: 4000
+        nightstand: 4000
+        desk: 6000
+        tv_cabinet: 6000
+        luggage_rack: 3000
+        minibar: 4000
+        vanity: 6000
+        sideboard: 6000
+        console: 6000
+        wine_cabinet: 4000
+      min_stain_grade:
+        wardrobe: 3
+        nightstand: 4
+        desk: 4
+        tv_cabinet: 4
+        luggage_rack: 3
+        minibar: 4
+        vanity: 4
+        sideboard: 4
+        console: 4
+        wine_cabinet: 3
+    unit: 转 / 级
+    applies_to: item
+    explain: >-
+      台面类（书桌、电视柜、洗手台、餐边柜、玄关柜）耐磨不低于 6000 转，柜体类不低于 4000 转，
+      行李架不低于 3000 转；耐污等级按品类取 3 或 4 级以上（1–5 级，5 级最好）。耐磨不足时
+      饰面很快磨穿，耐污不足时酒渍与化妆品无法擦净。
+
+  - id: ROOM_DIMENSION
+    title: 客房家具尺寸窗口
+    severity: error
+    enabled: true
+    threshold:
+      wardrobe: { min_height_mm: 1800, max_height_mm: 2400, max_width_mm: 1200, max_depth_mm: 600 }
+      nightstand: { min_height_mm: 450, max_height_mm: 650, max_width_mm: 600, max_depth_mm: 450 }
+      desk: { min_height_mm: 720, max_height_mm: 760, max_width_mm: 1600, max_depth_mm: 700 }
+      tv_cabinet: { min_height_mm: 400, max_height_mm: 600, max_width_mm: 2000, max_depth_mm: 500 }
+      luggage_rack: { min_height_mm: 400, max_height_mm: 700, max_width_mm: 1200, max_depth_mm: 600 }
+      minibar: { min_height_mm: 700, max_height_mm: 900, max_width_mm: 600, max_depth_mm: 550 }
+      vanity: { min_height_mm: 800, max_height_mm: 900, max_width_mm: 1200, max_depth_mm: 600 }
+      sideboard: { min_height_mm: 750, max_height_mm: 950, max_width_mm: 1800, max_depth_mm: 500 }
+      console: { min_height_mm: 750, max_height_mm: 950, max_width_mm: 1200, max_depth_mm: 450 }
+      wine_cabinet: { min_height_mm: 1400, max_height_mm: 2000, max_width_mm: 900, max_depth_mm: 600 }
+    unit: mm
+    applies_to: item
+    explain: >-
+      客房通道与人体工学决定尺寸窗口：衣柜深不超过 600 mm，床头柜宽不超过 600 mm、高不超过
+      650 mm，书桌高 720–760 mm，电视柜台面高不超过 600 mm，行李架高 400–700 mm。超出窗口
+      会造成通道过窄、坐姿不适或行李搬运困难。
+
+  - id: LUGGAGE_LOAD
+    title: 行李架承载与挠度
+    severity: error
+    enabled: true
+    threshold:
+      min_load_kg: 50
+      deflection_divisor: 300
+      min_tube_count: 2
+    unit: kg / mm
+    applies_to: item
+    explain: >-
+      承重管按两端简支、均布载荷计算挠度 5wL⁴/(384EI)，要求不超过跨距的 1/300，并按该限值
+      反算承载不低于 50 kg（E=193000 N/mm²，I=π(D⁴−d⁴)/64）。管径不足或跨距过大时行李架
+      会明显下挠，客人放箱包时不安全。
+
+  - id: VANITY_WATERPROOF
+    title: 洗手台防水与盆孔
+    severity: error
+    enabled: true
+    threshold:
+      min_top_thickness_mm: 12
+      min_backsplash_mm: 50
+      min_basin_margin_mm: 60
+      max_area_ratio: 0.35
+    unit: mm
+    applies_to: item
+    explain: >-
+      台面人造石厚度不低于 12 mm，后挡水高度不低于 50 mm，盆孔到台面边净距不低于 60 mm，
+      盆孔面积不超过台面的 35%。台面过薄或边距不足会从开孔处渗水、开裂，挡水不足则水会
+      顺墙流进柜体。
+
+  - id: HARDWARE_CONFIG
+    title: 五金配置
+    severity: error
+    enabled: true
+    threshold:
+      door_height_limit_mm: 900
+      short_door_hinges: 2
+      tall_door_hinges: 3
+      wardrobe_min_hinges: 3
+      handle_pitch_mm: [128, 160]
+    unit: mm / 只
+    applies_to: item
+    explain: >-
+      门高不超过 900 mm 配两铰，超过 900 mm 配三铰，衣柜门每扇至少三铰；抽屉滑轨长度不小于
+      抽屉深度；拉手孔距只能是 128 或 160 mm。铰链不足门板会下垂，滑轨过短抽屉拉不出，
+      孔距错位则拉手装不上。
+
+  - id: MOISTURE_PROTECTION
+    title: 防潮与离地
+    severity: error
+    enabled: true
+    threshold:
+      min_clearance_mm: 80
+      vanity_moisture_class: [W2, W3]
+    unit: mm
+    applies_to: item
+    explain: >-
+      柜体离地不小于 80 mm 或配防潮脚垫，避免拖地与卫生间积水浸泡踢脚；洗手台柜体防潮等级
+      不低于 W2。潮湿环境下板材先从底部膨胀，封边再好也挡不住长期吸水。
+
+  - id: VENEER_AREA
+    title: 饰面面积占比
+    severity: error
+    enabled: true
+    threshold:
+      min_ratio: 0.10
+      max_ratio: 1.5
+      door_faces: 2
+    unit: m²
+    applies_to: item
+    explain: >-
+      饰面面积按部件双面中声明需要贴面的面数累加；门板必须双面贴木饰面。饰面面积占全部
+      下料面积的比例控制在 0.10–1.5，过低说明漏贴饰面、过高说明声明了不该贴面的部件。
+
+  - id: SHEET_FIT
+    title: 部件放得进标准板材
+    severity: error
+    enabled: true
+    threshold:
+      length_mm: 2440
+      width_mm: 1220
+    unit: mm
+    applies_to: item
+    explain: >-
+      每块下料部件都必须放得进 2440×1220 的标准板材（允许旋转 90°）。放不进时只能拼接，
+      拼缝在门板、台面与侧板上都不可接受。
+
+  - id: EDGE_BAND_SPEC
+    title: 封边条厚度
+    severity: error
+    enabled: true
+    threshold:
+      min_mm: 0.4
+      max_mm: 3.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      封边条厚度 0.4–3.0 mm。过薄容易磨穿、露出板芯；过厚在圆弧过渡处会起鼓、脱胶。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖锯缝与修边，通常 2–20 mm；过小会共用锯路导致尺寸偏差，过大浪费板材。
+
+  - id: SAW_KERF_RANGE
+    title: 锯缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 5.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      电子开料锯的锯缝通常在 2–5 mm；超出说明设备参数写错，排版尺寸会随之偏差。
+
+  - id: DOOR_GAP_RANGE
+    title: 门缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 1.5
+      max: 3.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      门缝控制在 1.5–3.0 mm。小于 1.5 mm 时门板会与柜体摩擦、开关不畅；大于 3 mm 时缝隙
+      明显、隔音与防尘变差。
+
+  - id: SOLID_SURFACE_THICKNESS
+    title: 人造石厚度
+    severity: error
+    enabled: true
+    threshold:
+      allowed_mm: [12, 20]
+    unit: mm
+    applies_to: item
+    explain: >-
+      人造石台面只用 12 或 20 mm 的常备规格。非标厚度需要整板定制，交期与成本都不可控，
+      而且 12 mm 以下台面开盆孔后强度不足。

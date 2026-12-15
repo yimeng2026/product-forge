@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.hospitalityfurniture/1.0.0",
+  "title": "酒店家具下料与饰面清单",
+  "description": "每个单件的柜体板、门板、台面、挡水、抽屉、酒架与不锈钢管件，含材料、饰面面数、封边、孔位、盆孔、行李架承重与洗手台参数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "items"],
+  "properties": {
+    "contract": { "const": "cutlist.hospitalityfurniture@1.0.0" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "category", "structure", "quantity", "width_mm", "height_mm", "depth_mm",
+        "body_id", "body_kind", "body_thickness_mm", "door_id", "door_kind", "door_thickness_mm",
+        "veneer_id", "veneer_thickness_mm", "shelf_count", "door_count", "drawer_count",
+        "drawer_depth_mm", "veneer_faces", "edge_band_mm", "abrasion_cycles", "stain_grade",
+        "ground_clearance_mm", "moisture_pad", "moisture_class", "hinge_count",
+        "required_hinge_count", "handle_pitch_mm", "slide_length_mm", "board_area_m2",
+        "solid_surface_area_m2", "veneer_area_m2", "glass_area_m2", "panel_weight_kg",
+        "weight_kg", "edge_length_mm", "cut_length_mm", "stainless_weight_kg", "hardware_count",
+        "part_count", "parts", "holes", "openings"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "structure": { "enum": ["cabinet", "table", "rack"] },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "depth_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "body_id": { "type": "string", "minLength": 1 },
+        "body_kind": { "enum": ["fr_board", "hpl"] },
+        "body_thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "door_id": { "type": "string", "minLength": 1 },
+        "door_kind": { "enum": ["fr_board", "hpl"] },
+        "door_thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "veneer_id": { "type": "string", "minLength": 1 },
+        "veneer_thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "top_id": { "type": "string", "minLength": 1 },
+        "top_kind": { "enum": ["fr_board", "hpl", "solid_surface"] },
+        "top_thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "steel_id": { "type": "string", "minLength": 1 },
+        "steel_kind": { "enum": ["stainless"] },
+        "steel_thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "shelf_count": { "type": "integer", "minimum": 0 },
+        "door_count": { "type": "integer", "minimum": 0 },
+        "drawer_count": { "type": "integer", "minimum": 0 },
+        "drawer_depth_mm": { "type": "number", "minimum": 0 },
+        "veneer_faces": { "enum": [0, 1, 2] },
+        "edge_band_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "abrasion_cycles": { "type": "integer", "minimum": 0 },
+        "stain_grade": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "ground_clearance_mm": { "type": "number", "minimum": 0 },
+        "moisture_pad": { "type": "boolean" },
+        "moisture_class": { "enum": ["W1", "W2", "W3"] },
+        "hinge_count": { "type": "integer", "minimum": 0 },
+        "required_hinge_count": { "type": "integer", "minimum": 0 },
+        "handle_pitch_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "slide_length_mm": { "type": "number", "minimum": 0 },
+        "board_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "solid_surface_area_m2": { "type": "number", "minimum": 0 },
+        "veneer_area_m2": { "type": "number", "minimum": 0 },
+        "glass_area_m2": { "type": "number", "minimum": 0 },
+        "panel_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_length_mm": { "type": "number", "minimum": 0 },
+        "cut_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "stainless_weight_kg": { "type": "number", "minimum": 0 },
+        "hardware_count": { "type": "integer", "minimum": 0 },
+        "part_count": { "type": "integer", "minimum": 1 },
+        "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } },
+        "openings": { "type": "array", "items": { "$ref": "#/$defs/opening" } },
+        "basin": { "$ref": "#/$defs/basin" },
+        "rack": { "$ref": "#/$defs/rack" },
+        "wine": { "$ref": "#/$defs/wine" }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part_id", "key", "role", "material_id", "length_mm", "width_mm", "area_m2", "edge_sides", "veneer_faces"],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_sides": { "type": "array", "items": { "enum": ["left", "right", "top", "bottom"] } },
+        "veneer_faces": { "enum": [0, 1, 2] }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "part_id", "x_mm", "y_mm", "diameter_mm", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "part_id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "kind": { "type": "string", "minLength": 1 }
+      }
+    },
+    "opening": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["opening_id", "part_id", "x_mm", "y_mm", "width_mm", "height_mm", "area_m2"],
+      "properties": {
+        "opening_id": { "type": "string", "minLength": 1 },
+        "part_id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "basin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width_mm", "height_mm", "setback_mm", "area_m2", "min_margin_mm", "area_ratio"],
+      "properties": {
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "setback_mm": { "type": "number", "minimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "min_margin_mm": { "type": "number", "minimum": 0 },
+        "area_ratio": { "type": "number", "minimum": 0 }
+      }
+    },
+    "rack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tube_diameter_mm", "tube_wall_mm", "tube_count", "span_mm", "rated_load_kg",
+        "moment_inertia_mm4", "deflection_mm", "deflection_limit_mm", "capacity_kg"
+      ],
+      "properties": {
+        "tube_diameter_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "tube_wall_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "tube_count": { "type": "integer", "minimum": 2 },
+        "span_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "rated_load_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "moment_inertia_mm4": { "type": "number", "exclusiveMinimum": 0 },
+        "deflection_mm": { "type": "number", "minimum": 0 },
+        "deflection_limit_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "capacity_kg": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "wine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rack_rows", "bottle_capacity", "glass_door"],
+      "properties": {
+        "rack_rows": { "type": "integer", "minimum": 1 },
+        "bottle_capacity": { "type": "integer", "minimum": 1 },
+        "glass_door": { "type": "boolean" }
+      }
+    }
+  }
+}

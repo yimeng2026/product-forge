@@ -1,0 +1,222 @@
+contract: rulepack@1.0.0
+id: officefurniture-dfm
+version: 1.0.0
+vertical: officefurniture
+title: 办公家具可制造性规则
+description: >-
+  面向开料 + 封边 + CNC 钻孔 + 钢件折弯 + 喷涂 + 组装的办公家具规则。阈值单位见 unit；
+  改阈值或严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: DESK_HEIGHT
+    title: 台面高度
+    severity: error
+    enabled: true
+    threshold:
+      structures: ["desk", "workstation"]
+      height_mm: [720, 750]
+    unit: mm
+    applies_to: item
+    explain: >-
+      办公桌与工作站的台面高必须在 720–750 mm 之间。低于 720 mm 会让人含胸驼背，高于
+      750 mm 又会抬肩，长时间使用的疲劳与颈肩损伤都会明显上升。
+
+  - id: KNEE_CLEARANCE
+    title: 桌下净空
+    severity: error
+    enabled: true
+    threshold:
+      structures: ["desk", "workstation"]
+      min_height_mm: 600
+      min_width_mm: 500
+      min_depth_mm: 450
+    unit: mm
+    applies_to: item
+    explain: >-
+      桌下净高 = 台面高 − 台面厚 − 横梁高，须不小于 600 mm；净宽（台面宽扣两侧板）不小于
+      500 mm，净深（台面深扣前挡板）不小于 450 mm。净空不足会顶膝、放不下腿部与座椅扶手。
+
+  - id: CABLE_MANAGEMENT
+    title: 线缆管理
+    severity: error
+    enabled: true
+    threshold:
+      structures: ["desk", "workstation"]
+      per_length_mm: 1200
+      diameter_mm: [60, 80]
+      min_edge_margin_mm: 50
+    unit: mm
+    applies_to: item
+    explain: >-
+      走线孔按台面长度每 1.2 m 一个（不足一段按一个算），孔径 60–80 mm，孔中心到台面边缘
+      至少 50 mm。孔太少线缆挤在一起、孔太大削弱台面，边距不足会在开孔处崩边开裂。
+
+  - id: SCREEN_MODULE
+    title: 屏风模块
+    severity: error
+    enabled: true
+    threshold:
+      structures: ["screen", "workstation"]
+      max_module_width_mm: 1200
+      max_height_mm: 1800
+    unit: mm
+    applies_to: item
+    explain: >-
+      单块屏风宽不超过 1200 mm、高不超过 1800 mm，模块数 = ceil(总宽 / 1200) 且模块宽度
+      之和要覆盖总宽。模块过大铝框会下垂、布面张力不均，模块数不足则遮挡不到工位边界。
+
+  - id: CABINET_LOAD
+    title: 柜体承载
+    severity: error
+    enabled: true
+    threshold:
+      structures: ["cabinet"]
+      capacity_by_kind:
+        steel:
+          "1.0": 30
+          "1.2": 40
+          "1.5": 55
+          "2.0": 75
+        melamine:
+          "18": 25
+          "25": 40
+        hpl:
+          "18": 25
+          "25": 40
+      min_shelves: 1
+    unit: kg
+    applies_to: item
+    explain: >-
+      钢制柜层板承载按板厚折算：1.0 mm→30、1.2 mm→40、1.5 mm→55、2.0 mm→75 kg/层；
+      18 mm 板材 25 kg/层、25 mm 板材 40 kg/层。整柜承载 = 层数 × 单层，标称层载超过
+      单层承载会压弯层板、卡死抽屉。
+
+  - id: ANTI_TIP
+    title: 防倾倒
+    severity: error
+    enabled: true
+    threshold:
+      structures: ["cabinet"]
+      counterweight_ratio: 0.10
+    unit: kg
+    applies_to: item
+    explain: >-
+      门或抽屉同时开启不超过 1 个；超过 1 个时必须配重不小于柜重的 10%。办公柜常做成
+      高柜，同时拉出多个抽屉会让重心前移，未固定的柜体可能整体倾覆。
+
+  - id: FIRE_RATING
+    title: 防火等级
+    severity: error
+    enabled: true
+    threshold:
+      required:
+        melamine: B1
+        hpl: B1
+        steel: A2
+        aluminum: A2
+        fabric: B1
+    unit: 等级
+    applies_to: material
+    explain: >-
+      三聚氰胺板与防火板按 B1、钢制件 A2、布艺 B1、铝合金 A2 申报。防火等级与材料类型
+      不符（例如把 B2 板材当 B1 用）会让公共场所的消防验收直接不通过。
+
+  - id: HARDWARE_HOLE
+    title: 五金孔位
+    severity: error
+    enabled: true
+    threshold:
+      structures: ["cabinet"]
+      spacing_mm: 32
+      offset_mm: 37
+      diameter_mm: 5.0
+      tolerance_mm: 1.0
+      hinge_door_threshold_mm: 900
+      hinges_low: 2
+      hinges_tall: 3
+      slide_tolerance_mm: 25
+    unit: mm
+    applies_to: item
+    explain: >-
+      32 mm 系统孔：孔距必须是 32 的整数倍，孔中心到板前边 37 mm，孔径 5 mm。铰链按门高：
+      ≤900 mm 两铰、>900 mm 三铰。滑轨长度要与抽屉深度匹配（偏差不超过 25 mm），否则
+      抽屉拉不到底或晃动。
+
+  - id: CORNER_RADIUS
+    title: 外露角倒圆
+    severity: error
+    enabled: true
+    threshold:
+      min_radius_mm: 2.0
+    unit: mm
+    applies_to: item
+    explain: >-
+      台面与门板的外露角倒圆 R 不小于 2 mm 且不超过板厚。R 过小仍是锐边，碰撞会伤人；
+      R 超过板厚则封边条压不住、角部容易崩缺。
+
+  - id: LIFT_RANGE
+    title: 升降行程与高度
+    severity: error
+    enabled: true
+    threshold:
+      category: height_adjustable_desk
+      stroke_mm: [200, 500]
+      min_height_max_mm: 700
+      max_height_min_mm: 1150
+      min_load_kg: 80
+      speed_mm_per_s: [10, 60]
+      stroke_tolerance_mm: 20
+    unit: mm
+    applies_to: item
+    explain: >-
+      升降桌行程 200–500 mm，最低高度不超过 700 mm、最高高度不低于 1150 mm，才能覆盖
+      坐姿与站姿；承重不低于 80 kg，升降速度 10–60 mm/s。最高与最低高度差还要与行程一致。
+
+  - id: STEEL_THICKNESS
+    title: 钢件板厚
+    severity: error
+    enabled: true
+    threshold:
+      allowed_mm: [1.0, 1.2, 1.5, 2.0]
+    unit: mm
+    applies_to: item
+    explain: >-
+      钢制柜体与钢构件只能用 1.0/1.2/1.5/2.0 mm 的常备冷轧钢板。非标板厚需要单独开卷，
+      折弯回弹与焊接参数都要重调，成本与交期都会失控。
+
+  - id: SHEET_FIT
+    title: 标准板尺寸
+    severity: error
+    enabled: true
+    threshold:
+      sheets:
+        - [2440, 1220]
+    unit: mm
+    applies_to: item
+    explain: >-
+      每块板材或钢板部件都必须放得进 2440×1220 的标准板（允许旋转 90°）。放不进只能拼接，
+      台面与门板一旦拼接就会出现明显色差与接缝。
+
+  - id: EDGE_BAND_SPEC
+    title: 封边条厚度
+    severity: error
+    enabled: true
+    threshold:
+      thickness_mm: [0.4, 3.0]
+    unit: mm
+    applies_to: process
+    explain: >-
+      封边条厚度取 0.4–3.0 mm。过薄封不住板芯、很快磨损，过厚在倒圆处会露出胶线，
+      封边机也压不实。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖锯缝与夹持余量，通常 2–20 mm；过小会切到相邻件，过大浪费板材。

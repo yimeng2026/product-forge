@@ -1,0 +1,91 @@
+{
+  "contract": "design.officefurniture@1.0.0",
+  "vertical": "officefurniture",
+  "project": {
+    "name": "屏风 01",
+    "notes": "单件样例：2 块 1200 mm 模块屏风，铝框 + 阻燃布面 + 台面挂板"
+  },
+  "process": {
+    "saw_kerf_mm": 3.2,
+    "sheet_spacing_mm": 8.0,
+    "trim_mm": 10.0,
+    "edge_band_thickness_mm": 1.0,
+    "cut_speed_m_per_min": 12.0,
+    "edge_band_speed_m_per_min": 15.0,
+    "cnc_seconds_per_hole": 8.0,
+    "bend_speed_m_per_min": 8.0,
+    "paint_m2_per_hour": 22.0,
+    "assembly_minutes_per_part": 6.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 90.0,
+    "steel_per_kg": 9.5,
+    "paint_per_m2": 45.0,
+    "hinge_price": 6.5,
+    "slide_price": 22.0,
+    "lock_price": 15.0,
+    "cable_box_price": 18.0,
+    "bracket_price": 35.0,
+    "lift_set_price": 680.0,
+    "setup_per_item": 30.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "melamine-18",
+      "name": "三聚氰胺板 18 mm",
+      "kind": "melamine",
+      "thickness": 18.0,
+      "sheet": { "length": 2440.0, "width": 1220.0 },
+      "price_per_m2": 118.0,
+      "density_kg_m3": 700.0,
+      "finish": "melamine",
+      "fire_rating": "B1"
+    },
+    {
+      "id": "aluminum-1.5",
+      "name": "铝合金型材 1.5 mm",
+      "kind": "aluminum",
+      "thickness": 1.5,
+      "price_per_m": 32.0,
+      "mass_per_m": 1.8,
+      "density_kg_m3": 2700.0,
+      "finish": "anodized",
+      "fire_rating": "A2"
+    },
+    {
+      "id": "fabric-1.0",
+      "name": "阻燃布艺 1.0 mm",
+      "kind": "fabric",
+      "thickness": 1.0,
+      "price_per_m2": 95.0,
+      "density_kg_m3": 330.0,
+      "finish": "none",
+      "fire_rating": "B1"
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "屏风",
+      "category": "screen",
+      "material": "melamine-18",
+      "frame_material": "aluminum-1.5",
+      "fabric_material": "fabric-1.0",
+      "quantity": 2,
+      "width_mm": 2400.0,
+      "depth_mm": 100.0,
+      "height_mm": 1500.0,
+      "corner_radius_mm": 3.0,
+      "screen": {
+        "width_mm": 2400.0,
+        "height_mm": 1500.0,
+        "module_width_mm": 1200.0,
+        "module_count": 2
+      }
+    }
+  ]
+}

@@ -47,6 +47,8 @@ packages = [
     "verticals.labfurniture",
     "verticals.flooring",
     "verticals.exhibition",
+    "verticals.officefurniture",
+    "verticals.hospitalityfurniture",
 ]
 
 [tool.setuptools.package-data]
@@ -62,6 +64,8 @@ packages = [
 "verticals.labfurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.flooring" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.exhibition" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.officefurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.hospitalityfurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

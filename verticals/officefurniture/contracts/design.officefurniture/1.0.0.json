@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/design.officefurniture/1.0.0",
+  "title": "办公家具设计输入",
+  "description": "AI 可生成的办公家具设计：材料（三聚氰胺板/防火板/钢板/铝型材/布艺）、外形尺寸、走线孔、屏风模块、层板与防倾倒参数、32 mm 系统孔与五金、倒圆半径、升降参数。尺寸单位 mm，面积单位 m²。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "vertical", "project", "process", "pricing", "materials", "items"],
+  "properties": {
+    "contract": { "const": "design.officefurniture@1.0.0" },
+    "vertical": { "const": "officefurniture" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "saw_kerf_mm", "sheet_spacing_mm", "trim_mm", "edge_band_thickness_mm",
+        "cut_speed_m_per_min", "edge_band_speed_m_per_min", "cnc_seconds_per_hole",
+        "bend_speed_m_per_min", "paint_m2_per_hour", "assembly_minutes_per_part"
+      ],
+      "properties": {
+        "saw_kerf_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_spacing_mm": { "type": "number", "minimum": 0 },
+        "trim_mm": { "type": "number", "minimum": 0 },
+        "edge_band_thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "cut_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "edge_band_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "cnc_seconds_per_hole": { "type": "number", "exclusiveMinimum": 0 },
+        "bend_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "paint_m2_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "assembly_minutes_per_part": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency", "labor_rate_per_hour", "steel_per_kg", "paint_per_m2",
+        "hinge_price", "slide_price", "lock_price", "cable_box_price",
+        "bracket_price", "lift_set_price", "setup_per_item",
+        "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "steel_per_kg": { "type": "number", "minimum": 0 },
+        "paint_per_m2": { "type": "number", "minimum": 0 },
+        "hinge_price": { "type": "number", "minimum": 0 },
+        "slide_price": { "type": "number", "minimum": 0 },
+        "lock_price": { "type": "number", "minimum": 0 },
+        "cable_box_price": { "type": "number", "minimum": 0 },
+        "bracket_price": { "type": "number", "minimum": 0 },
+        "lift_set_price": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "thickness", "finish"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["melamine", "hpl", "steel", "aluminum", "fabric"] },
+        "thickness": { "$ref": "#/$defs/positive" },
+        "sheet": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "width"],
+          "properties": {
+            "length": { "$ref": "#/$defs/positive" },
+            "width": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "price_per_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "density_kg_m3": { "$ref": "#/$defs/positive" },
+        "finish": { "enum": ["melamine", "hpl", "powder", "anodized", "none"] },
+        "fire_rating": { "enum": ["A1", "A2", "B1", "B2", "B3"] },
+        "price_per_m": { "type": "number", "exclusiveMinimum": 0 },
+        "mass_per_m": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "category", "material", "quantity", "width_mm", "depth_mm", "height_mm"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": [
+            "office_desk", "workstation", "screen", "file_cabinet", "meeting_table",
+            "training_table", "reception_desk", "storage_cabinet", "height_adjustable_desk", "executive_desk"
+          ]
+        },
+        "material": { "type": "string", "minLength": 1 },
+        "frame_material": { "type": "string", "minLength": 1 },
+        "fabric_material": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "depth_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "beam_height_mm": { "type": "number", "minimum": 0 },
+        "shelf_count": { "type": "integer", "minimum": 0 },
+        "corner_radius_mm": { "type": "number", "minimum": 0 },
+        "cable": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["holes"],
+          "properties": {
+            "holes": { "type": "integer", "minimum": 0 },
+            "diameter_mm": { "type": "number", "minimum": 0 },
+            "edge_margin_mm": { "type": "number", "minimum": 0 }
+          }
+        },
+        "screen": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width_mm", "height_mm", "module_width_mm", "module_count"],
+          "properties": {
+            "width_mm": { "$ref": "#/$defs/positive" },
+            "height_mm": { "$ref": "#/$defs/positive" },
+            "module_width_mm": { "$ref": "#/$defs/positive" },
+            "module_count": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "load": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shelf_load_kg", "open_drawers", "counterweight_kg"],
+          "properties": {
+            "shelf_load_kg": { "type": "number", "minimum": 0 },
+            "open_drawers": { "type": "integer", "minimum": 0 },
+            "counterweight_kg": { "type": "number", "minimum": 0 }
+          }
+        },
+        "hardware": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "system_hole_spacing_mm", "system_hole_offset_mm", "system_hole_diameter_mm",
+            "hinge_count", "drawer_count", "drawer_depth_mm", "slide_length_mm"
+          ],
+          "properties": {
+            "system_hole_spacing_mm": { "$ref": "#/$defs/positive" },
+            "system_hole_offset_mm": { "$ref": "#/$defs/positive" },
+            "system_hole_diameter_mm": { "$ref": "#/$defs/positive" },
+            "hinge_count": { "type": "integer", "minimum": 0 },
+            "drawer_count": { "type": "integer", "minimum": 0 },
+            "drawer_depth_mm": { "type": "number", "minimum": 0 },
+            "slide_length_mm": { "type": "number", "minimum": 0 }
+          }
+        },
+        "lift": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stroke_mm", "min_height_mm", "max_height_mm", "speed_mm_per_s", "load_kg"],
+          "properties": {
+            "stroke_mm": { "$ref": "#/$defs/positive" },
+            "min_height_mm": { "$ref": "#/$defs/positive" },
+            "max_height_mm": { "$ref": "#/$defs/positive" },
+            "speed_mm_per_s": { "$ref": "#/$defs/positive" },
+            "load_kg": { "$ref": "#/$defs/positive" }
+          }
+        }
+      }
+    }
+  }
+}
