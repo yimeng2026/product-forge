@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.aluminum/1.0.0",
+  "title": "铝型材/门窗切割与构件清单",
+  "description": "每个单件的型材切割行、玻璃件、窗台板、五金与排水/五金孔，以及抗风压与性能计算值。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "items"],
+  "properties": {
+    "contract": { "const": "cutlist.aluminum@1.0.0" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "non_negative": { "type": "number", "minimum": 0 },
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "category", "opening", "quantity", "width_mm", "height_mm",
+        "profile_material_id", "profile_series", "alloy", "wall_thickness_mm", "profile_weight_per_m_kg",
+        "glass_material_id", "glass_build", "glass_type", "pane_thickness_mm", "panel_material_id",
+        "panel_thickness_mm", "columns", "rows", "sash_count", "sash_width_mm", "sash_height_mm",
+        "frame_width_mm", "frame_height_mm", "inner_width_mm", "inner_height_mm", "cell_width_mm",
+        "cell_height_mm", "sill_height_mm", "water_tightness_grade", "air_tightness_grade",
+        "wind_pressure_kpa", "profile_span_mm", "tributary_width_mm", "profile_deflection_mm",
+        "glass_span_mm", "glass_deflection_mm", "deflection_limit_mm", "required_glass_thickness_mm",
+        "corner_cleats", "required_corner_cleats", "mitered_frames", "drainage_units",
+        "drainage_unit_width_mm", "drain_holes_per_unit", "drain_hole_diameter_mm", "drain_spacing_mm",
+        "mullion_spacing_mm", "transom_spacing_mm", "structural_glue_width_mm", "profile_length_m",
+        "profile_weight_kg", "glass_area_m2", "panel_area_m2", "glass_weight_kg", "panel_weight_kg",
+        "weight_kg", "hardware_count", "pane_count", "panel_count", "cut_count", "drain_hole_count",
+        "profile_cuts", "panes", "panels", "hardware", "holes"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "opening": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "profile_material_id": { "type": "string", "minLength": 1 },
+        "profile_series": { "enum": ["60", "70", "80", "100"] },
+        "alloy": { "enum": ["6063-T5", "6063-T6"] },
+        "wall_thickness_mm": { "$ref": "#/$defs/positive" },
+        "profile_weight_per_m_kg": { "$ref": "#/$defs/positive" },
+        "glass_material_id": { "type": "string" },
+        "glass_build": { "type": "string" },
+        "glass_type": { "type": "string" },
+        "pane_thickness_mm": { "$ref": "#/$defs/non_negative" },
+        "panel_material_id": { "type": "string" },
+        "panel_thickness_mm": { "$ref": "#/$defs/non_negative" },
+        "columns": { "type": "integer", "minimum": 0 },
+        "rows": { "type": "integer", "minimum": 0 },
+        "sash_count": { "type": "integer", "minimum": 0 },
+        "sash_width_mm": { "$ref": "#/$defs/non_negative" },
+        "sash_height_mm": { "$ref": "#/$defs/non_negative" },
+        "frame_width_mm": { "$ref": "#/$defs/positive" },
+        "frame_height_mm": { "$ref": "#/$defs/positive" },
+        "inner_width_mm": { "$ref": "#/$defs/non_negative" },
+        "inner_height_mm": { "$ref": "#/$defs/non_negative" },
+        "cell_width_mm": { "$ref": "#/$defs/non_negative" },
+        "cell_height_mm": { "$ref": "#/$defs/non_negative" },
+        "sill_height_mm": { "$ref": "#/$defs/non_negative" },
+        "water_tightness_grade": { "type": "integer", "minimum": 0 },
+        "air_tightness_grade": { "type": "integer", "minimum": 0 },
+        "wind_pressure_kpa": { "$ref": "#/$defs/positive" },
+        "profile_span_mm": { "$ref": "#/$defs/non_negative" },
+        "tributary_width_mm": { "$ref": "#/$defs/non_negative" },
+        "profile_deflection_mm": { "$ref": "#/$defs/non_negative" },
+        "glass_span_mm": { "$ref": "#/$defs/non_negative" },
+        "glass_deflection_mm": { "$ref": "#/$defs/non_negative" },
+        "deflection_limit_mm": { "$ref": "#/$defs/non_negative" },
+        "required_glass_thickness_mm": { "$ref": "#/$defs/non_negative" },
+        "corner_cleats": { "type": "integer", "minimum": 0 },
+        "required_corner_cleats": { "type": "integer", "minimum": 0 },
+        "mitered_frames": { "type": "integer", "minimum": 0 },
+        "drainage_units": { "type": "integer", "minimum": 0 },
+        "drainage_unit_width_mm": { "$ref": "#/$defs/non_negative" },
+        "drain_holes_per_unit": { "type": "integer", "minimum": 1 },
+        "drain_hole_diameter_mm": { "$ref": "#/$defs/positive" },
+        "drain_spacing_mm": { "$ref": "#/$defs/non_negative" },
+        "mullion_spacing_mm": { "$ref": "#/$defs/non_negative" },
+        "transom_spacing_mm": { "$ref": "#/$defs/non_negative" },
+        "structural_glue_width_mm": { "$ref": "#/$defs/non_negative" },
+        "profile_length_m": { "$ref": "#/$defs/non_negative" },
+        "profile_weight_kg": { "$ref": "#/$defs/non_negative" },
+        "glass_area_m2": { "$ref": "#/$defs/non_negative" },
+        "panel_area_m2": { "$ref": "#/$defs/non_negative" },
+        "glass_weight_kg": { "$ref": "#/$defs/non_negative" },
+        "panel_weight_kg": { "$ref": "#/$defs/non_negative" },
+        "weight_kg": { "$ref": "#/$defs/non_negative" },
+        "hardware_count": { "type": "integer", "minimum": 0 },
+        "pane_count": { "type": "integer", "minimum": 0 },
+        "panel_count": { "type": "integer", "minimum": 0 },
+        "cut_count": { "type": "integer", "minimum": 1 },
+        "drain_hole_count": { "type": "integer", "minimum": 0 },
+        "profile_cuts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/profile_cut" } },
+        "panes": { "type": "array", "items": { "$ref": "#/$defs/pane" } },
+        "panels": { "type": "array", "items": { "$ref": "#/$defs/panel" } },
+        "hardware": { "type": "array", "items": { "$ref": "#/$defs/hardware" } },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } }
+      }
+    },
+    "profile_cut": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cut_id", "purpose", "length_mm", "angle_deg", "quantity", "material_id", "series",
+        "wall_thickness_mm", "weight_per_m_kg", "total_length_m", "weight_kg"
+      ],
+      "properties": {
+        "cut_id": { "type": "string", "minLength": 1 },
+        "purpose": { "type": "string", "minLength": 1 },
+        "length_mm": { "$ref": "#/$defs/positive" },
+        "angle_deg": { "enum": [45, 90] },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "series": { "enum": ["60", "70", "80", "100"] },
+        "wall_thickness_mm": { "$ref": "#/$defs/positive" },
+        "weight_per_m_kg": { "$ref": "#/$defs/positive" },
+        "total_length_m": { "$ref": "#/$defs/positive" },
+        "weight_kg": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "pane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pane_id", "role", "width_mm", "height_mm", "area_m2", "quantity", "material_id",
+        "glass_build", "glass_type", "pane_thickness_mm"
+      ],
+      "properties": {
+        "pane_id": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "area_m2": { "$ref": "#/$defs/positive" },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "glass_build": { "type": "string", "minLength": 1 },
+        "glass_type": { "enum": ["annealed", "tempered", "laminated"] },
+        "pane_thickness_mm": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["panel_id", "role", "length_mm", "width_mm", "area_m2", "quantity", "material_id", "thickness_mm"],
+      "properties": {
+        "panel_id": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "length_mm": { "$ref": "#/$defs/positive" },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "area_m2": { "$ref": "#/$defs/positive" },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "thickness_mm": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hardware_id", "kind", "name", "quantity", "unit", "unit_price"],
+      "properties": {
+        "hardware_id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "unit": { "type": "string", "minLength": 1 },
+        "unit_price": { "type": "number", "minimum": 0 }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "part_id", "x_mm", "y_mm", "diameter_mm", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "part_id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "$ref": "#/$defs/positive" },
+        "kind": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

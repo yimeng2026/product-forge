@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/nesting.aluminum/1.0.0",
+  "title": "铝型材/门窗玻璃与窗台板排版结果",
+  "description": "玻璃与窗台板在标准板材上的排版。坐标原点在板材一角，spacing_mm 是件间切割间距。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "spacing_mm", "trim_mm", "sheets", "unplaced", "totals"],
+  "properties": {
+    "contract": { "const": "nesting.aluminum@1.0.0" },
+    "spacing_mm": { "type": "number", "minimum": 0 },
+    "trim_mm": { "type": "number", "minimum": 0 },
+    "sheets": { "type": "array", "items": { "$ref": "#/$defs/sheet" } },
+    "unplaced": { "type": "array", "items": { "$ref": "#/$defs/unplaced" } },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sheets", "placements"],
+      "properties": {
+        "sheets": { "type": "integer", "minimum": 0 },
+        "placements": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "sheet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sheet_id", "material_id", "material_name", "length_mm", "width_mm", "placements"],
+      "properties": {
+        "sheet_id": { "type": "string", "minLength": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "material_name": { "type": "string", "minLength": 1 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "placements": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/placement" } }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part_id", "part_name", "instance", "x_mm", "y_mm", "length_mm", "width_mm", "rotated"],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "part_name": { "type": "string", "minLength": 1 },
+        "instance": { "type": "integer", "minimum": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "rotated": { "type": "boolean" }
+      }
+    },
+    "unplaced": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["part_id", "instance", "material_id", "length_mm", "width_mm"],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "instance": { "type": "integer", "minimum": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    }
+  }
+}

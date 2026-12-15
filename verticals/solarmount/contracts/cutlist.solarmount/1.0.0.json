@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/cutlist.solarmount/1.0.0",
+  "title": "光伏支架下料与构件清单",
+  "description": "每套支架的构件组成、型钢截面与切割长度、钢板件孔位、重量、镀锌面积、螺栓数量与混凝土基础。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "items"],
+  "properties": {
+    "contract": { "const": "cutlist.solarmount@1.0.0" },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "category", "material_id", "kind", "thickness_mm", "finish", "quantity",
+        "span_mm", "height_mm", "tilt_deg", "module_length_mm", "module_width_mm", "modules_per_row",
+        "rows", "beam_spacing_mm", "row_spacing_mm", "foundation_spacing_mm", "bolt_diameter_mm",
+        "connector_holes", "hole_edge_mm", "hole_pitch_mm", "brace_angle_deg", "zinc_um", "sections",
+        "plate_area_m2", "plate_weight_kg", "profile_weight_kg", "steel_weight_kg", "aluminum_weight_kg",
+        "weight_kg", "galvanized_area_m2", "cut_length_mm", "bend_length_mm", "weld_length_mm",
+        "bolt_count", "concrete_volume_m3", "part_count", "parts"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["Q235", "Q355", "6063"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "finish": { "enum": ["hotdip", "mill", "anodized"] },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "span_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "tilt_deg": { "type": "number", "minimum": 0 },
+        "module_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "module_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "modules_per_row": { "type": "integer", "minimum": 1 },
+        "rows": { "type": "integer", "minimum": 1 },
+        "beam_spacing_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "row_spacing_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "foundation_spacing_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "bolt_diameter_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "connector_holes": { "type": "integer", "minimum": 2 },
+        "hole_edge_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "hole_pitch_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "brace_angle_deg": { "type": "number", "exclusiveMinimum": 0 },
+        "zinc_um": { "type": "number", "minimum": 0 },
+        "sections": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "post": { "type": "string", "minLength": 1 },
+            "beam": { "type": "string", "minLength": 1 },
+            "brace": { "type": "string", "minLength": 1 },
+            "tube": { "type": "string", "minLength": 1 }
+          }
+        },
+        "plate_area_m2": { "type": "number", "minimum": 0 },
+        "plate_weight_kg": { "type": "number", "minimum": 0 },
+        "profile_weight_kg": { "type": "number", "minimum": 0 },
+        "steel_weight_kg": { "type": "number", "minimum": 0 },
+        "aluminum_weight_kg": { "type": "number", "minimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "galvanized_area_m2": { "type": "number", "minimum": 0 },
+        "cut_length_mm": { "type": "number", "minimum": 0 },
+        "bend_length_mm": { "type": "number", "minimum": 0 },
+        "weld_length_mm": { "type": "number", "minimum": 0 },
+        "bolt_count": { "type": "integer", "minimum": 0 },
+        "concrete_volume_m3": { "type": "number", "minimum": 0 },
+        "part_count": { "type": "integer", "minimum": 1 },
+        "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } },
+        "foundation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length_mm", "width_mm", "depth_mm", "grade", "volume_m3", "weight_kn"],
+          "properties": {
+            "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+            "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+            "depth_mm": { "type": "number", "exclusiveMinimum": 0 },
+            "grade": { "enum": ["C25", "C30", "C35", "C40"] },
+            "volume_m3": { "type": "number", "exclusiveMinimum": 0 },
+            "weight_kn": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "part_id", "key", "role", "kind", "length_mm", "width_mm", "thickness_mm", "quantity",
+        "area_m2", "weight_kg", "surface_m2", "bend_count", "holes"
+      ],
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["plate", "profile"] },
+        "length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "section": { "type": "string" },
+        "area_m2": { "type": "number", "minimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "surface_m2": { "type": "number", "minimum": 0 },
+        "bend_count": { "type": "integer", "minimum": 0 },
+        "holes": { "type": "array", "items": { "$ref": "#/$defs/hole" } }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "part_id", "x_mm", "y_mm", "diameter_mm", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "part_id": { "type": "string", "minLength": 1 },
+        "x_mm": { "type": "number", "minimum": 0 },
+        "y_mm": { "type": "number", "minimum": 0 },
+        "diameter_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "kind": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

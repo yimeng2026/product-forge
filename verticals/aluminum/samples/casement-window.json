@@ -1,0 +1,96 @@
+{
+  "contract": "design.aluminum@1.0.0",
+  "vertical": "aluminum",
+  "project": {
+    "name": "平开窗 01",
+    "notes": "由 forge generate 按固定种子生成"
+  },
+  "process": {
+    "install_gap_mm": 10.0,
+    "saw_kerf_mm": 2.8,
+    "sheet_spacing_mm": 8.5,
+    "trim_mm": 10.0,
+    "cut_speed_m_per_min": 12.0,
+    "drill_minutes_per_hole": 0.8,
+    "corner_crimp_minutes": 3.0,
+    "assembly_minutes_per_sash": 12.0,
+    "hardware_minutes_per_set": 6.0
+  },
+  "wind": {
+    "basic_wind_pressure_kn_m2": 0.42,
+    "height_m": 10.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 85.0,
+    "corner_cleat_each": 3.5,
+    "structural_glue_per_m": 28.0,
+    "setup_per_item": 30.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "70-6063-T5-2",
+      "name": "6063 铝合金型材 70 系列 2 mm",
+      "kind": "profile",
+      "series": "70",
+      "alloy": "6063-T5",
+      "wall_thickness_mm": 2.0,
+      "weight_per_m_kg": 1.52,
+      "inertia_mm4": 560000.0,
+      "price_per_kg": 22.0
+    },
+    {
+      "id": "glass-5_12A_5",
+      "name": "普通中空玻璃 5+12A+5",
+      "kind": "glass",
+      "build": "5+12A+5",
+      "glass_type": "annealed",
+      "pane_thickness_mm": 5.0,
+      "lites": 2,
+      "air_gap_mm": 12.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "density_kg_m3": 2500.0,
+      "price_per_m2": 210.9
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "平开窗",
+      "category": "casement_window",
+      "material": "70-6063-T5-2",
+      "glass_material": "glass-5_12A_5",
+      "panel_material": "",
+      "quantity": 3,
+      "width_mm": 950.0,
+      "height_mm": 750.0,
+      "columns": 2,
+      "rows": 1,
+      "sash_count": 2,
+      "sill_height_mm": 1100.0,
+      "water_tightness_grade": 3,
+      "air_tightness_grade": 7,
+      "hardware": [
+        {
+          "id": "H1",
+          "kind": "friction_stay",
+          "quantity": 4
+        },
+        {
+          "id": "H2",
+          "kind": "handle",
+          "quantity": 2
+        }
+      ],
+      "corner_cleats": 12,
+      "drain_holes_per_unit": 2,
+      "drain_hole_diameter_mm": 7.0
+    }
+  ]
+}

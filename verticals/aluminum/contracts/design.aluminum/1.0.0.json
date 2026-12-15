@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/design.aluminum/1.0.0",
+  "title": "铝型材/门窗设计输入",
+  "description": "AI 可生成的门窗设计：洞口尺寸、型材系列与壁厚、玻璃配置、分格与开启扇、五金、水密/气密等级与抗风压环境。尺寸单位 mm，风压单位 kN/m²。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "vertical", "project", "process", "wind", "pricing", "materials", "items"],
+  "properties": {
+    "contract": { "const": "design.aluminum@1.0.0" },
+    "vertical": { "const": "aluminum" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "install_gap_mm", "saw_kerf_mm", "sheet_spacing_mm", "trim_mm", "cut_speed_m_per_min",
+        "drill_minutes_per_hole", "corner_crimp_minutes", "assembly_minutes_per_sash", "hardware_minutes_per_set"
+      ],
+      "properties": {
+        "install_gap_mm": { "type": "number", "minimum": 0 },
+        "saw_kerf_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_spacing_mm": { "type": "number", "minimum": 0 },
+        "trim_mm": { "type": "number", "minimum": 0 },
+        "cut_speed_m_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "drill_minutes_per_hole": { "type": "number", "exclusiveMinimum": 0 },
+        "corner_crimp_minutes": { "type": "number", "exclusiveMinimum": 0 },
+        "assembly_minutes_per_sash": { "type": "number", "exclusiveMinimum": 0 },
+        "hardware_minutes_per_set": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "wind": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["basic_wind_pressure_kn_m2", "height_m"],
+      "properties": {
+        "basic_wind_pressure_kn_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "height_m": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency", "labor_rate_per_hour", "corner_cleat_each", "structural_glue_per_m",
+        "setup_per_item", "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "corner_cleat_each": { "type": "number", "minimum": 0 },
+        "structural_glue_per_m": { "type": "number", "minimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "sheet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["length", "width"],
+      "properties": {
+        "length": { "$ref": "#/$defs/positive" },
+        "width": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["profile", "glass", "panel"] },
+        "series": { "enum": ["60", "70", "80", "100"] },
+        "alloy": { "enum": ["6063-T5", "6063-T6"] },
+        "wall_thickness_mm": { "$ref": "#/$defs/positive" },
+        "weight_per_m_kg": { "$ref": "#/$defs/positive" },
+        "inertia_mm4": { "$ref": "#/$defs/positive" },
+        "price_per_kg": { "$ref": "#/$defs/positive" },
+        "build": { "type": "string", "minLength": 1 },
+        "glass_type": { "enum": ["annealed", "tempered", "laminated"] },
+        "pane_thickness_mm": { "$ref": "#/$defs/positive" },
+        "lites": { "type": "integer", "minimum": 1, "maximum": 3 },
+        "air_gap_mm": { "type": "number", "minimum": 0 },
+        "thickness": { "$ref": "#/$defs/positive" },
+        "sheet": { "$ref": "#/$defs/sheet" },
+        "density_kg_m3": { "$ref": "#/$defs/positive" },
+        "price_per_m2": { "$ref": "#/$defs/positive" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "profile" } }, "required": ["kind"] },
+          "then": {
+            "required": ["series", "alloy", "wall_thickness_mm", "weight_per_m_kg", "inertia_mm4", "price_per_kg"]
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "glass" } }, "required": ["kind"] },
+          "then": {
+            "required": ["build", "glass_type", "pane_thickness_mm", "lites", "sheet", "density_kg_m3", "price_per_m2"]
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "panel" } }, "required": ["kind"] },
+          "then": {
+            "required": ["thickness", "sheet", "density_kg_m3", "price_per_m2"]
+          }
+        }
+      ]
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "name", "category", "material", "glass_material", "panel_material", "quantity",
+        "width_mm", "height_mm", "columns", "rows", "sash_count", "sill_height_mm",
+        "water_tightness_grade", "air_tightness_grade", "hardware", "corner_cleats",
+        "drain_holes_per_unit", "drain_hole_diameter_mm"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": [
+            "casement_window", "sliding_window", "tilt_turn", "awning_window", "louver_window",
+            "aluminum_door", "sunroom", "screen_window", "sill_board", "curtain_wall"
+          ]
+        },
+        "material": { "type": "string", "minLength": 1 },
+        "glass_material": { "type": "string" },
+        "panel_material": { "type": "string" },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "width_mm": { "$ref": "#/$defs/positive" },
+        "height_mm": { "$ref": "#/$defs/positive" },
+        "columns": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "rows": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "sash_count": { "type": "integer", "minimum": 0, "maximum": 32 },
+        "sill_height_mm": { "type": "number", "minimum": 0 },
+        "water_tightness_grade": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "air_tightness_grade": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "hardware": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/hardware" }
+        },
+        "corner_cleats": { "type": "integer", "minimum": 0 },
+        "drain_holes_per_unit": { "type": "integer", "minimum": 1 },
+        "drain_hole_diameter_mm": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "quantity"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": {
+          "enum": [
+            "handle", "friction_stay", "hinge", "roller", "lock", "transmission", "floor_spring",
+            "louver_blade", "pull_rod", "mesh", "magnet_strip", "bracket"
+          ]
+        },
+        "quantity": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

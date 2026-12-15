@@ -1,0 +1,81 @@
+{
+  "contract": "design.aluminum@1.0.0",
+  "vertical": "aluminum",
+  "project": {
+    "name": "窗台板 01",
+    "notes": "由 forge generate 按固定种子生成"
+  },
+  "process": {
+    "install_gap_mm": 10.0,
+    "saw_kerf_mm": 2.5,
+    "sheet_spacing_mm": 12.1,
+    "trim_mm": 10.0,
+    "cut_speed_m_per_min": 12.0,
+    "drill_minutes_per_hole": 0.8,
+    "corner_crimp_minutes": 3.0,
+    "assembly_minutes_per_sash": 12.0,
+    "hardware_minutes_per_set": 6.0
+  },
+  "wind": {
+    "basic_wind_pressure_kn_m2": 0.38,
+    "height_m": 40.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 85.0,
+    "corner_cleat_each": 3.5,
+    "structural_glue_per_m": 28.0,
+    "setup_per_item": 30.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "70-6063-T5-2",
+      "name": "6063 铝合金型材 70 系列 2 mm",
+      "kind": "profile",
+      "series": "70",
+      "alloy": "6063-T5",
+      "wall_thickness_mm": 2.0,
+      "weight_per_m_kg": 1.52,
+      "inertia_mm4": 560000.0,
+      "price_per_kg": 22.0
+    },
+    {
+      "id": "panel-18",
+      "name": "人造石窗台板 18 mm",
+      "kind": "panel",
+      "thickness": 18.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "density_kg_m3": 1250.0,
+      "price_per_m2": 180.0
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "窗台板",
+      "category": "sill_board",
+      "material": "70-6063-T5-2",
+      "glass_material": "",
+      "panel_material": "panel-18",
+      "quantity": 3,
+      "width_mm": 1100.0,
+      "height_mm": 400.0,
+      "columns": 0,
+      "rows": 0,
+      "sash_count": 0,
+      "sill_height_mm": 0.0,
+      "water_tightness_grade": 0,
+      "air_tightness_grade": 0,
+      "hardware": [],
+      "corner_cleats": 0,
+      "drain_holes_per_unit": 2,
+      "drain_hole_diameter_mm": 5.0
+    }
+  ]
+}

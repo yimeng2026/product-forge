@@ -22,6 +22,8 @@ VERTICALS = (
     "exhibition",
     "officefurniture",
     "hospitalityfurniture",
+    "aluminum",
+    "solarmount",
 )
 
 

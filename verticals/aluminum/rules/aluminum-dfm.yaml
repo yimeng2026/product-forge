@@ -1,0 +1,261 @@
+contract: rulepack@1.0.0
+id: aluminum-dfm
+version: 1.0.0
+vertical: aluminum
+title: 铝型材/门窗可制造性规则
+description: >-
+  面向 6063-T5/T6 铝合金型材切割、组角、铣孔、装配与玻璃安装的门窗规则。阈值单位见
+  unit；改阈值或严重度后请提升 version：证据会同时记录版本与内容摘要。
+
+rules:
+  - id: PROFILE_WALL_THICKNESS
+    title: 型材壁厚与系列
+    severity: error
+    enabled: true
+    threshold:
+      min_wall_thickness_mm: 1.4
+      weight_tolerance_ratio: 0.03
+      series:
+        "60": [1.4, 1.6, 1.8]
+        "70": [1.4, 1.8, 2.0]
+        "80": [1.6, 2.0, 2.2]
+        "100": [1.8, 2.0, 2.4]
+      weight_table:
+        "60": { "1.4": 0.95, "1.6": 1.06, "1.8": 1.18 }
+        "70": { "1.4": 1.12, "1.8": 1.38, "2.0": 1.52 }
+        "80": { "1.6": 1.46, "2.0": 1.78, "2.2": 1.94 }
+        "100": { "1.8": 2.06, "2.0": 2.26, "2.4": 2.66 }
+    unit: mm
+    applies_to: item
+    explain: >-
+      60/70/80/100 系列各有常备壁厚（1.4–2.4 mm），每米重量按规格表取值。壁厚低于 1.4 mm
+      或与系列不匹配时，组角强度与螺钉咬合不足；每米重量写错会让报价与吊装重量失真。
+
+  - id: WIND_PRESSURE
+    title: 抗风压与挠度
+    severity: error
+    enabled: true
+    threshold:
+      importance_factor: 1.5
+      shape_coefficient: 0.8
+      deflection_ratio: 175
+      E_profile_mpa: 70000
+      E_glass_mpa: 72000
+      mu_z_table:
+        - { max_height_m: 10, mu_z: 1.00 }
+        - { max_height_m: 20, mu_z: 1.14 }
+        - { max_height_m: 30, mu_z: 1.25 }
+        - { max_height_m: 50, mu_z: 1.39 }
+        - { max_height_m: 80, mu_z: 1.50 }
+        - { max_height_m: 100, mu_z: 1.56 }
+        - { max_height_m: 10000, mu_z: 1.60 }
+    unit: kN/m²
+    applies_to: item
+    explain: >-
+      wk = βgz·μsl·μz·w0（简化 βgz=1.5、μsl=0.8，μz 按高度查 1.0–1.6 的表）。型材按系列
+      惯性矩、玻璃按 1 m 宽板条计算 5wkL⁴/(384EI)，挠度不得超过 L/175；超限时玻璃会
+      响、密封胶缝会开裂。
+
+  - id: WATER_TIGHTNESS
+    title: 水密等级
+    severity: error
+    enabled: true
+    threshold:
+      min_grade: 1
+      max_grade: 6
+      default_min_grade: 3
+      by_category:
+        casement_window: 3
+        sliding_window: 3
+        tilt_turn: 4
+        awning_window: 3
+        louver_window: 2
+        aluminum_door: 3
+        sunroom: 4
+        screen_window: 2
+        curtain_wall: 4
+    unit: 级
+    applies_to: item
+    explain: >-
+      平开/推拉/上悬窗水密不低于 3 级，内开内倒、阳光房与幕墙窗不低于 4 级，百叶与纱窗
+      不低于 2 级。水密不足时风雨会越过等压腔进入室内。
+
+  - id: AIR_TIGHTNESS
+    title: 气密等级
+    severity: error
+    enabled: true
+    threshold:
+      min_grade: 1
+      max_grade: 8
+      default_min_grade: 5
+      by_category:
+        casement_window: 6
+        sliding_window: 5
+        tilt_turn: 7
+        awning_window: 5
+        louver_window: 3
+        aluminum_door: 5
+        sunroom: 6
+        screen_window: 2
+        curtain_wall: 6
+    unit: 级
+    applies_to: item
+    explain: >-
+      内开内倒气密不低于 7 级，平开窗、阳光房与幕墙窗不低于 6 级，推拉窗与门不低于 5 级。
+      气密不足会带来渗风、结露与能耗上升。
+
+  - id: GLASS_THICKNESS
+    title: 玻璃厚度
+    severity: error
+    enabled: true
+    threshold:
+      coefficient: 10.0
+      divisor: 12.0
+      bands:
+        - { max_area_m2: 1.5, min_thickness_mm: 5.0 }
+        - { max_area_m2: 2.5, min_thickness_mm: 6.0 }
+        - { max_area_m2: 99.0, min_thickness_mm: 8.0 }
+    unit: mm
+    applies_to: item
+    explain: >-
+      最小厚度取 t ≥ 10·√(wk·A/12) 与面积窗口的较大值：单块 ≤1.5 m² 不小于 5 mm、
+      ≤2.5 m² 不小于 6 mm、更大不小于 8 mm。厚度不足时风载下玻璃挠度过大甚至破裂。
+
+  - id: GLASS_SAFETY
+    title: 玻璃安全（钢化/夹胶）
+    severity: error
+    enabled: true
+    threshold:
+      tempered_over_area_m2: 1.5
+      floor_level_sill_mm: 500
+      safety_categories: [aluminum_door, curtain_wall]
+      safety_types: [tempered, laminated]
+    unit: mm
+    applies_to: item
+    explain: >-
+      落地窗（窗台高 ≤500 mm）与门、幕墙玻璃必须钢化或夹胶；单块面积超过 1.5 m² 时必须
+      钢化。普通退火玻璃破碎后呈尖锐碎片，不能用于人体易碰撞部位。
+
+  - id: SASH_SIZE
+    title: 开启扇尺寸
+    severity: error
+    enabled: true
+    threshold:
+      by_category:
+        casement_window: { max_width_mm: 750, max_height_mm: 1500 }
+        sliding_window: { max_width_mm: 1200, max_height_mm: 1600 }
+        tilt_turn: { max_width_mm: 900, max_height_mm: 1500 }
+        awning_window: { max_width_mm: 1500, max_height_mm: 600 }
+        louver_window: { max_width_mm: 1200, max_height_mm: 1500 }
+        aluminum_door: { max_width_mm: 1200, max_height_mm: 2400 }
+        sunroom: { max_width_mm: 1500, max_height_mm: 2400 }
+        screen_window: { max_width_mm: 1000, max_height_mm: 1500 }
+        curtain_wall: { max_width_mm: 1800, max_height_mm: 3600 }
+    unit: mm
+    applies_to: item
+    explain: >-
+      平开扇宽 ≤750、高 ≤1500；推拉扇宽 ≤1200；内开内倒宽 ≤900；上悬高 ≤600。扇过大时
+      五金受力与下垂量迅速增加，密封也会失效。
+
+  - id: HARDWARE_CONFIG
+    title: 五金配置
+    severity: error
+    enabled: true
+    threshold:
+      louver_pitch_mm: 100
+      bracket_per_pane: 4
+      per_sash:
+        casement_window: { handle: 1, friction_stay: 2 }
+        sliding_window: { roller: 2, lock: 1 }
+        tilt_turn: { handle: 1, transmission: 1, hinge: 2 }
+        awning_window: { friction_stay: 2 }
+        louver_window: { louver_blade: 1, pull_rod: 1 }
+        aluminum_door: { handle: 1, lock: 1, floor_spring: 1 }
+        sunroom: { handle: 1, friction_stay: 2 }
+        screen_window: { mesh: 1, magnet_strip: 1 }
+    unit: 套
+    applies_to: item
+    explain: >-
+      按开启方式与扇数配置：平开执手 1 把 + 滑撑 2 副/扇；推拉滑轮 2 个 + 锁 1 套/扇；
+      内开内倒执手 1 + 传动器 1 + 铰链 2/扇；上悬滑撑 2 副/扇；百叶片按 100 mm 间距
+      + 拉杆；门地弹簧 + 锁 + 执手；纱窗纱网 + 磁条；幕墙每块玻璃挂件不少于 4 套。
+
+  - id: CORNER_CRIMP
+    title: 组角角码
+    severity: error
+    enabled: true
+    threshold:
+      cleats_per_frame: 4
+    unit: 个
+    applies_to: item
+    explain: >-
+      每个 45° 组角必须放一个角码，一樘框 4 个；外框与非推拉开启扇都按 45° 组角计算。
+      角码不足时组角缝会张开，框体对角线也会跑偏。
+
+  - id: DRAINAGE
+    title: 排水孔
+    severity: error
+    enabled: true
+    threshold:
+      min_holes_per_sash: 2
+      max_spacing_mm: 600
+      hole_diameter_mm: [5, 8]
+    unit: mm
+    applies_to: item
+    explain: >-
+      每个排水单元至少 2 个排水孔，孔距不超过 600 mm，孔径 5–8 mm。孔太少或太稀时
+      下框积水会倒灌进室内，孔径过小易被灰尘堵死。
+
+  - id: MULLION_SPACING
+    title: 幕墙立柱/横梁间距与结构胶
+    severity: error
+    enabled: true
+    threshold:
+      categories: [curtain_wall]
+      max_mullion_spacing_mm: 1500
+      max_transom_spacing_mm: 1200
+      min_glue_width_mm: 6
+    unit: mm
+    applies_to: item
+    explain: >-
+      幕墙立柱间距不超过 1500 mm、横梁间距不超过 1200 mm；结构胶宽度按风载与玻璃短边
+      计算且不小于 6 mm。间距过大时立柱挠度与玻璃应力都会超限。
+
+  - id: SHEET_FIT
+    title: 玻璃/窗台板放得进标准板材
+    severity: error
+    enabled: true
+    threshold:
+      sheets:
+        - [2440, 1220]
+        - [3210, 2250]
+    unit: mm
+    applies_to: item
+    explain: >-
+      每块玻璃与窗台板都必须放得进 2440×1220 或 3210×2250 的标准板材（允许旋转 90°）。
+      放不进时只能拼接或定制，不能进入正常排版与交付。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖玻璃切割与夹持余量，通常 2–20 mm；过小会切到相邻件，过大浪费板材。
+
+  - id: SAW_KERF_RANGE
+    title: 锯缝范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 5.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      铝合金型材切割锯缝通常 2–5 mm；小于 2 mm 说明锯片或设备参数写错，大于 5 mm 会
+      明显浪费型材并影响切割清单长度。

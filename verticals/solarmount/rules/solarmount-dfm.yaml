@@ -1,0 +1,203 @@
+contract: rulepack@1.0.0
+id: solarmount-dfm
+version: 1.0.0
+vertical: solarmount
+title: 光伏支架结构安全与可制造性规则
+description: >-
+  面向钢/铝光伏支架（屋顶、地面、车棚、跟踪）的荷载、构件强度、稳定、防腐、基础与
+  可制造性规则。阈值单位见 unit；改阈值或严重度后请提升 version：证据会同时记录版本
+  与内容摘要。
+
+rules:
+  - id: WIND_LOAD
+    title: 风荷载与基本风压
+    severity: error
+    enabled: true
+    threshold:
+      basic_wind_min_kpa: 0.20
+      basic_wind_max_kpa: 0.90
+      height_coefficient_min: 0.8
+      height_coefficient_max: 1.8
+      max_wind_kpa: 1.80
+    unit: kPa
+    applies_to: design
+    explain: >-
+      计算风压 wk = β·μs·μz·w0 = 1.6 × 1.3 × μz × w0。基本风压取 0.20–0.90 kPa，
+      高度系数取 0.8–1.8，算出的 wk 不得超过 1.80 kPa；超出说明选点或参数写错，
+      支架与基础都会被低估。
+
+  - id: SNOW_LOAD
+    title: 雪荷载
+    severity: error
+    enabled: true
+    threshold:
+      snow_min_kpa: 0.10
+      snow_max_kpa: 0.90
+      factor_min: 0.5
+      factor_max: 1.2
+      max_snow_kpa: 1.20
+    unit: kPa
+    applies_to: design
+    explain: >-
+      雪载 sk = μr × s0。基本雪压取 0.10–0.90 kPa，积雪分布系数取 0.5–1.2，
+      算出的 sk 不得超过 1.20 kPa。雪载与风载取较大者作为控制荷载。
+
+  - id: BEAM_STRESS
+    title: 横梁弯曲应力
+    severity: error
+    enabled: true
+    threshold:
+      utilisation_limit: 1.0
+    unit: MPa
+    applies_to: item
+    explain: >-
+      横梁线荷载 q = 控制荷载 × 受荷宽度，跨中弯矩 M = qL²/8，弯曲应力 σ = M/W。
+      σ 不得大于强度设计值（Q235 215、Q355 305、6063-T5 90 MPa）。超限会先屈服后
+      整体失稳。
+
+  - id: BEAM_DEFLECTION
+    title: 横梁挠度
+    severity: error
+    enabled: true
+    threshold:
+      limit_denominator: 200
+      limit_denominator_carport: 250
+      limit_denominator_tracker: 250
+    unit: mm
+    applies_to: item
+    explain: >-
+      挠度 δ = 5qL⁴/(384EI)。普通支架不超过 L/200，车棚与跟踪支架不超过 L/250。
+      挠度过大时组件会产生附加应力、密封失效，跟踪支架还会影响回转精度。
+
+  - id: POST_BUCKLING
+    title: 立柱轴压稳定
+    severity: error
+    enabled: true
+    threshold:
+      phi: 0.8
+      utilisation_limit: 1.0
+    unit: MPa
+    applies_to: item
+    explain: >-
+      立柱轴压 N 取各横梁端反力与构件自重之和，稳定系数 φ 简化为 0.8，
+      N/(φA) 不得大于强度设计值。长细比大或截面太小时立柱会先于横梁失稳。
+
+  - id: GALVANIZING
+    title: 热浸锌层厚度
+    severity: error
+    enabled: true
+    threshold:
+      c3_um: 65
+      c4_um: 85
+    unit: μm
+    applies_to: item
+    explain: >-
+      室外 C3 环境热浸锌层不小于 65 μm，C4 沿海环境不小于 85 μm。镀锌面积按构件
+      表面积累加（型钢内外表面、钢板双面）。镀层偏薄时 5–10 年就会出现红锈。
+
+  - id: CONNECTOR_SPEC
+    title: 连接件规格与孔位
+    severity: error
+    enabled: true
+    threshold:
+      allowed_bolt_diameters: [10, 12, 16]
+      edge_factor: 1.5
+      pitch_factor: 3.0
+      min_bolts_per_node: 2
+    unit: mm
+    applies_to: item
+    explain: >-
+      节点螺栓只用 M10/M12/M16，每个节点不少于 2 颗。孔边距不小于 1.5d、孔间距不小于
+      3d，否则孔壁承压与净截面不足，风振下会撕裂连接板。
+
+  - id: FOUNDATION_SIZE
+    title: 基础体积与埋深
+    severity: error
+    enabled: true
+    threshold:
+      min_depth_mm: 800
+      min_grade: C25
+      concrete_density_kn_m3: 24
+    unit: mm
+    applies_to: item
+    explain: >-
+      混凝土基础体积按抗倾覆反算：配重 ≥ 倾覆力矩 / 力臂，体积 = 配重 / 24 kN/m³，
+      且不小于埋深 800 mm 对应的体积。埋深不足或体积不够时，大风会把支架连基础一起
+      拔出。
+
+  - id: DRAINAGE_SPACING
+    title: 组件排间距
+    severity: error
+    enabled: true
+    threshold:
+      shadow_factor: 1.2
+    unit: mm
+    applies_to: item
+    explain: >-
+      排间距按冬至日阴影简化取组件高度 × 1.2。间距不足时前排阴影会盖住后排下沿，
+      冬季发电量明显下降，积雪也不易排出。
+
+  - id: BASE_SPACING
+    title: 基础间距
+    severity: error
+    enabled: true
+    threshold:
+      max_spacing_mm: 3000
+    unit: mm
+    applies_to: item
+    explain: >-
+      立柱/基础间距不超过 3000 mm。间距过大时横梁跨度与弯矩迅速上升，基础数量减少
+      也压不住倾覆。
+
+  - id: STEEL_THICKNESS
+    title: 钢件板厚与材质窗口
+    severity: error
+    enabled: true
+    threshold:
+      min_mm: 2.0
+      max_mm: 8.0
+      kinds: [Q235, Q355]
+    unit: mm
+    applies_to: item
+    explain: >-
+      Q235/Q355 的钢板与型钢壁厚都在 2.0–8.0 mm。小于 2.0 mm 焊接易烧穿、镀锌后
+      变形大；大于 8.0 mm 冷弯与冲孔设备能力不足。
+
+  - id: ALUMINUM_THICKNESS
+    title: 铝件厚度窗口
+    severity: error
+    enabled: true
+    threshold:
+      min_mm: 2.0
+      max_mm: 3.0
+      kind: "6063"
+    unit: mm
+    applies_to: item
+    explain: >-
+      6063-T5 铝板与铝型材壁厚取 2.0–3.0 mm。过薄时螺钉连接处易压溃，过厚则挤压
+      成本上升且与钢件电偶腐蚀面积增大。
+
+  - id: SHEET_FIT
+    title: 板件放得进标准板
+    severity: error
+    enabled: true
+    threshold:
+      sheet_length_mm: 2440
+      sheet_width_mm: 1220
+    unit: mm
+    applies_to: item
+    explain: >-
+      连接板、底板与车棚棚顶都必须放得进 2440×1220 标准钢板（允许旋转 90°）。
+      放不进时只能拼接，拼缝会成为腐蚀与渗漏的起点。
+
+  - id: SHEET_SPACING_RANGE
+    title: 排版间距范围
+    severity: error
+    enabled: true
+    threshold:
+      min: 2.0
+      max: 20.0
+    unit: mm
+    applies_to: process
+    explain: >-
+      排版间距要覆盖割缝与夹持余量，通常 2–20 mm；过小会切到相邻件，过大浪费钢板。

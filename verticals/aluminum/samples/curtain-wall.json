@@ -1,0 +1,91 @@
+{
+  "contract": "design.aluminum@1.0.0",
+  "vertical": "aluminum",
+  "project": {
+    "name": "幕墙窗 01",
+    "notes": "由 forge generate 按固定种子生成"
+  },
+  "process": {
+    "install_gap_mm": 10.0,
+    "saw_kerf_mm": 3.0,
+    "sheet_spacing_mm": 11.5,
+    "trim_mm": 10.0,
+    "cut_speed_m_per_min": 12.0,
+    "drill_minutes_per_hole": 0.8,
+    "corner_crimp_minutes": 3.0,
+    "assembly_minutes_per_sash": 12.0,
+    "hardware_minutes_per_set": 6.0
+  },
+  "wind": {
+    "basic_wind_pressure_kn_m2": 0.49,
+    "height_m": 30.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "labor_rate_per_hour": 85.0,
+    "corner_cleat_each": 3.5,
+    "structural_glue_per_m": 28.0,
+    "setup_per_item": 30.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "80-6063-T6-2",
+      "name": "6063 铝合金型材 80 系列 2 mm",
+      "kind": "profile",
+      "series": "80",
+      "alloy": "6063-T6",
+      "wall_thickness_mm": 2.0,
+      "weight_per_m_kg": 1.78,
+      "inertia_mm4": 880000.0,
+      "price_per_kg": 25.0
+    },
+    {
+      "id": "glass-6_12A_6-钢化",
+      "name": "钢化中空玻璃 6+12A+6 钢化",
+      "kind": "glass",
+      "build": "6+12A+6 钢化",
+      "glass_type": "tempered",
+      "pane_thickness_mm": 6.0,
+      "lites": 2,
+      "air_gap_mm": 12.0,
+      "sheet": {
+        "length": 2440.0,
+        "width": 1220.0
+      },
+      "density_kg_m3": 2500.0,
+      "price_per_m2": 229.4
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "幕墙窗",
+      "category": "curtain_wall",
+      "material": "80-6063-T6-2",
+      "glass_material": "glass-6_12A_6-钢化",
+      "panel_material": "",
+      "quantity": 2,
+      "width_mm": 2650.0,
+      "height_mm": 2150.0,
+      "columns": 2,
+      "rows": 2,
+      "sash_count": 0,
+      "sill_height_mm": 0.0,
+      "water_tightness_grade": 4,
+      "air_tightness_grade": 8,
+      "hardware": [
+        {
+          "id": "H1",
+          "kind": "bracket",
+          "quantity": 16
+        }
+      ],
+      "corner_cleats": 4,
+      "drain_holes_per_unit": 4,
+      "drain_hole_diameter_mm": 8.0
+    }
+  ]
+}

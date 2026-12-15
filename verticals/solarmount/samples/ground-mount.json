@@ -1,0 +1,170 @@
+{
+  "contract": "design.solarmount@1.0.0",
+  "vertical": "solarmount",
+  "project": {
+    "name": "光伏支架 01",
+    "notes": "地面支架 + 车棚 + 屋顶铝支架的组合样例"
+  },
+  "site": {
+    "basic_wind_pressure_kpa": 0.45,
+    "height_coefficient": 1.0,
+    "snow_load_kpa": 0.3,
+    "snow_factor": 1.0,
+    "exposure": "C3"
+  },
+  "process": {
+    "sheet_spacing_mm": 6.0,
+    "trim_mm": 10.0,
+    "cut_speed_m_per_min": 18.0,
+    "punch_holes_per_min": 30.0,
+    "bend_speed_m_per_min": 6.0,
+    "weld_speed_m_per_min": 0.8,
+    "galvanize_m2_per_hour": 12.0,
+    "assembly_minutes_per_unit": 35.0,
+    "foundation_minutes_per_m3": 90.0
+  },
+  "pricing": {
+    "currency": "CNY",
+    "steel_per_kg": 5.4,
+    "aluminum_per_kg": 22.5,
+    "connector_per_set": 6.5,
+    "concrete_per_m3": 520.0,
+    "galvanize_per_m2": 46.0,
+    "weld_per_m": 18.0,
+    "labor_rate_per_hour": 95.0,
+    "setup_per_item": 60.0,
+    "overhead_rate": 0.1,
+    "margin_rate": 0.15,
+    "tax_rate": 0.13
+  },
+  "materials": [
+    {
+      "id": "Q355-4.0-hotdip",
+      "name": "低合金钢板 Q355 4.0 mm（hotdip）",
+      "kind": "Q355",
+      "thickness": 4.0,
+      "sheet": {"length": 2440.0, "width": 1220.0},
+      "price_per_kg": 5.9,
+      "density_kg_m3": 7850.0,
+      "finish": "hotdip"
+    },
+    {
+      "id": "Q235-5.0-hotdip",
+      "name": "热轧钢板 Q235 5.0 mm（hotdip）",
+      "kind": "Q235",
+      "thickness": 5.0,
+      "sheet": {"length": 2440.0, "width": 1220.0},
+      "price_per_kg": 5.4,
+      "density_kg_m3": 7850.0,
+      "finish": "hotdip"
+    },
+    {
+      "id": "6063-2.5-anodized",
+      "name": "铝型材 6063-T5 2.5 mm（anodized）",
+      "kind": "6063",
+      "thickness": 2.5,
+      "sheet": {"length": 2440.0, "width": 1220.0},
+      "price_per_kg": 22.5,
+      "density_kg_m3": 2700.0,
+      "finish": "anodized"
+    }
+  ],
+  "items": [
+    {
+      "id": "P1",
+      "name": "地面支架",
+      "category": "ground_mount",
+      "material": "Q355-4.0-hotdip",
+      "quantity": 4,
+      "span_mm": 3000.0,
+      "height_mm": 2200.0,
+      "tilt_deg": 25.0,
+      "module_length_mm": 2278.0,
+      "module_width_mm": 1134.0,
+      "modules_per_row": 12,
+      "rows": 2,
+      "beam_spacing_mm": 1200.0,
+      "row_spacing_mm": 2800.0,
+      "foundation_spacing_mm": 2800.0,
+      "bolt_diameter_mm": 12.0,
+      "connector_holes": 4,
+      "hole_edge_mm": 21.0,
+      "hole_pitch_mm": 40.0,
+      "brace_angle_deg": 45.0,
+      "zinc_um": 70.0,
+      "sections": {
+        "post": "SHS100x50x3.5",
+        "beam": "C120x60x20x3.0",
+        "brace": "C80x40x15x2.5"
+      },
+      "foundation": {
+        "length_mm": 900.0,
+        "width_mm": 900.0,
+        "depth_mm": 1000.0,
+        "grade": "C25"
+      }
+    },
+    {
+      "id": "P2",
+      "name": "车棚",
+      "category": "carport",
+      "material": "Q235-5.0-hotdip",
+      "quantity": 2,
+      "span_mm": 3000.0,
+      "height_mm": 2800.0,
+      "tilt_deg": 10.0,
+      "module_length_mm": 2278.0,
+      "module_width_mm": 1134.0,
+      "modules_per_row": 10,
+      "rows": 2,
+      "beam_spacing_mm": 1200.0,
+      "row_spacing_mm": 2800.0,
+      "foundation_spacing_mm": 2800.0,
+      "bolt_diameter_mm": 16.0,
+      "connector_holes": 6,
+      "hole_edge_mm": 27.0,
+      "hole_pitch_mm": 52.0,
+      "brace_angle_deg": 40.0,
+      "zinc_um": 70.0,
+      "sections": {
+        "post": "SHS150x100x5.0",
+        "beam": "C140x60x20x3.5",
+        "brace": "C80x40x15x2.5"
+      },
+      "foundation": {
+        "length_mm": 1200.0,
+        "width_mm": 1200.0,
+        "depth_mm": 1000.0,
+        "grade": "C30"
+      }
+    },
+    {
+      "id": "P3",
+      "name": "屋顶铝支架",
+      "category": "roof_mount",
+      "material": "6063-2.5-anodized",
+      "quantity": 6,
+      "span_mm": 1400.0,
+      "height_mm": 500.0,
+      "tilt_deg": 15.0,
+      "module_length_mm": 2278.0,
+      "module_width_mm": 1134.0,
+      "modules_per_row": 8,
+      "rows": 1,
+      "beam_spacing_mm": 1200.0,
+      "row_spacing_mm": 2800.0,
+      "foundation_spacing_mm": 1400.0,
+      "bolt_diameter_mm": 10.0,
+      "connector_holes": 4,
+      "hole_edge_mm": 18.0,
+      "hole_pitch_mm": 34.0,
+      "brace_angle_deg": 45.0,
+      "zinc_um": 0.0,
+      "sections": {
+        "post": "AL60x40x2.0",
+        "beam": "AL80x40x2.5",
+        "brace": "AL60x40x2.0"
+      }
+    }
+  ]
+}

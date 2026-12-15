@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/quote.solarmount/1.0.0",
+  "title": "光伏支架用料与报价",
+  "description": "钢材与铝材按重量、镀锌按面积、连接件按套、混凝土按体积计价，切割/冲孔/折弯/焊接/镀锌/组装/基础按工时，金额保留两位小数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract", "project", "currency", "materials", "items", "lines", "process_hours",
+    "direct_cost", "overhead", "margin", "tax", "total", "rates"
+  ],
+  "properties": {
+    "contract": { "const": "quote.solarmount@1.0.0" },
+    "project": { "type": "string", "minLength": 1 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "materials": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/material" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } },
+    "lines": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/line" } },
+    "process_hours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cut", "punch", "bend", "weld", "galvanize", "assembly", "foundation", "total"],
+      "properties": {
+        "cut": { "type": "number", "minimum": 0 },
+        "punch": { "type": "number", "minimum": 0 },
+        "bend": { "type": "number", "minimum": 0 },
+        "weld": { "type": "number", "minimum": 0 },
+        "galvanize": { "type": "number", "minimum": 0 },
+        "assembly": { "type": "number", "minimum": 0 },
+        "foundation": { "type": "number", "minimum": 0 },
+        "total": { "type": "number", "minimum": 0 }
+      }
+    },
+    "direct_cost": { "type": "number", "minimum": 0 },
+    "overhead": { "type": "number", "minimum": 0 },
+    "margin": { "type": "number", "minimum": 0 },
+    "tax": { "type": "number", "minimum": 0 },
+    "total": { "type": "number", "minimum": 0 },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "steel_per_kg", "aluminum_per_kg", "connector_per_set", "concrete_per_m3",
+        "galvanize_per_m2", "weld_per_m", "labor_rate_per_hour", "setup_per_item",
+        "overhead_rate", "margin_rate", "tax_rate"
+      ],
+      "properties": {
+        "steel_per_kg": { "type": "number", "minimum": 0 },
+        "aluminum_per_kg": { "type": "number", "minimum": 0 },
+        "connector_per_set": { "type": "number", "minimum": 0 },
+        "concrete_per_m3": { "type": "number", "minimum": 0 },
+        "galvanize_per_m2": { "type": "number", "minimum": 0 },
+        "weld_per_m": { "type": "number", "minimum": 0 },
+        "labor_rate_per_hour": { "type": "number", "exclusiveMinimum": 0 },
+        "setup_per_item": { "type": "number", "minimum": 0 },
+        "overhead_rate": { "type": "number", "minimum": 0 },
+        "margin_rate": { "type": "number", "minimum": 0 },
+        "tax_rate": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material_id", "name", "kind", "thickness_mm", "finish", "sheets", "sheet_length_mm",
+        "sheet_width_mm", "sheet_area_m2", "sheet_weight_kg", "area_m2", "weight_kg",
+        "price_per_kg", "amount"
+      ],
+      "properties": {
+        "material_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["Q235", "Q355", "6063"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "finish": { "enum": ["hotdip", "mill", "anodized"] },
+        "sheets": { "type": "integer", "minimum": 1 },
+        "sheet_length_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_width_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "sheet_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "area_m2": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "price_per_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id", "name", "quantity", "category", "material_id", "kind", "thickness_mm",
+        "span_mm", "height_mm", "plate_weight_kg", "profile_weight_kg", "weight_kg",
+        "total_weight_kg", "galvanized_area_m2", "bolt_count", "concrete_volume_m3", "part_count"
+      ],
+      "properties": {
+        "item_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "material_id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["Q235", "Q355", "6063"] },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "span_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "plate_weight_kg": { "type": "number", "minimum": 0 },
+        "profile_weight_kg": { "type": "number", "minimum": 0 },
+        "weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "total_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "galvanized_area_m2": { "type": "number", "minimum": 0 },
+        "bolt_count": { "type": "integer", "minimum": 0 },
+        "concrete_volume_m3": { "type": "number", "minimum": 0 },
+        "part_count": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "detail", "quantity", "unit", "unit_price", "amount"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" },
+        "quantity": { "type": "number", "minimum": 0 },
+        "unit": { "type": "string", "minLength": 1 },
+        "unit_price": { "type": "number", "minimum": 0 },
+        "amount": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}
