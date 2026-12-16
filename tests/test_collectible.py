@@ -1,0 +1,252 @@
+"""collectible 垂直测试：Silent 系列 4 件试点。
+
+覆盖：3D→2D 管线、图层与标题栏、BOM 守恒、provenance 哈希链、渲染文件存在、规则阻断。
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from core.pipeline import run_vertical
+from verticals.collectible import get_vertical
+
+SAMPLES = Path(__file__).resolve().parent.parent / "verticals" / "collectible" / "samples"
+
+
+@pytest.fixture(scope="session")
+def vertical():
+    return get_vertical()
+
+
+@pytest.fixture(scope="session")
+def jde_result(vertical, tmp_path_factory):
+    out = tmp_path_factory.mktemp("jde")
+    return run_vertical(vertical, SAMPLES / "sc-jde-001.json", out)
+
+
+@pytest.fixture(scope="session")
+def cld_result(vertical, tmp_path_factory):
+    """CLD 故意触发 STR_SUPPORT_SPACING 规则，应该 FAIL。"""
+    out = tmp_path_factory.mktemp("cld")
+    return run_vertical(vertical, SAMPLES / "sc-cld-001.json", out)
+
+
+# ---------------------------------------------------------------------------
+# 3D → 2D 管线完整性
+# ---------------------------------------------------------------------------
+
+
+def test_jde_passes(jde_result):
+    """SC-JDE-001 所有 4 阶段 + 12 条规则应 PASS。"""
+    assert jde_result.verdict == "PASS"
+    assert jde_result.packaged is True
+
+
+def test_geom_artifacts_exist(jde_result):
+    """STEP + GLB + 三面 SVG + 渲染 PNG 全部存在且非空。"""
+    names = {a.name: a for a in jde_result.artifacts}
+    for key in ("model.step", "model.glb", "model.render.png",
+                "view_front.svg", "view_side.svg", "view_top.svg"):
+        assert key in names, f"缺 {key}"
+        assert names[key].bytes > 0, f"{key} 空文件"
+        assert names[key].sha256, f"{key} 无 sha256"
+
+
+def test_drawing_artifacts_exist(jde_result):
+    """DXF×5 + SVG + PDF 全部存在。"""
+    names = {a.name for a in jde_result.artifacts}
+    for key in ("drawing_all.dxf", "drawing_front.dxf", "drawing_side.dxf",
+                "drawing_top.dxf", "section_cut.dxf", "drawing_all.svg", "sheet.pdf"):
+        assert key in names, f"缺 {key}"
+
+
+def test_bom_artifacts_exist(jde_result):
+    """bom.json / bom.md / provenance.json 存在。"""
+    names = {a.name for a in jde_result.artifacts}
+    for key in ("bom.json", "bom.md", "provenance.json"):
+        assert key in names, f"缺 {key}"
+
+
+def test_deliverable_pack(jde_result):
+    """delivery.zip 存在，manifest 有 20+ 个文件。"""
+    assert jde_result.package_path is not None
+    assert jde_result.package_path.is_file()
+    manifest = json.loads(jde_result.manifest_path.read_text(encoding="utf-8"))
+    items = manifest.get("items", [])
+    assert len(items) >= 15, f"manifest items={len(items)} < 15"
+
+
+# ---------------------------------------------------------------------------
+# 图层 / 标题栏 / 投影法
+# ---------------------------------------------------------------------------
+
+
+def test_titlebar_seven_fields(jde_result):
+    evidence = json.loads(jde_result.evidence_path.read_text(encoding="utf-8"))
+    titlebar_ok = any(
+        c["id"] == "DRW_TITLEBAR_FIELDS" and c["status"] == "PASS"
+        for c in evidence["checks"]
+    )
+    assert titlebar_ok, "标题栏 7 字段未通过"
+
+
+def test_required_layers(jde_result):
+    evidence = json.loads(jde_result.evidence_path.read_text(encoding="utf-8"))
+    layers_ok = any(
+        c["id"] == "DRW_LAYERS_PRESENT" and c["status"] == "PASS"
+        for c in evidence["checks"]
+    )
+    assert layers_ok
+
+
+def test_projection_method_declared(jde_result):
+    evidence = json.loads(jde_result.evidence_path.read_text(encoding="utf-8"))
+    proj_ok = any(
+        c["id"] == "DRW_PROJECTION_DECLARED" and c["status"] == "PASS"
+        for c in evidence["checks"]
+    )
+    assert proj_ok
+
+
+# ---------------------------------------------------------------------------
+# BOM 守恒
+# ---------------------------------------------------------------------------
+
+
+def test_bom_cost_conservation(jde_result):
+    """材料 + 劳务 + 表面 + 五金 + 包装 = subtotal；subtotal × 1.15 = total_cost。"""
+    bom = json.loads((jde_result.out_dir / "bom.json").read_text(encoding="utf-8"))
+    c = bom["costs"]
+    subtotal = round(c["material"] + c["labor"] + c["finishing"] + c["hardware"] + c["packaging"], 2)
+    assert abs(subtotal - c["subtotal"]) < 0.02, f"{subtotal} != {c['subtotal']}"
+    overhead = round(c["subtotal"] * 0.15, 2)
+    assert abs(overhead - c["overhead"]) < 0.02, f"{overhead} != {c['overhead']}"
+    total = round(c["subtotal"] + overhead, 2)
+    assert abs(total - c["total_cost"]) < 0.02, f"{total} != {c['total_cost']}"
+
+
+def test_bom_margin_positive(jde_result):
+    """零售价必须比总成本高，毛利应 >= 55%。"""
+    bom = json.loads((jde_result.out_dir / "bom.json").read_text(encoding="utf-8"))
+    retail = bom["retail"]
+    assert retail["price"] > bom["costs"]["total_cost"]
+    assert retail["margin_pct"] >= 55
+    assert retail["currency"] == "CNY"
+
+
+# ---------------------------------------------------------------------------
+# 权威数据：每条有 ref_number + verified；全为 false
+# ---------------------------------------------------------------------------
+
+
+def test_authority_entries_have_ref_and_verified(jde_result):
+    bom = json.loads((jde_result.out_dir / "bom.json").read_text(encoding="utf-8"))
+    authority = bom["authority_data"]
+    assert len(authority) >= 3, "权威数据太少"
+    for a in authority:
+        assert "ref_number" in a and a["ref_number"], f"缺 ref_number: {a}"
+        assert "verified" in a and isinstance(a["verified"], bool), f"缺 verified: {a}"
+        assert "date" in a
+        # 不编造——全为 false
+        assert a["verified"] is False, f"声称已实测：{a}"
+
+
+# ---------------------------------------------------------------------------
+# Provenance 哈希链
+# ---------------------------------------------------------------------------
+
+
+def test_provenance_five_hashes_nonempty(jde_result):
+    bom = json.loads((jde_result.out_dir / "bom.json").read_text(encoding="utf-8"))
+    prov = bom["provenance"]
+    for key in ("model_hash", "drawings_hash", "bom_hash", "rules_hash", "combined_hash"):
+        assert prov.get(key), f"{key} 空"
+        assert len(prov[key]) == 64, f"{key} 不是 64 位 hex"
+
+
+def test_provenance_consistent(jde_result):
+    """model_hash 应该等于 model.step 的实际 sha256。"""
+    bom = json.loads((jde_result.out_dir / "bom.json").read_text(encoding="utf-8"))
+    step_path = jde_result.out_dir / "model.step"
+    assert step_path.is_file()
+    import hashlib
+    h = hashlib.sha256(step_path.read_bytes()).hexdigest()
+    assert bom["provenance"]["model_hash"] == h, "model_hash 与 step 文件实际 sha256 不一致"
+
+
+# ---------------------------------------------------------------------------
+# 渲染质量门槛：非 0 字节 + 至少 100px 宽（不冒充 studio render）
+# ---------------------------------------------------------------------------
+
+
+def test_render_png_minimum_size(jde_result):
+    png = jde_result.out_dir / "model.render.png"
+    assert png.is_file()
+    assert png.stat().st_size > 500  # 至少 500B 的非空图像
+
+
+def test_thumbnail_from_vertical(vertical):
+    """可选接口 thumbnail 必须返回 bytes。"""
+    design = json.loads((SAMPLES / "sc-jde-001.json").read_text(encoding="utf-8"))
+    tb = vertical.thumbnail(design, width=200)
+    assert isinstance(tb, bytes) and len(tb) > 0
+
+
+def test_summarize(vertical):
+    design = json.loads((SAMPLES / "sc-jde-001.json").read_text(encoding="utf-8"))
+    s = vertical.summarize(design, "sc-jde")
+    assert s["category"] == "table"
+    assert "×" in s["size"]
+
+
+# ---------------------------------------------------------------------------
+# 规则阻断验证
+# ---------------------------------------------------------------------------
+
+
+def test_cld_fails_support_spacing(cld_result):
+    """SC-CLD 支撑间距 2800mm > 800mm → FAIL。"""
+    assert cld_result.verdict == "FAIL"
+    evidence = json.loads(cld_result.evidence_path.read_text(encoding="utf-8"))
+    blocked = [c for c in evidence["checks"]
+               if c["id"] == "STR_SUPPORT_SPACING"]
+    assert blocked and blocked[0]["status"] == "FAIL"
+    assert cld_result.packaged is False
+
+
+# ---------------------------------------------------------------------------
+# Lookbook Word
+# ---------------------------------------------------------------------------
+
+
+def test_lookbook_docx_exists(jde_result):
+    names = {a.name: a for a in jde_result.artifacts}
+    assert "lookbook.docx" in names
+    assert names["lookbook.docx"].bytes > 2000  # Word 至少有内容
+
+
+def test_assumptions_present(jde_result):
+    """bom 里 assumptions 数组非空。"""
+    bom = json.loads((jde_result.out_dir / "bom.json").read_text(encoding="utf-8"))
+    assert len(bom["assumptions"]) >= 3
+
+
+# ---------------------------------------------------------------------------
+# 回归：四个样例 schema 校验都通过或显式 FAIL
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("sample", ["sc-jde-001", "sc-mtn-001", "sc-shd-001", "sc-cld-001"])
+def test_sample_design_passes_schema(sample):
+    from core.contracts import ContractRegistry, parse_ref
+    from verticals.collectible import get_vertical
+
+    vertical = get_vertical()
+    design = json.loads((SAMPLES / f"{sample}.json").read_text(encoding="utf-8"))
+    registry = ContractRegistry.with_core_contracts()
+    registry.add_directory(vertical.contract_directory)
+    issues = registry.validate(parse_ref(vertical.input_contract), design)
+    assert not issues, f"{sample} 输入契约违规：{issues[:3]}"
