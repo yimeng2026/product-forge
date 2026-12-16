@@ -14,6 +14,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 KINDS = ("Q235", "Q355", "6063")
 STEEL_KINDS = ("Q235", "Q355")
 ALUMINUM_KIND = "6063"
@@ -100,10 +102,6 @@ CATEGORY_SPEC: dict[str, dict[str, Any]] = {
 }
 
 
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
-
-
 class DesignError(ValueError):
     """设计无法分解为可加工的构件与板件。"""
 
@@ -161,13 +159,13 @@ class Section:
         return {
             "key": self.key,
             "shape": self.shape,
-            "height_mm": _round(self.height),
-            "width_mm": _round(self.width),
-            "lip_mm": _round(self.lip),
-            "thickness_mm": _round(self.thickness),
-            "area_mm2": _round(self.area_mm2),
-            "inertia_mm4": _round(self.inertia_mm4),
-            "modulus_mm3": _round(self.modulus_mm3),
+            "height_mm": money(self.height, 3),
+            "width_mm": money(self.width, 3),
+            "lip_mm": money(self.lip, 3),
+            "thickness_mm": money(self.thickness, 3),
+            "area_mm2": money(self.area_mm2, 3),
+            "inertia_mm4": money(self.inertia_mm4, 3),
+            "modulus_mm3": money(self.modulus_mm3, 3),
         }
 
 
@@ -256,7 +254,7 @@ class Material:
             "material_id": self.id,
             "name": self.name,
             "kind": self.kind,
-            "thickness_mm": _round(self.thickness),
+            "thickness_mm": money(self.thickness, 3),
             "finish": self.finish,
             "density_kg_m3": self.density,
         }
@@ -347,9 +345,9 @@ class Hole:
         return {
             "id": self.id,
             "part_id": self.part_id,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
-            "diameter_mm": _round(self.diameter),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
+            "diameter_mm": money(self.diameter, 3),
             "kind": self.kind,
         }
 
@@ -419,13 +417,13 @@ class Part:
             "key": self.key,
             "role": self.role,
             "kind": self.kind,
-            "length_mm": _round(self.length),
-            "width_mm": _round(self.width),
-            "thickness_mm": _round(self.thickness),
+            "length_mm": money(self.length, 3),
+            "width_mm": money(self.width, 3),
+            "thickness_mm": money(self.thickness, 3),
             "quantity": self.quantity,
-            "area_m2": _round(self.area_m2, 6),
-            "weight_kg": _round(self.weight_kg, 4),
-            "surface_m2": _round(self.surface_m2, 6),
+            "area_m2": money(self.area_m2, 6),
+            "weight_kg": money(self.weight_kg, 4),
+            "surface_m2": money(self.surface_m2, 6),
             "bend_count": self.bend_count,
             "holes": [hole.to_dict() for hole in self.holes],
         }
@@ -461,12 +459,12 @@ class Foundation:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "length_mm": _round(self.length),
-            "width_mm": _round(self.width),
-            "depth_mm": _round(self.depth),
+            "length_mm": money(self.length, 3),
+            "width_mm": money(self.width, 3),
+            "depth_mm": money(self.depth, 3),
             "grade": self.grade,
-            "volume_m3": _round(self.volume_m3, 4),
-            "weight_kn": _round(self.weight_kn, 3),
+            "volume_m3": money(self.volume_m3, 4),
+            "weight_kn": money(self.weight_kn, 3),
         }
 
 
@@ -685,38 +683,38 @@ class Item:
             "category": self.category,
             "material_id": self.material.id,
             "kind": self.material.kind,
-            "thickness_mm": _round(self.material.thickness),
+            "thickness_mm": money(self.material.thickness, 3),
             "finish": self.material.finish,
             "quantity": self.quantity,
-            "span_mm": _round(self.span),
-            "height_mm": _round(self.height),
-            "tilt_deg": _round(self.tilt),
-            "module_length_mm": _round(self.module_length),
-            "module_width_mm": _round(self.module_width),
+            "span_mm": money(self.span, 3),
+            "height_mm": money(self.height, 3),
+            "tilt_deg": money(self.tilt, 3),
+            "module_length_mm": money(self.module_length, 3),
+            "module_width_mm": money(self.module_width, 3),
             "modules_per_row": self.modules_per_row,
             "rows": self.rows,
-            "beam_spacing_mm": _round(self.beam_spacing),
-            "row_spacing_mm": _round(self.row_spacing),
-            "foundation_spacing_mm": _round(self.foundation_spacing),
-            "bolt_diameter_mm": _round(self.bolt_diameter),
+            "beam_spacing_mm": money(self.beam_spacing, 3),
+            "row_spacing_mm": money(self.row_spacing, 3),
+            "foundation_spacing_mm": money(self.foundation_spacing, 3),
+            "bolt_diameter_mm": money(self.bolt_diameter, 3),
             "connector_holes": self.connector_holes,
-            "hole_edge_mm": _round(self.hole_edge),
-            "hole_pitch_mm": _round(self.hole_pitch),
-            "brace_angle_deg": _round(self.brace_angle),
-            "zinc_um": _round(self.zinc_um),
+            "hole_edge_mm": money(self.hole_edge, 3),
+            "hole_pitch_mm": money(self.hole_pitch, 3),
+            "brace_angle_deg": money(self.brace_angle, 3),
+            "zinc_um": money(self.zinc_um, 3),
             "sections": {key: str(value) for key, value in self.sections.items()},
-            "plate_area_m2": _round(self.plate_area_m2, 6),
-            "plate_weight_kg": _round(self.plate_weight_kg, 4),
-            "profile_weight_kg": _round(self.profile_weight_kg, 4),
-            "steel_weight_kg": _round(self.steel_weight_kg, 4),
-            "aluminum_weight_kg": _round(self.aluminum_weight_kg, 4),
-            "weight_kg": _round(self.weight_kg, 4),
-            "galvanized_area_m2": _round(self.galvanized_area_m2, 6),
-            "cut_length_mm": _round(self.cut_length_mm),
-            "bend_length_mm": _round(self.bend_length_mm),
-            "weld_length_mm": _round(self.weld_length_mm),
+            "plate_area_m2": money(self.plate_area_m2, 6),
+            "plate_weight_kg": money(self.plate_weight_kg, 4),
+            "profile_weight_kg": money(self.profile_weight_kg, 4),
+            "steel_weight_kg": money(self.steel_weight_kg, 4),
+            "aluminum_weight_kg": money(self.aluminum_weight_kg, 4),
+            "weight_kg": money(self.weight_kg, 4),
+            "galvanized_area_m2": money(self.galvanized_area_m2, 6),
+            "cut_length_mm": money(self.cut_length_mm, 3),
+            "bend_length_mm": money(self.bend_length_mm, 3),
+            "weld_length_mm": money(self.weld_length_mm, 3),
             "bolt_count": self.bolt_count,
-            "concrete_volume_m3": _round(self.concrete_volume_m3, 4),
+            "concrete_volume_m3": money(self.concrete_volume_m3, 4),
             "part_count": len(self.parts),
             "parts": [part.to_dict() for part in self.parts],
         }

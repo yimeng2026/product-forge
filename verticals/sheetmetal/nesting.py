@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Sequence
+from typing import Any, Sequence
 
-from core.fab.nesting import NestItem, nest as nest_rectangles
-from core.fab.nesting import to_dict as rects_to_dict
+from core.fab.nesting import NestItem, contract_dict
+from core.fab.nesting import nest as nest_rectangles
 from core.geometry import NestResult
 
 from .model import Part
@@ -37,14 +37,4 @@ def nesting_to_dict(result: NestResult, parts: Sequence[Part]) -> dict[str, Any]
         for instance in range(1, part.quantity + 1)
     ]
     material_names = {part.material.id: f"{part.material.name}（{part.material.grade} {part.material.thickness:g} mm）" for part in parts}
-    data = rects_to_dict(result, items, material_names, contract=NESTING_CONTRACT)
-    data["spacing_mm"] = data.pop("kerf_mm")
-    data.pop("contract", None)
-    return {"contract": NESTING_CONTRACT, **data}
-
-
-def sheet_counts(nesting: Mapping[str, Any]) -> dict[str, int]:
-    counts: dict[str, int] = {}
-    for sheet in nesting["sheets"]:
-        counts[sheet["material_id"]] = counts.get(sheet["material_id"], 0) + 1
-    return counts
+    return contract_dict(result, items, material_names, NESTING_CONTRACT)

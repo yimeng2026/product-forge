@@ -4,26 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from core.fab.cost import labor_line, money
+from core.fab.nesting import sheet_counts
+
 from .model import Item
-from .nesting import sheet_counts
 
 QUOTE_CONTRACT = "quote.solarmount@1.0.0"
-
-
-def _round(value: float, digits: int = 2) -> float:
-    return round(float(value) + 0.0, digits)
-
-
-def _labor_line(line_id: str, label: str, detail: str, hours: float, labor: float) -> dict[str, Any]:
-    return {
-        "id": line_id,
-        "label": label,
-        "detail": detail,
-        "quantity": _round(hours, 3),
-        "unit": "h",
-        "unit_price": labor,
-        "amount": _round(hours * labor),
-    }
 
 
 class SolarMountCostModel:
@@ -52,17 +38,17 @@ class SolarMountCostModel:
                     "material_id": material.id,
                     "name": material.name,
                     "kind": material.kind,
-                    "thickness_mm": _round(material.thickness),
+                    "thickness_mm": money(material.thickness),
                     "finish": material.finish,
                     "sheets": sheets,
-                    "sheet_length_mm": _round(material.sheet_length, 1),
-                    "sheet_width_mm": _round(material.sheet_width, 1),
-                    "sheet_area_m2": _round(material.sheet_area_m2, 4),
-                    "sheet_weight_kg": _round(material.sheet_weight_kg, 3),
-                    "area_m2": _round(area, 4),
-                    "weight_kg": _round(area * (material.thickness / 1000.0) * material.density, 3),
+                    "sheet_length_mm": money(material.sheet_length, 1),
+                    "sheet_width_mm": money(material.sheet_width, 1),
+                    "sheet_area_m2": money(material.sheet_area_m2, 4),
+                    "sheet_weight_kg": money(material.sheet_weight_kg, 3),
+                    "area_m2": money(area, 4),
+                    "weight_kg": money(area * (material.thickness / 1000.0) * material.density, 3),
                     "price_per_kg": material.price_per_kg,
-                    "amount": _round(row_area * (material.thickness / 1000.0) * material.density * material.price_per_kg),
+                    "amount": money(row_area * (material.thickness / 1000.0) * material.density * material.price_per_kg),
                 }
             )
 
@@ -91,10 +77,10 @@ class SolarMountCostModel:
                     "id": "STEEL",
                     "label": "钢构件与钢板",
                     "detail": f"{steel_kg:.2f} kg（Q235/Q355，按体积 × 7850 kg/m³）",
-                    "quantity": _round(steel_kg, 3),
+                    "quantity": money(steel_kg, 3),
                     "unit": "kg",
                     "unit_price": steel_price,
-                    "amount": _round(steel_kg * steel_price),
+                    "amount": money(steel_kg * steel_price),
                 }
             )
         if aluminum_kg > 0:
@@ -103,10 +89,10 @@ class SolarMountCostModel:
                     "id": "ALUMINUM",
                     "label": "铝型材",
                     "detail": f"{aluminum_kg:.2f} kg（6063-T5，按体积 × 2700 kg/m³）",
-                    "quantity": _round(aluminum_kg, 3),
+                    "quantity": money(aluminum_kg, 3),
                     "unit": "kg",
                     "unit_price": aluminum_price,
-                    "amount": _round(aluminum_kg * aluminum_price),
+                    "amount": money(aluminum_kg * aluminum_price),
                 }
             )
         if galvanized_area > 0:
@@ -115,10 +101,10 @@ class SolarMountCostModel:
                     "id": "GALVANIZE",
                     "label": "热浸锌",
                     "detail": f"{galvanized_area:.2f} m²（构件表面积累加，含型钢内外表面）",
-                    "quantity": _round(galvanized_area, 3),
+                    "quantity": money(galvanized_area, 3),
                     "unit": "m²",
                     "unit_price": galvanize_price,
-                    "amount": _round(galvanized_area * galvanize_price),
+                    "amount": money(galvanized_area * galvanize_price),
                 }
             )
         if bolt_sets > 0:
@@ -131,7 +117,7 @@ class SolarMountCostModel:
                     "quantity": bolt_sets,
                     "unit": "套",
                     "unit_price": connector_price,
-                    "amount": _round(bolt_sets * connector_price),
+                    "amount": money(bolt_sets * connector_price),
                 }
             )
         if concrete_m3 > 0:
@@ -140,36 +126,36 @@ class SolarMountCostModel:
                     "id": "CONCRETE",
                     "label": "混凝土基础",
                     "detail": f"{concrete_m3:.3f} m³（C25 及以上，按抗倾覆反算）",
-                    "quantity": _round(concrete_m3, 3),
+                    "quantity": money(concrete_m3, 3),
                     "unit": "m³",
                     "unit_price": concrete_price,
-                    "amount": _round(concrete_m3 * concrete_price),
+                    "amount": money(concrete_m3 * concrete_price),
                 }
             )
-        lines.append(_labor_line("CUT", "切割下料", f"轮廓与型材 {cut_m:.2f} m", cut_hours, labor))
+        lines.append(labor_line("CUT", "切割下料", f"轮廓与型材 {cut_m:.2f} m", cut_hours, labor))
         if punch_hours > 0:
-            lines.append(_labor_line("PUNCH", "冲孔", f"{bolt_sets} 个螺栓孔", punch_hours, labor))
+            lines.append(labor_line("PUNCH", "冲孔", f"{bolt_sets} 个螺栓孔", punch_hours, labor))
         if bend_m > 0:
-            lines.append(_labor_line("BEND", "折弯", f"折弯线 {bend_m:.2f} m", bend_hours, labor))
+            lines.append(labor_line("BEND", "折弯", f"折弯线 {bend_m:.2f} m", bend_hours, labor))
         if weld_m > 0:
             lines.append(
                 {
                     "id": "WELD",
                     "label": "焊接",
                     "detail": f"焊缝 {weld_m:.2f} m（焊材与保护气）",
-                    "quantity": _round(weld_m, 3),
+                    "quantity": money(weld_m, 3),
                     "unit": "m",
                     "unit_price": weld_price,
-                    "amount": _round(weld_m * weld_price),
+                    "amount": money(weld_m * weld_price),
                 }
             )
-            lines.append(_labor_line("WELD-LABOR", "焊接工时", f"{weld_m:.2f} m", weld_hours, labor))
+            lines.append(labor_line("WELD-LABOR", "焊接工时", f"{weld_m:.2f} m", weld_hours, labor))
         if galvanize_hours > 0:
-            lines.append(_labor_line("GALV-LABOR", "镀锌工时", f"{galvanized_area:.2f} m²", galvanize_hours, labor))
+            lines.append(labor_line("GALV-LABOR", "镀锌工时", f"{galvanized_area:.2f} m²", galvanize_hours, labor))
         if foundation_hours > 0:
-            lines.append(_labor_line("FOUNDATION", "基础施工", f"{concrete_m3:.3f} m³", foundation_hours, labor))
+            lines.append(labor_line("FOUNDATION", "基础施工", f"{concrete_m3:.3f} m³", foundation_hours, labor))
         if assembly_hours > 0:
-            lines.append(_labor_line("ASSEMBLY", "组装", f"{unit_count} 套支架", assembly_hours, labor))
+            lines.append(labor_line("ASSEMBLY", "组装", f"{unit_count} 套支架", assembly_hours, labor))
         lines.append(
             {
                 "id": "SETUP",
@@ -178,15 +164,15 @@ class SolarMountCostModel:
                 "quantity": len(items),
                 "unit": "次",
                 "unit_price": setup_price,
-                "amount": _round(len(items) * setup_price),
+                "amount": money(len(items) * setup_price),
             }
         )
 
-        direct = _round(sum(line["amount"] for line in lines))
-        overhead = _round(direct * float(pricing["overhead_rate"]))
-        margin = _round((direct + overhead) * float(pricing["margin_rate"]))
-        tax = _round((direct + overhead + margin) * float(pricing["tax_rate"]))
-        total = _round(direct + overhead + margin + tax)
+        direct = money(sum(line["amount"] for line in lines))
+        overhead = money(direct * float(pricing["overhead_rate"]))
+        margin = money((direct + overhead) * float(pricing["margin_rate"]))
+        tax = money((direct + overhead + margin) * float(pricing["tax_rate"]))
+        total = money(direct + overhead + margin + tax)
 
         item_rows = [
             {
@@ -196,31 +182,31 @@ class SolarMountCostModel:
                 "category": item.category,
                 "material_id": item.material.id,
                 "kind": item.material.kind,
-                "thickness_mm": _round(item.material.thickness),
-                "span_mm": _round(item.span),
-                "height_mm": _round(item.height),
-                "plate_weight_kg": _round(item.plate_weight_kg, 4),
-                "profile_weight_kg": _round(item.profile_weight_kg, 4),
-                "weight_kg": _round(item.weight_kg, 4),
-                "total_weight_kg": _round(item.weight_kg * item.quantity, 4),
-                "galvanized_area_m2": _round(item.galvanized_area_m2, 4),
+                "thickness_mm": money(item.material.thickness),
+                "span_mm": money(item.span),
+                "height_mm": money(item.height),
+                "plate_weight_kg": money(item.plate_weight_kg, 4),
+                "profile_weight_kg": money(item.profile_weight_kg, 4),
+                "weight_kg": money(item.weight_kg, 4),
+                "total_weight_kg": money(item.weight_kg * item.quantity, 4),
+                "galvanized_area_m2": money(item.galvanized_area_m2, 4),
                 "bolt_count": item.bolt_count,
-                "concrete_volume_m3": _round(item.concrete_volume_m3, 4),
+                "concrete_volume_m3": money(item.concrete_volume_m3, 4),
                 "part_count": len(item.parts),
             }
             for item in items
         ]
 
         hours = {
-            "cut": _round(cut_hours, 4),
-            "punch": _round(punch_hours, 4),
-            "bend": _round(bend_hours, 4),
-            "weld": _round(weld_hours, 4),
-            "galvanize": _round(galvanize_hours, 4),
-            "assembly": _round(assembly_hours, 4),
-            "foundation": _round(foundation_hours, 4),
+            "cut": money(cut_hours, 4),
+            "punch": money(punch_hours, 4),
+            "bend": money(bend_hours, 4),
+            "weld": money(weld_hours, 4),
+            "galvanize": money(galvanize_hours, 4),
+            "assembly": money(assembly_hours, 4),
+            "foundation": money(foundation_hours, 4),
         }
-        hours["total"] = _round(sum(hours.values()), 4)
+        hours["total"] = money(sum(hours.values()), 4)
 
         return {
             "contract": QUOTE_CONTRACT,

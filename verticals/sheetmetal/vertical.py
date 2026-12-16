@@ -6,15 +6,17 @@ import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from core.checks import cost_conservation
 from core.evidence import KIND_INVARIANT, failed, passed
+from core.fab.cost import render_quote_md
 from core.geometry import check_inside_sheet, check_no_overlap, check_sheet_area_balance
 from core.pipeline import Document, RunContext, Stage, StageOutput
 from core.reporting import ReportSection
 from core.rules import Evaluator
 
 from .artifacts import render_cutlist_csv, render_nesting_svg
-from .checks import check_cost_conservation, check_material_accounting, check_nesting_complete, check_parts
-from .costing import SheetMetalCostModel, render_quote_md
+from .checks import check_material_accounting, check_nesting_complete, check_parts
+from .costing import SheetMetalCostModel
 from .document import build_product_document
 from .dxf import MEDIA_TYPE as DXF_MEDIA_TYPE
 from .dxf import render_part_dxf
@@ -87,7 +89,7 @@ def stage_cost(ctx: RunContext) -> StageOutput:
     quote = SheetMetalCostModel().cost(ctx.design, parts, nesting)
     checks = [
         check_material_accounting(quote, parts, nesting),
-        check_cost_conservation(quote),
+        cost_conservation(quote),
     ]
     artifacts = [
         ctx.write_artifact("quote.json", "quote", "application/json", _json(quote)),

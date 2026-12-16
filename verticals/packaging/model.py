@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 KINDS = ("corrugated", "kraft", "white_card", "coated")
 FLUTES = ("B", "C", "E")
 ECT_KN_PER_M = {"B": 4.5, "C": 5.5, "E": 3.0}  # 边压强度参考值
@@ -31,10 +33,6 @@ CATEGORIES: dict[str, dict[str, Any]] = {
 
 class DesignError(ValueError):
     """设计无法展开为可模切的纸制品。"""
-
-
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 @dataclass(frozen=True)
@@ -89,12 +87,12 @@ class Material:
             "name": self.name,
             "kind": self.kind,
             "flute": self.flute,
-            "grammage": _round(self.grammage, 1),
-            "thickness_mm": _round(self.thickness),
-            "sheet_length_mm": _round(self.sheet_length, 1),
-            "sheet_width_mm": _round(self.sheet_width, 1),
-            "sheet_area_m2": _round(self.sheet_area_m2, 4),
-            "sheet_weight_kg": _round(self.sheet_weight_kg, 4),
+            "grammage": money(self.grammage, 1),
+            "thickness_mm": money(self.thickness, 3),
+            "sheet_length_mm": money(self.sheet_length, 1),
+            "sheet_width_mm": money(self.sheet_width, 1),
+            "sheet_area_m2": money(self.sheet_area_m2, 4),
+            "sheet_weight_kg": money(self.sheet_weight_kg, 4),
             "price_per_sheet": self.price_per_sheet,
         }
 
@@ -122,7 +120,7 @@ class Crease:
     length: float
 
     def to_dict(self) -> dict[str, Any]:
-        return {"orientation": self.orientation, "offset_mm": _round(self.offset), "length_mm": _round(self.length)}
+        return {"orientation": self.orientation, "offset_mm": money(self.offset, 3), "length_mm": money(self.length, 3)}
 
 
 @dataclass(frozen=True)
@@ -199,25 +197,25 @@ class Item:
             "material_id": self.material.id,
             "kind": self.material.kind,
             "flute": self.material.flute,
-            "grammage": _round(self.material.grammage, 1),
-            "thickness_mm": _round(self.material.thickness),
+            "grammage": money(self.material.grammage, 1),
+            "thickness_mm": money(self.material.thickness, 3),
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "depth_mm": _round(self.depth),
-            "height_mm": _round(self.height),
-            "blank_width_mm": _round(self.blank_width),
-            "blank_height_mm": _round(self.blank_height),
-            "blank_area_m2": _round(self.blank_area_m2, 6),
-            "weight_kg": _round(self.weight_kg, 4),
-            "die_length_mm": _round(self.die_length_mm),
+            "width_mm": money(self.width, 3),
+            "depth_mm": money(self.depth, 3),
+            "height_mm": money(self.height, 3),
+            "blank_width_mm": money(self.blank_width, 3),
+            "blank_height_mm": money(self.blank_height, 3),
+            "blank_area_m2": money(self.blank_area_m2, 6),
+            "weight_kg": money(self.weight_kg, 4),
+            "die_length_mm": money(self.die_length_mm, 3),
             "crease_count": len(self.creases),
-            "crease_length_mm": _round(self.crease_length_mm),
-            "glue_tab_mm": _round(self.glue_tab),
-            "flap_mm": _round(self.flap),
-            "bleed_mm": _round(self.bleed),
-            "crease_width_mm": _round(self.crease_width),
+            "crease_length_mm": money(self.crease_length_mm, 3),
+            "glue_tab_mm": money(self.glue_tab, 3),
+            "flap_mm": money(self.flap, 3),
+            "bleed_mm": money(self.bleed, 3),
+            "crease_width_mm": money(self.crease_width, 3),
             "print_colors": self.print_colors,
-            "print_area_m2": _round(self.print_area_m2, 6),
-            "load_kg": _round(self.load_kg, 2),
-            "load_capacity_kg": _round(self.load_capacity_kg(), 2),
+            "print_area_m2": money(self.print_area_m2, 6),
+            "load_kg": money(self.load_kg, 2),
+            "load_capacity_kg": money(self.load_capacity_kg(), 2),
         }

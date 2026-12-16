@@ -11,6 +11,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 KINDS = ("fr_board", "hpl", "veneer", "solid_surface", "stainless")
 BOARD_KINDS = ("fr_board", "hpl")
 TOP_KINDS = ("fr_board", "hpl", "solid_surface")
@@ -69,10 +71,6 @@ CATEGORY_SPEC: dict[str, dict[str, Any]] = {
 
 class DesignError(ValueError):
     """设计无法分解为可加工的酒店家具。"""
-
-
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 def side_height(height: float, ground_clearance: float, top_thickness: float) -> float:
@@ -205,9 +203,9 @@ class Part:
             "key": self.key,
             "role": self.role,
             "material_id": self.material_id,
-            "length_mm": _round(self.length),
-            "width_mm": _round(self.width),
-            "area_m2": _round(self.area_m2, 6),
+            "length_mm": money(self.length, 3),
+            "width_mm": money(self.width, 3),
+            "area_m2": money(self.area_m2, 6),
             "edge_sides": list(self.edge_sides),
             "veneer_faces": self.veneer_faces,
         }
@@ -230,9 +228,9 @@ class Hole:
         return {
             "id": self.id,
             "part_id": self.part_id,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
-            "diameter_mm": _round(self.diameter),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
+            "diameter_mm": money(self.diameter, 3),
             "kind": self.kind,
         }
 
@@ -260,11 +258,11 @@ class Opening:
         return {
             "opening_id": self.id,
             "part_id": self.part_id,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "area_m2": _round(self.area_m2, 6),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "area_m2": money(self.area_m2, 6),
         }
 
 
@@ -280,10 +278,10 @@ class Basin:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "setback_mm": _round(self.setback),
-            "area_m2": _round(self.area_m2, 6),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "setback_mm": money(self.setback, 3),
+            "area_m2": money(self.area_m2, 6),
         }
 
 
@@ -334,15 +332,15 @@ class Rack:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "tube_diameter_mm": _round(self.tube_diameter, 1),
-            "tube_wall_mm": _round(self.tube_wall),
+            "tube_diameter_mm": money(self.tube_diameter, 1),
+            "tube_wall_mm": money(self.tube_wall, 3),
             "tube_count": self.tube_count,
-            "span_mm": _round(self.span),
-            "rated_load_kg": _round(self.rated_load_kg),
-            "moment_inertia_mm4": _round(self.moment_inertia, 2),
-            "deflection_mm": _round(self.deflection, 4),
-            "deflection_limit_mm": _round(self.deflection_limit, 4),
-            "capacity_kg": _round(self.capacity_kg, 3),
+            "span_mm": money(self.span, 3),
+            "rated_load_kg": money(self.rated_load_kg, 3),
+            "moment_inertia_mm4": money(self.moment_inertia, 2),
+            "deflection_mm": money(self.deflection, 4),
+            "deflection_limit_mm": money(self.deflection_limit, 4),
+            "capacity_kg": money(self.capacity_kg, 3),
         }
 
 
@@ -497,41 +495,41 @@ class Item:
             "category": self.category,
             "structure": self.structure,
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "depth_mm": _round(self.depth),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "depth_mm": money(self.depth, 3),
             "body_id": self.body.id,
             "body_kind": self.body.kind,
-            "body_thickness_mm": _round(self.body.thickness),
+            "body_thickness_mm": money(self.body.thickness, 3),
             "door_id": self.door.id,
             "door_kind": self.door.kind,
-            "door_thickness_mm": _round(self.door.thickness),
+            "door_thickness_mm": money(self.door.thickness, 3),
             "veneer_id": self.veneer.id,
-            "veneer_thickness_mm": _round(self.veneer.thickness),
+            "veneer_thickness_mm": money(self.veneer.thickness, 3),
             "shelf_count": self.shelf_count,
             "door_count": self.door_count,
             "drawer_count": self.drawer_count,
-            "drawer_depth_mm": _round(self.drawer_depth_mm),
+            "drawer_depth_mm": money(self.drawer_depth_mm, 3),
             "veneer_faces": self.veneer_faces,
-            "edge_band_mm": _round(self.edge_band),
+            "edge_band_mm": money(self.edge_band, 3),
             "abrasion_cycles": self.abrasion_cycles,
             "stain_grade": self.stain_grade,
-            "ground_clearance_mm": _round(self.ground_clearance),
+            "ground_clearance_mm": money(self.ground_clearance, 3),
             "moisture_pad": self.moisture_pad,
             "moisture_class": self.moisture_class,
             "hinge_count": self.hinge_count,
             "required_hinge_count": self.required_hinge_count,
-            "handle_pitch_mm": _round(self.handle_pitch),
-            "slide_length_mm": _round(self.slide_length),
-            "board_area_m2": _round(self.board_area_m2, 6),
-            "solid_surface_area_m2": _round(self.solid_surface_area_m2, 6),
-            "veneer_area_m2": _round(self.veneer_area_m2, 6),
-            "glass_area_m2": _round(self.glass_area_m2, 6),
-            "panel_weight_kg": _round(self.panel_weight_kg, 4),
-            "weight_kg": _round(self.weight_kg, 4),
-            "edge_length_mm": _round(self.edge_length_mm),
-            "cut_length_mm": _round(self.cut_length_mm),
-            "stainless_weight_kg": _round(self.stainless_weight_kg, 4),
+            "handle_pitch_mm": money(self.handle_pitch, 3),
+            "slide_length_mm": money(self.slide_length, 3),
+            "board_area_m2": money(self.board_area_m2, 6),
+            "solid_surface_area_m2": money(self.solid_surface_area_m2, 6),
+            "veneer_area_m2": money(self.veneer_area_m2, 6),
+            "glass_area_m2": money(self.glass_area_m2, 6),
+            "panel_weight_kg": money(self.panel_weight_kg, 4),
+            "weight_kg": money(self.weight_kg, 4),
+            "edge_length_mm": money(self.edge_length_mm, 3),
+            "cut_length_mm": money(self.cut_length_mm, 3),
+            "stainless_weight_kg": money(self.stainless_weight_kg, 4),
             "hardware_count": self.hardware_count,
             "part_count": len(self.parts),
             "parts": [part.to_dict() for part in self.parts],
@@ -541,15 +539,15 @@ class Item:
         if self.top is not None:
             data["top_id"] = self.top.id
             data["top_kind"] = self.top.kind
-            data["top_thickness_mm"] = _round(self.top.thickness)
+            data["top_thickness_mm"] = money(self.top.thickness, 3)
         if self.steel is not None:
             data["steel_id"] = self.steel.id
             data["steel_kind"] = self.steel.kind
-            data["steel_thickness_mm"] = _round(self.steel.thickness)
+            data["steel_thickness_mm"] = money(self.steel.thickness, 3)
         if self.basin is not None:
             basin = self.basin.to_dict()
-            basin["min_margin_mm"] = _round(self.basin_margin_mm)
-            basin["area_ratio"] = _round(self.basin_area_ratio, 4)
+            basin["min_margin_mm"] = money(self.basin_margin_mm, 3)
+            basin["area_ratio"] = money(self.basin_area_ratio, 4)
             data["basin"] = basin
         if self.rack is not None:
             data["rack"] = self.rack.to_dict()

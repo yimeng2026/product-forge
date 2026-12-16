@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
-from core.fab.images import render_sheet_png
-from core.fab.word import WordDocument
+from core.fab.word import WordDocument, add_dxf_list_section, add_nesting_section, add_quality_section
 from core.pipeline import Document, RunContext
 
 from .images import render_elevation, render_item_overview, render_load_diagram, render_section
@@ -25,10 +24,10 @@ def build_product_document(ctx: RunContext, evidence: Mapping[str, Any]) -> Docu
     _schematic(document, items)
     _bom(document, items)
     _checks(document, items)
-    _nesting(document, nesting)
+    add_nesting_section(document, nesting)
     _cost(document, quote)
-    _quality(document, evidence)
-    _dxf_list(document, evidence)
+    add_quality_section(document, evidence)
+    add_dxf_list_section(document, evidence)
     return Document(
         name="product.docx",
         role="document",
@@ -185,17 +184,6 @@ def _checks(document: WordDocument, items: Sequence[Item]) -> None:
     document.section("结构校核", body)
 
 
-def _nesting(document: WordDocument, nesting: Mapping[str, Any]) -> None:
-    def body() -> None:
-        for sheet in nesting["sheets"]:
-            png = render_sheet_png(sheet, trim_mm=float(nesting["trim_mm"]), title=f"{sheet['sheet_id']}　{sheet['material_name']}")
-            document.picture(png, f"{sheet['sheet_id']}：{sheet['material_name']}，{len(sheet['placements'])} 件", width_cm=16.0)
-        if not nesting["sheets"]:
-            document.para("本次没有排版结果。")
-
-    document.section("排版图", body)
-
-
 def _cost(document: WordDocument, quote: Mapping[str, Any]) -> None:
     def body() -> None:
         document.table(
@@ -224,44 +212,3 @@ def _cost(document: WordDocument, quote: Mapping[str, Any]) -> None:
         )
 
     document.section("成本拆分", body)
-
-
-def _quality(document: WordDocument, evidence: Mapping[str, Any]) -> None:
-    def body() -> None:
-        checks = evidence.get("checks", [])
-        failed_checks = [check for check in checks if check["status"] == "FAIL"]
-        document.para(f"判定：{evidence.get('verdict', '')}（共 {len(checks)} 项检查，未通过 {len(failed_checks)} 项）", size=10)
-        rows = [
-            [check["id"], check["kind"], check["severity"], check["status"], check["message"][:60]]
-            for check in checks[:60]
-            if check["status"] != "PASS" or check["kind"] in ("rule", "gate")
-        ]
-        if rows:
-            document.table(["检查项", "类型", "严重度", "状态", "说明"], rows, widths_cm=[4.4, 2.2, 1.8, 2.2, 6.4], size=8)
-        else:
-            document.para("全部检查通过。")
-        input_info = evidence.get("input", {})
-        rule_pack = evidence.get("rule_pack", {})
-        document.para(
-            f"输入摘要 {str(input_info.get('sha256', ''))[:16]}…，规则包 {rule_pack.get('id', '')} {rule_pack.get('version', '')}"
-            f"（内容摘要 {str(rule_pack.get('sha256', ''))[:16]}…）",
-            size=8.5,
-            color=(71, 85, 105),
-        )
-
-    document.section("质量与证据摘要", body)
-
-
-def _dxf_list(document: WordDocument, evidence: Mapping[str, Any]) -> None:
-    def body() -> None:
-        rows = [
-            [artifact["name"], artifact["role"], f"{artifact['bytes']:,}", artifact["sha256"][:16] + "…"]
-            for artifact in evidence.get("artifacts", [])
-            if artifact["name"].endswith(".dxf")
-        ]
-        if rows:
-            document.table(["文件", "用途", "字节", "摘要"], rows, widths_cm=[4.0, 3.0, 3.0, 7.0], size=8)
-        else:
-            document.para("本次没有生成 DXF。")
-
-    document.section("DXF 文件清单", body)

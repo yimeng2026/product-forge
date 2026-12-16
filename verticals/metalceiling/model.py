@@ -10,6 +10,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 KINDS = ("aluminum", "acp", "honeycomb")
 COATINGS = ("pvdf", "powder")
 EDGES = ("left", "right", "top", "bottom")
@@ -40,10 +42,6 @@ CATEGORY_SPEC: dict[str, dict[str, Any]] = {
 
 class DesignError(ValueError):
     """设计无法展开为可加工的金属板件。"""
-
-
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 @dataclass(frozen=True)
@@ -85,9 +83,9 @@ class Material:
             "material_id": self.id,
             "name": self.name,
             "kind": self.kind,
-            "thickness_mm": _round(self.thickness),
-            "sheet_length_mm": _round(self.sheet_length),
-            "sheet_width_mm": _round(self.sheet_width),
+            "thickness_mm": money(self.thickness, 3),
+            "sheet_length_mm": money(self.sheet_length, 3),
+            "sheet_width_mm": money(self.sheet_width, 3),
             "price_per_m2": self.price_per_m2,
         }
 
@@ -122,12 +120,12 @@ class Bend:
         return {
             "id": self.id,
             "edge": self.edge,
-            "height_mm": _round(self.height),
-            "angle_deg": _round(self.angle),
-            "radius_mm": _round(self.radius),
-            "allowance_mm": _round(self.allowance),
-            "deduction_mm": _round(self.deduction),
-            "line_offset_mm": _round(self.line_offset),
+            "height_mm": money(self.height, 3),
+            "angle_deg": money(self.angle, 3),
+            "radius_mm": money(self.radius, 3),
+            "allowance_mm": money(self.allowance, 3),
+            "deduction_mm": money(self.deduction, 3),
+            "line_offset_mm": money(self.line_offset, 3),
             "axis": self.axis,
         }
 
@@ -147,9 +145,9 @@ class Hole:
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
-            "diameter_mm": _round(self.diameter),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
+            "diameter_mm": money(self.diameter, 3),
             "kind": self.kind,
         }
 
@@ -167,10 +165,10 @@ class Perforation:
         return {
             "rows": self.rows,
             "cols": self.cols,
-            "diameter_mm": _round(self.diameter),
-            "margin_mm": _round(self.margin),
-            "pitch_x_mm": _round(self.pitch_x),
-            "pitch_y_mm": _round(self.pitch_y),
+            "diameter_mm": money(self.diameter, 3),
+            "margin_mm": money(self.margin, 3),
+            "pitch_x_mm": money(self.pitch_x, 3),
+            "pitch_y_mm": money(self.pitch_y, 3),
         }
 
 
@@ -248,22 +246,22 @@ class Item:
             "category": self.category,
             "material_id": self.material.id,
             "kind": self.material.kind,
-            "thickness_mm": _round(self.thickness),
+            "thickness_mm": money(self.thickness, 3),
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
             "coating": self.coating,
-            "radius_mm": _round(self.radius),
-            "flat_width_mm": _round(self.flat_width),
-            "flat_height_mm": _round(self.flat_height),
-            "flat_area_m2": _round(self.flat_area_m2, 6),
-            "weight_kg": _round(self.weight_kg, 4),
-            "cut_length_mm": _round(self.cut_length_mm),
-            "bend_length_mm": _round(self.bend_length_mm),
+            "radius_mm": money(self.radius, 3),
+            "flat_width_mm": money(self.flat_width, 3),
+            "flat_height_mm": money(self.flat_height, 3),
+            "flat_area_m2": money(self.flat_area_m2, 6),
+            "weight_kg": money(self.weight_kg, 4),
+            "cut_length_mm": money(self.cut_length_mm, 3),
+            "bend_length_mm": money(self.bend_length_mm, 3),
             "hole_count": len(self.holes),
-            "keel_spacing_mm": _round(self.keel_spacing),
-            "weld_length_mm": _round(self.weld_length_mm),
-            "coating_area_m2": _round(self.coating_area_m2, 6),
+            "keel_spacing_mm": money(self.keel_spacing, 3),
+            "weld_length_mm": money(self.weld_length_mm, 3),
+            "coating_area_m2": money(self.coating_area_m2, 6),
             "bends": [bend.to_dict() for bend in self.bends],
             "holes": [hole.to_dict() for hole in self.holes],
             "perforation": self.perforation.to_dict() if self.perforation is not None else None,

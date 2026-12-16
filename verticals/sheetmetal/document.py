@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
-from core.fab.images import render_sheet_png
-from core.fab.word import WordDocument
+from core.fab.word import WordDocument, add_cost_section, add_dxf_list_section, add_nesting_section
 from core.pipeline import Document, RunContext
 
 from .images import render_part_overview
@@ -24,10 +23,10 @@ def build_product_document(ctx: RunContext, evidence: Mapping[str, Any]) -> Docu
     _overview(document, ctx, parts, quote)
     _schematic(document, parts)
     _bom(document, parts)
-    _nesting(document, nesting)
+    add_nesting_section(document, nesting)
     _cost(document, quote)
     _quality(document, evidence)
-    _dxf_list(document, evidence)
+    add_dxf_list_section(document, evidence)
     return Document(name="product.docx", role="document", media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", content=document.save())
 
 
@@ -122,43 +121,13 @@ def _bom(document: WordDocument, parts: Sequence[Part]) -> None:
     document.section("零件清单（BOM）", body)
 
 
-def _nesting(document: WordDocument, nesting: Mapping[str, Any]) -> None:
-    def body() -> None:
-        for sheet in nesting["sheets"]:
-            png = render_sheet_png(sheet, trim_mm=float(nesting["trim_mm"]), title=f"{sheet['sheet_id']}　{sheet['material_name']}")
-            document.picture(png, f"{sheet['sheet_id']}：{sheet['material_name']}，{len(sheet['placements'])} 件", width_cm=16.0)
-        if not nesting["sheets"]:
-            document.para("本次没有排版结果。")
-
-    document.section("排版图", body)
-
-
 def _cost(document: WordDocument, quote: Mapping[str, Any]) -> None:
-    def body() -> None:
-        document.table(
-            ["项目", "说明", "数量", "单位", "单价", "金额"],
-            [
-                [line["label"], line["detail"], f"{line['quantity']:,.2f}", line["unit"], f"{line['unit_price']:,.2f}", f"{line['amount']:,.2f}"]
-                for line in quote["lines"]
-            ]
-            + [
-                ["", "", "", "", "直接成本", f"{quote['direct_cost']:,.2f}"],
-                ["", "", "", "", "管理费", f"{quote['overhead']:,.2f}"],
-                ["", "", "", "", "毛利", f"{quote['margin']:,.2f}"],
-                ["", "", "", "", "税", f"{quote['tax']:,.2f}"],
-                ["", "", "", "", "合计", f"{quote['total']:,.2f}"],
-            ],
-            widths_cm=[3.2, 5.6, 2.0, 1.2, 2.4, 2.6],
-            size=8.5,
-        )
-        hours = quote["process_hours"]
-        document.para(
-            f"工艺工时：激光 {hours['laser']:.2f} h、折弯 {hours['bend']:.2f} h、焊接 {hours['weld']:.2f} h。",
-            size=9,
-            color=(71, 85, 105),
-        )
-
-    document.section("成本拆分", body)
+    hours = quote["process_hours"]
+    add_cost_section(
+        document,
+        quote,
+        hours_note=f"工艺工时：激光 {hours['laser']:.2f} h、折弯 {hours['bend']:.2f} h、焊接 {hours['weld']:.2f} h。"
+    )
 
 
 def _quality(document: WordDocument, evidence: Mapping[str, Any]) -> None:
@@ -185,18 +154,3 @@ def _quality(document: WordDocument, evidence: Mapping[str, Any]) -> None:
         )
 
     document.section("质量与证据摘要", body)
-
-
-def _dxf_list(document: WordDocument, evidence: Mapping[str, Any]) -> None:
-    def body() -> None:
-        rows = [
-            [artifact["name"], artifact["role"], f"{artifact['bytes']:,}", artifact["sha256"][:16] + "…"]
-            for artifact in evidence.get("artifacts", [])
-            if artifact["name"].endswith(".dxf")
-        ]
-        if rows:
-            document.table(["文件", "用途", "字节", "摘要"], rows, widths_cm=[4.0, 3.0, 3.0, 7.0], size=8)
-        else:
-            document.para("本次没有生成 DXF。")
-
-    document.section("DXF 文件清单", body)

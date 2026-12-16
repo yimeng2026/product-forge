@@ -11,6 +11,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 KINDS = ("oak", "walnut", "plywood", "spc", "mdf")
 SURFACES = ("uv", "melamine", "wear_layer")
 JOINTS = ("tongue", "click", "none")
@@ -144,10 +146,6 @@ class DesignError(ValueError):
     """设计无法分解为可加工的板条与部件。"""
 
 
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
-
-
 def _ceil(value: float) -> int:
     """向上取整，先抹掉浮点尾差，避免 12.000000001 变 13。"""
     return int(math.ceil(round(float(value), 9)))
@@ -170,9 +168,9 @@ def wear_layer_for(kind: str, wear_class: str) -> float:
 def joint_dimensions(joint: str, thickness: float) -> dict[str, float]:
     """按板厚给出企口/锁扣尺寸；设计写入后由 TONGUE_GROOVE 规则复核比例。"""
     if joint == "tongue":
-        tongue_thickness = _round(TONGUE_THICKNESS_RATIO * thickness, 1)
-        tongue_width = _round(TONGUE_WIDTH_RATIO * thickness, 1)
-        groove_depth = _round(max(tongue_width + 1.0, GROOVE_DEPTH_RATIO * thickness), 1)
+        tongue_thickness = money(TONGUE_THICKNESS_RATIO * thickness, 1)
+        tongue_width = money(TONGUE_WIDTH_RATIO * thickness, 1)
+        groove_depth = money(max(tongue_width + 1.0, GROOVE_DEPTH_RATIO * thickness), 1)
         return {
             "tongue_width_mm": tongue_width,
             "tongue_thickness_mm": tongue_thickness,
@@ -185,7 +183,7 @@ def joint_dimensions(joint: str, thickness: float) -> dict[str, float]:
             "tongue_width_mm": 0.0,
             "tongue_thickness_mm": 0.0,
             "groove_depth_mm": 0.0,
-            "click_depth_mm": _round(CLICK_DEPTH_RATIO * thickness, 1),
+            "click_depth_mm": money(CLICK_DEPTH_RATIO * thickness, 1),
             "click_angle_deg": CLICK_ANGLE_DEG,
         }
     return {
@@ -247,14 +245,14 @@ class Material:
             "material_id": self.id,
             "name": self.name,
             "kind": self.kind,
-            "thickness_mm": _round(self.thickness),
-            "sheet_length_mm": _round(self.sheet_length),
-            "sheet_width_mm": _round(self.sheet_width),
+            "thickness_mm": money(self.thickness, 3),
+            "sheet_length_mm": money(self.sheet_length, 3),
+            "sheet_width_mm": money(self.sheet_width, 3),
             "price_per_m2": self.price_per_m2,
             "surface": self.surface,
             "wear_class": self.wear_class,
-            "wear_layer_mm": _round(self.wear_layer_mm),
-            "moisture_pct": _round(self.moisture_pct, 2),
+            "wear_layer_mm": money(self.wear_layer_mm, 3),
+            "moisture_pct": money(self.moisture_pct, 2),
         }
 
 
@@ -336,10 +334,10 @@ class Part:
             "part_id": self.id,
             "key": self.key,
             "role": self.role,
-            "length_mm": _round(self.length),
-            "width_mm": _round(self.width),
+            "length_mm": money(self.length, 3),
+            "width_mm": money(self.width, 3),
             "quantity": self.quantity,
-            "area_m2": _round(self.area_m2, 6),
+            "area_m2": money(self.area_m2, 6),
             "edge_band_sides": list(self.edge_band_sides),
             "chamfer_sides": list(self.chamfer_sides),
             "groove_sides": list(self.groove_sides),
@@ -446,41 +444,41 @@ class Item:
             "joint": self.joint,
             "material_id": self.material.id,
             "kind": self.material.kind,
-            "thickness_mm": _round(self.thickness),
+            "thickness_mm": money(self.thickness, 3),
             "surface": self.surface,
             "wear_class": self.material.wear_class,
-            "wear_layer_mm": _round(self.material.wear_layer_mm),
-            "moisture_pct": _round(self.material.moisture_pct, 2),
+            "wear_layer_mm": money(self.material.wear_layer_mm, 3),
+            "moisture_pct": money(self.material.moisture_pct, 2),
             "quantity": self.quantity,
-            "coverage_m2": _round(self.coverage_m2, 4),
-            "plank_length_mm": _round(self.plank_length),
-            "plank_width_mm": _round(self.plank_width),
-            "plank_area_m2": _round(self.piece_area_m2, 6),
+            "coverage_m2": money(self.coverage_m2, 4),
+            "plank_length_mm": money(self.plank_length, 3),
+            "plank_width_mm": money(self.plank_width, 3),
+            "plank_area_m2": money(self.piece_area_m2, 6),
             "pieces": self.pieces,
             "order_pieces": self.order_pieces,
-            "order_area_m2": _round(self.order_area_m2, 6),
-            "waste_rate": _round(self.waste_rate, 4),
-            "length_tolerance_mm": _round(self.length_tolerance),
-            "width_tolerance_mm": _round(self.width_tolerance),
-            "thickness_tolerance_mm": _round(self.thickness_tolerance),
-            "warpage_mm": _round(self.warpage),
-            "tongue_width_mm": _round(self.tongue_width),
-            "tongue_thickness_mm": _round(self.tongue_thickness),
-            "groove_depth_mm": _round(self.groove_depth),
-            "click_depth_mm": _round(self.click_depth),
-            "click_angle_deg": _round(self.click_angle),
-            "pattern_ratio": _round(self.pattern_ratio),
-            "pattern_angle_deg": _round(self.pattern_angle),
-            "tread_depth_mm": _round(self.tread_depth),
-            "nosing_mm": _round(self.nosing),
+            "order_area_m2": money(self.order_area_m2, 6),
+            "waste_rate": money(self.waste_rate, 4),
+            "length_tolerance_mm": money(self.length_tolerance, 3),
+            "width_tolerance_mm": money(self.width_tolerance, 3),
+            "thickness_tolerance_mm": money(self.thickness_tolerance, 3),
+            "warpage_mm": money(self.warpage, 3),
+            "tongue_width_mm": money(self.tongue_width, 3),
+            "tongue_thickness_mm": money(self.tongue_thickness, 3),
+            "groove_depth_mm": money(self.groove_depth, 3),
+            "click_depth_mm": money(self.click_depth, 3),
+            "click_angle_deg": money(self.click_angle, 3),
+            "pattern_ratio": money(self.pattern_ratio, 3),
+            "pattern_angle_deg": money(self.pattern_angle, 3),
+            "tread_depth_mm": money(self.tread_depth, 3),
+            "nosing_mm": money(self.nosing, 3),
             "anti_slip_grooves": self.anti_slip_grooves,
-            "groove_spacing_mm": _round(self.groove_spacing),
-            "cut_length_mm": _round(self.cut_length_mm),
-            "groove_length_mm": _round(self.groove_length_mm),
-            "edge_band_length_mm": _round(self.edge_band_length_mm),
-            "uv_area_m2": _round(self.uv_area_m2, 6),
-            "chamfer_length_mm": _round(self.chamfer_length_mm),
-            "weight_kg": _round(self.weight_kg, 4),
+            "groove_spacing_mm": money(self.groove_spacing, 3),
+            "cut_length_mm": money(self.cut_length_mm, 3),
+            "groove_length_mm": money(self.groove_length_mm, 3),
+            "edge_band_length_mm": money(self.edge_band_length_mm, 3),
+            "uv_area_m2": money(self.uv_area_m2, 6),
+            "chamfer_length_mm": money(self.chamfer_length_mm, 3),
+            "weight_kg": money(self.weight_kg, 4),
             "part_count": len(self.parts),
             "parts": [part.to_dict() for part in self.parts],
         }

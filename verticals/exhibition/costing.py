@@ -5,8 +5,10 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from core.fab.cost import labor_line, money
+from core.fab.nesting import sheet_counts
+
 from .model import SHEET_KINDS, Item
-from .nesting import sheet_counts
 
 QUOTE_CONTRACT = "quote.exhibition@1.0.0"
 
@@ -17,10 +19,6 @@ MATERIAL_LABEL = {
     "fabric": "喷绘布",
     "led": "LED 模组",
 }
-
-
-def _round(value: float, digits: int = 2) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 class ExhibitionCostModel:
@@ -46,8 +44,8 @@ class ExhibitionCostModel:
             sheets = counts.get(material_id, 0)
             if material.kind in SHEET_KINDS and sheets > 0:
                 quantity = sheets * material.sheet_area_m2
-                quantity = _round(quantity, 4)
-                amount = _round(quantity * material.price_per_unit)
+                quantity = money(quantity, 4)
+                amount = money(quantity * material.price_per_unit)
                 materials.append(
                     {
                         "material_id": material.id,
@@ -61,7 +59,7 @@ class ExhibitionCostModel:
                     }
                 )
             else:
-                quantity = _round(measured, 4)
+                quantity = money(measured, 4)
                 materials.append(
                     {
                         "material_id": material.id,
@@ -70,7 +68,7 @@ class ExhibitionCostModel:
                         "unit": material.unit,
                         "quantity": quantity,
                         "unit_price": material.price_per_unit,
-                        "amount": _round(quantity * material.price_per_unit),
+                        "amount": money(quantity * material.price_per_unit),
                     }
                 )
 
@@ -111,16 +109,16 @@ class ExhibitionCostModel:
                 "quantity": connectors,
                 "unit": "件",
                 "unit_price": connector_price,
-                "amount": _round(connectors * connector_price),
+                "amount": money(connectors * connector_price),
             }
         )
-        lines.append(_labor_line("CUT", "开料", f"板件轮廓 {cut_length_m:.2f} m", cut_hours, labor))
-        lines.append(_labor_line("CNC", "CNC 开孔", f"{holes} 个连接孔/散热孔/螺栓孔", cnc_hours, labor))
-        lines.append(_labor_line("ASSEMBLY", "组装", f"面材 {panel_area:.2f} m²", assembly_hours, labor))
+        lines.append(labor_line("CUT", "开料", f"板件轮廓 {cut_length_m:.2f} m", cut_hours, labor))
+        lines.append(labor_line("CNC", "CNC 开孔", f"{holes} 个连接孔/散热孔/螺栓孔", cnc_hours, labor))
+        lines.append(labor_line("ASSEMBLY", "组装", f"面材 {panel_area:.2f} m²", assembly_hours, labor))
         if print_area > 0:
-            lines.append(_labor_line("PRINT", "喷绘", f"{print_area:.2f} m²", print_hours, labor))
+            lines.append(labor_line("PRINT", "喷绘", f"{print_area:.2f} m²", print_hours, labor))
         if led_total > 0:
-            lines.append(_labor_line("LIGHT", "灯光安装", f"{led_total} 颗 LED 模组", light_hours, labor))
+            lines.append(labor_line("LIGHT", "灯光安装", f"{led_total} 颗 LED 模组", light_hours, labor))
         lines.append(
             {
                 "id": "SETUP",
@@ -129,15 +127,15 @@ class ExhibitionCostModel:
                 "quantity": len(items),
                 "unit": "次",
                 "unit_price": setup_price,
-                "amount": _round(len(items) * setup_price),
+                "amount": money(len(items) * setup_price),
             }
         )
 
-        direct = _round(sum(line["amount"] for line in lines))
-        overhead = _round(direct * float(pricing["overhead_rate"]))
-        margin = _round((direct + overhead) * float(pricing["margin_rate"]))
-        tax = _round((direct + overhead + margin) * float(pricing["tax_rate"]))
-        total = _round(direct + overhead + margin + tax)
+        direct = money(sum(line["amount"] for line in lines))
+        overhead = money(direct * float(pricing["overhead_rate"]))
+        margin = money((direct + overhead) * float(pricing["margin_rate"]))
+        tax = money((direct + overhead + margin) * float(pricing["tax_rate"]))
+        total = money(direct + overhead + margin + tax)
 
         item_rows = [
             {
@@ -146,21 +144,21 @@ class ExhibitionCostModel:
                 "quantity": item.quantity,
                 "category": item.category,
                 "structure": item.structure,
-                "width_mm": _round(item.width, 1),
-                "height_mm": _round(item.height, 1),
-                "depth_mm": _round(item.depth, 1),
+                "width_mm": money(item.width, 1),
+                "height_mm": money(item.height, 1),
+                "depth_mm": money(item.depth, 1),
                 "frame_series": item.frame_series,
-                "wood_area_m2": _round(item.wood_area_m2, 5),
-                "aluminum_length_m": _round(item.aluminum_length_m, 4),
-                "acrylic_area_m2": _round(item.acrylic_area_m2, 5),
-                "print_area_m2": _round(item.print_area_m2, 5),
+                "wood_area_m2": money(item.wood_area_m2, 5),
+                "aluminum_length_m": money(item.aluminum_length_m, 4),
+                "acrylic_area_m2": money(item.acrylic_area_m2, 5),
+                "print_area_m2": money(item.print_area_m2, 5),
                 "led_count": item.led_count,
                 "connector_count": item.connector_count,
                 "module_count": item.module_count,
-                "self_weight_kg": _round(item.self_weight_kg, 4),
-                "total_weight_kg": _round(item.total_weight_kg, 4),
-                "power_w": _round(item.power_w, 3),
-                "deflection_mm": _round(item.deflection_mm, 4),
+                "self_weight_kg": money(item.self_weight_kg, 4),
+                "total_weight_kg": money(item.total_weight_kg, 4),
+                "power_w": money(item.power_w, 3),
+                "deflection_mm": money(item.deflection_mm, 4),
             }
             for item in items
         ]
@@ -173,12 +171,12 @@ class ExhibitionCostModel:
             "items": item_rows,
             "lines": lines,
             "process_hours": {
-                "cut": _round(cut_hours, 4),
-                "cnc": _round(cnc_hours, 4),
-                "assembly": _round(assembly_hours, 4),
-                "print": _round(print_hours, 4),
-                "light": _round(light_hours, 4),
-                "total": _round(cut_hours + cnc_hours + assembly_hours + print_hours + light_hours, 4),
+                "cut": money(cut_hours, 4),
+                "cnc": money(cnc_hours, 4),
+                "assembly": money(assembly_hours, 4),
+                "print": money(print_hours, 4),
+                "light": money(light_hours, 4),
+                "total": money(cut_hours + cnc_hours + assembly_hours + print_hours + light_hours, 4),
             },
             "direct_cost": direct,
             "overhead": overhead,
@@ -194,18 +192,6 @@ class ExhibitionCostModel:
                 "tax_rate": float(pricing["tax_rate"]),
             },
         }
-
-
-def _labor_line(line_id: str, label: str, detail: str, hours: float, labor: float) -> dict[str, Any]:
-    return {
-        "id": line_id,
-        "label": label,
-        "detail": detail,
-        "quantity": _round(hours, 3),
-        "unit": "h",
-        "unit_price": labor,
-        "amount": _round(hours * labor),
-    }
 
 
 def render_quote_md(quote: Mapping[str, Any]) -> str:

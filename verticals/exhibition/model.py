@@ -12,6 +12,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 KINDS = ("wood_board", "aluminum", "acrylic", "fabric", "led")
 UNITS = ("m2", "m", "pcs")
 KIND_UNIT = {"wood_board": "m2", "aluminum": "m", "acrylic": "m2", "fabric": "m2", "led": "pcs"}
@@ -67,10 +69,6 @@ CONNECTIONS = ("cam_lock", "screw")
 
 class DesignError(ValueError):
     """设计无法分解为可加工、可运输的展陈模块。"""
-
-
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 @dataclass(frozen=True)
@@ -131,14 +129,14 @@ class Material:
             "unit": self.unit,
             "fire_rating": self.fire_rating,
             "price_per_unit": self.price_per_unit,
-            "weight_per_unit": _round(self.weight_per_unit, 4),
+            "weight_per_unit": money(self.weight_per_unit, 4),
         }
         if self.kind in SHEET_KINDS:
             data.update(
                 {
-                    "thickness_mm": _round(self.thickness),
-                    "sheet_length_mm": _round(self.sheet_length),
-                    "sheet_width_mm": _round(self.sheet_width),
+                    "thickness_mm": money(self.thickness, 3),
+                    "sheet_length_mm": money(self.sheet_length, 3),
+                    "sheet_width_mm": money(self.sheet_width, 3),
                 }
             )
         return data
@@ -216,11 +214,11 @@ class Part:
             "key": self.key,
             "role": self.role,
             "material_id": self.material_id,
-            "length_mm": _round(self.length),
-            "width_mm": _round(self.width),
-            "parent_length_mm": _round(self.parent_length),
-            "parent_width_mm": _round(self.parent_width),
-            "area_m2": _round(self.area_m2, 6),
+            "length_mm": money(self.length, 3),
+            "width_mm": money(self.width, 3),
+            "parent_length_mm": money(self.parent_length, 3),
+            "parent_width_mm": money(self.parent_width, 3),
+            "area_m2": money(self.area_m2, 6),
             "module": self.module,
         }
 
@@ -242,9 +240,9 @@ class Hole:
         return {
             "id": self.id,
             "part_id": self.part_id,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
-            "diameter_mm": _round(self.diameter),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
+            "diameter_mm": money(self.diameter, 3),
             "kind": self.kind,
         }
 
@@ -267,9 +265,9 @@ class Usage:
             "name": self.material.name,
             "kind": self.material.kind,
             "unit": self.material.unit,
-            "quantity": _round(self.quantity, 4),
+            "quantity": money(self.quantity, 4),
             "detail": self.detail,
-            "weight_kg": _round(self.weight_kg, 4),
+            "weight_kg": money(self.weight_kg, 4),
         }
 
 
@@ -446,48 +444,48 @@ class Item:
             "category": self.category,
             "structure": self.structure,
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "depth_mm": _round(self.depth),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "depth_mm": money(self.depth, 3),
             "frame_series": self.frame_series,
             "levels": self.levels,
             "connection": self.connection,
             "reuse_cycles": self.reuse_cycles,
-            "ballast_kg": _round(self.ballast_kg, 2),
-            "overhang_mm": _round(self.overhang_mm),
-            "module_max_mm": _round(self.module_max_mm),
-            "graphic_ratio": _round(self.graphic_ratio, 4),
-            "led_pitch_mm": _round(self.led_pitch_mm),
+            "ballast_kg": money(self.ballast_kg, 2),
+            "overhang_mm": money(self.overhang_mm, 3),
+            "module_max_mm": money(self.module_max_mm, 3),
+            "graphic_ratio": money(self.graphic_ratio, 4),
+            "led_pitch_mm": money(self.led_pitch_mm, 3),
             "faces": self.faces,
             "vent_slots": self.vent_slots,
-            "load_kg_m2": _round(self.load_kg_m2),
-            "beam_spacing_mm": _round(self.beam_spacing_mm),
-            "beam_span_mm": _round(self.beam_span_mm),
-            "frame_length_m": _round(self.frame_length_m, 4),
+            "load_kg_m2": money(self.load_kg_m2, 3),
+            "beam_spacing_mm": money(self.beam_spacing_mm, 3),
+            "beam_span_mm": money(self.beam_span_mm, 3),
+            "frame_length_m": money(self.frame_length_m, 4),
             "corner_count": self.corner_count,
             "connector_count": self.connector_count,
-            "connector_load_kg": _round(self.connector_load_kg, 4),
-            "self_weight_kg": _round(self.self_weight_kg, 4),
-            "total_weight_kg": _round(self.total_weight_kg, 4),
-            "ballast_required_kg": _round(self.ballast_required_kg, 4),
-            "aspect_ratio": _round(self.aspect_ratio, 4),
+            "connector_load_kg": money(self.connector_load_kg, 4),
+            "self_weight_kg": money(self.self_weight_kg, 4),
+            "total_weight_kg": money(self.total_weight_kg, 4),
+            "ballast_required_kg": money(self.ballast_required_kg, 4),
+            "aspect_ratio": money(self.aspect_ratio, 4),
             "module_count": self.module_count,
-            "module_max_used_mm": _round(self.module_max_used_mm),
-            "wood_area_m2": _round(self.wood_area_m2, 6),
-            "acrylic_area_m2": _round(self.acrylic_area_m2, 6),
-            "aluminum_length_m": _round(self.aluminum_length_m, 4),
-            "print_area_m2": _round(self.print_area_m2, 6),
-            "print_ratio": _round(self.print_ratio, 4),
+            "module_max_used_mm": money(self.module_max_used_mm, 3),
+            "wood_area_m2": money(self.wood_area_m2, 6),
+            "acrylic_area_m2": money(self.acrylic_area_m2, 6),
+            "aluminum_length_m": money(self.aluminum_length_m, 4),
+            "print_area_m2": money(self.print_area_m2, 6),
+            "print_ratio": money(self.print_ratio, 4),
             "led_count": self.led_count,
-            "power_w": _round(self.power_w, 4),
-            "power_density_w_m2": _round(self.power_density_w_m2, 4),
-            "heat_w": _round(self.heat_w, 4),
-            "temp_rise_k": _round(self.temp_rise_k, 4),
-            "vent_area_cm2": _round(self.vent_area_cm2, 4),
-            "vent_required_cm2": _round(self.vent_required_cm2, 4),
-            "beam_load_n_per_mm": _round(self.beam_load_n_per_mm, 6),
-            "deflection_mm": _round(self.deflection_mm, 4),
-            "deflection_limit_mm": _round(self.deflection_limit_mm, 4),
+            "power_w": money(self.power_w, 4),
+            "power_density_w_m2": money(self.power_density_w_m2, 4),
+            "heat_w": money(self.heat_w, 4),
+            "temp_rise_k": money(self.temp_rise_k, 4),
+            "vent_area_cm2": money(self.vent_area_cm2, 4),
+            "vent_required_cm2": money(self.vent_required_cm2, 4),
+            "beam_load_n_per_mm": money(self.beam_load_n_per_mm, 6),
+            "deflection_mm": money(self.deflection_mm, 4),
+            "deflection_limit_mm": money(self.deflection_limit_mm, 4),
             "part_count": len(self.parts),
             "parts": [part.to_dict() for part in self.parts],
             "holes": [hole.to_dict() for hole in self.holes],

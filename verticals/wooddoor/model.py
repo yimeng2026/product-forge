@@ -11,6 +11,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 KINDS = ("solid_wood", "plywood", "mdf", "veneer", "fireboard")
 EDGE_SIDES = ("left", "right", "top", "bottom")
 GLASS_DENSITY = 2500.0
@@ -49,10 +51,6 @@ FRAME_OVERLAP_MM = 0.0
 
 class DesignError(ValueError):
     """设计无法分解为可加工的门件。"""
-
-
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 @dataclass(frozen=True)
@@ -94,9 +92,9 @@ class Material:
             "material_id": self.id,
             "name": self.name,
             "kind": self.kind,
-            "thickness_mm": _round(self.thickness),
-            "sheet_length_mm": _round(self.sheet_length),
-            "sheet_width_mm": _round(self.sheet_width),
+            "thickness_mm": money(self.thickness, 3),
+            "sheet_length_mm": money(self.sheet_length, 3),
+            "sheet_width_mm": money(self.sheet_width, 3),
             "price_per_m2": self.price_per_m2,
         }
 
@@ -138,9 +136,9 @@ class Part:
             "part_id": self.id,
             "key": self.key,
             "role": self.role,
-            "length_mm": _round(self.length),
-            "width_mm": _round(self.width),
-            "area_m2": _round(self.area_m2, 6),
+            "length_mm": money(self.length, 3),
+            "width_mm": money(self.width, 3),
+            "area_m2": money(self.area_m2, 6),
         }
 
 
@@ -151,7 +149,7 @@ class Edge:
     length: float
 
     def to_dict(self) -> dict[str, Any]:
-        return {"part_id": self.part_id, "side": self.side, "length_mm": _round(self.length)}
+        return {"part_id": self.part_id, "side": self.side, "length_mm": money(self.length, 3)}
 
 
 @dataclass(frozen=True)
@@ -171,9 +169,9 @@ class Hole:
         return {
             "id": self.id,
             "part_id": self.part_id,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
-            "diameter_mm": _round(self.diameter),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
+            "diameter_mm": money(self.diameter, 3),
             "kind": self.kind,
         }
 
@@ -194,11 +192,11 @@ class Glass:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "thickness_mm": _round(self.thickness),
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "area_m2": _round(self.area_m2, 6),
-            "weight_kg": _round(self.weight_kg, 4),
+            "thickness_mm": money(self.thickness, 3),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "area_m2": money(self.area_m2, 6),
+            "weight_kg": money(self.weight_kg, 4),
         }
 
 
@@ -216,10 +214,10 @@ class Core:
     def to_dict(self) -> dict[str, Any]:
         return {
             "kind": self.kind,
-            "thickness_mm": _round(self.thickness),
-            "density_kg_m3": _round(self.density, 1),
-            "area_m2": _round(self.area_m2, 6),
-            "weight_kg": _round(self.weight_kg, 4),
+            "thickness_mm": money(self.thickness, 3),
+            "density_kg_m3": money(self.density, 1),
+            "area_m2": money(self.area_m2, 6),
+            "weight_kg": money(self.weight_kg, 4),
         }
 
 
@@ -241,10 +239,10 @@ class Louver:
     def to_dict(self) -> dict[str, Any]:
         return {
             "slat_count": self.slat_count,
-            "slot_width_mm": _round(self.slot_width),
-            "slot_pitch_mm": _round(self.slot_pitch),
-            "slot_length_mm": _round(self.slot_length),
-            "span_mm": _round(self.span_mm),
+            "slot_width_mm": money(self.slot_width, 3),
+            "slot_pitch_mm": money(self.slot_pitch, 3),
+            "slot_length_mm": money(self.slot_length, 3),
+            "span_mm": money(self.span_mm, 3),
         }
 
 
@@ -342,21 +340,21 @@ class Item:
             "category": self.category,
             "material_id": self.material.id,
             "kind": self.material.kind,
-            "thickness_mm": _round(self.thickness),
+            "thickness_mm": money(self.thickness, 3),
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "flat_area_m2": _round(self.flat_area_m2, 6),
-            "panel_weight_kg": _round(self.panel_weight_kg, 4),
-            "weight_kg": _round(self.weight_kg, 4),
-            "edge_band_mm": _round(self.edge_band),
-            "edge_length_mm": _round(self.edge_length_mm),
-            "cut_length_mm": _round(self.cut_length_mm),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "flat_area_m2": money(self.flat_area_m2, 6),
+            "panel_weight_kg": money(self.panel_weight_kg, 4),
+            "weight_kg": money(self.weight_kg, 4),
+            "edge_band_mm": money(self.edge_band, 3),
+            "edge_length_mm": money(self.edge_length_mm, 3),
+            "cut_length_mm": money(self.cut_length_mm, 3),
             "hinge_count": self.hinge_count,
             "lock_count": self.lock_count,
             "roller_count": self.roller_count,
             "hardware_sets": self.hardware_sets,
-            "paint_area_m2": _round(self.paint_area_m2, 6),
+            "paint_area_m2": money(self.paint_area_m2, 6),
             "part_count": len(self.parts),
             "parts": [part.to_dict() for part in self.parts],
             "edges": [edge.to_dict() for edge in self.edges],

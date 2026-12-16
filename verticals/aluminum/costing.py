@@ -4,26 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from core.fab.cost import labor_line, money
+from core.fab.nesting import sheet_counts
+
 from .model import GlassMaterial, Item, PanelMaterial
-from .nesting import sheet_counts
 
 QUOTE_CONTRACT = "quote.aluminum@1.0.0"
-
-
-def _round(value: float, digits: int = 2) -> float:
-    return round(float(value) + 0.0, digits)
-
-
-def _labor_line(line_id: str, label: str, detail: str, hours: float, labor: float) -> dict[str, Any]:
-    return {
-        "id": line_id,
-        "label": label,
-        "detail": detail,
-        "quantity": _round(hours, 3),
-        "unit": "h",
-        "unit_price": labor,
-        "amount": _round(hours * labor),
-    }
 
 
 class AluminumCostModel:
@@ -55,16 +41,16 @@ class AluminumCostModel:
                     "material_id": material.id,
                     "name": material.name,
                     "kind": "glass" if isinstance(material, GlassMaterial) else "panel",
-                    "thickness_mm": _round(thickness),
-                    "sheet_length_mm": _round(material.sheet_length, 1),
-                    "sheet_width_mm": _round(material.sheet_width, 1),
+                    "thickness_mm": money(thickness),
+                    "sheet_length_mm": money(material.sheet_length, 1),
+                    "sheet_width_mm": money(material.sheet_width, 1),
                     "sheets": sheets,
-                    "sheet_area_m2": _round(material.sheet_area_m2, 4),
-                    "sheet_weight_kg": _round(material.sheet_weight_kg, 3),
-                    "area_m2": _round(area, 4),
-                    "weight_kg": _round(weight, 3),
+                    "sheet_area_m2": money(material.sheet_area_m2, 4),
+                    "sheet_weight_kg": money(material.sheet_weight_kg, 3),
+                    "area_m2": money(area, 4),
+                    "weight_kg": money(weight, 3),
                     "price_per_m2": material.price_per_m2,
-                    "amount": _round(area * material.price_per_m2),
+                    "amount": money(area * material.price_per_m2),
                 }
             )
 
@@ -122,10 +108,10 @@ class AluminumCostModel:
                     "label": f"铝型材 {row['name']}",
                     "detail": f"{row['series']} 系列 {row['alloy']} 壁厚 {row['wall_thickness_mm']:g} mm，"
                     f"{row['length_m']:.2f} m，{row['weight_kg']:.3f} kg",
-                    "quantity": _round(row["weight_kg"], 3),
+                    "quantity": money(row["weight_kg"], 3),
                     "unit": "kg",
                     "unit_price": row["price_per_kg"],
-                    "amount": _round(row["weight_kg"] * row["price_per_kg"]),
+                    "amount": money(row["weight_kg"] * row["price_per_kg"]),
                 }
             )
         for row in materials:
@@ -150,7 +136,7 @@ class AluminumCostModel:
                     "quantity": row["quantity"],
                     "unit": row["unit"],
                     "unit_price": row["unit_price"],
-                    "amount": _round(row["quantity"] * row["unit_price"]),
+                    "amount": money(row["quantity"] * row["unit_price"]),
                 }
             )
         if cleats > 0:
@@ -162,7 +148,7 @@ class AluminumCostModel:
                     "quantity": cleats,
                     "unit": "个",
                     "unit_price": cleat_price,
-                    "amount": _round(cleats * cleat_price),
+                    "amount": money(cleats * cleat_price),
                 }
             )
         if glue_m > 0:
@@ -171,20 +157,20 @@ class AluminumCostModel:
                     "id": "STRUCTURAL-GLUE",
                     "label": "幕墙结构胶",
                     "detail": f"{glue_m:.2f} m 胶缝（宽度按风载与玻璃尺寸计算）",
-                    "quantity": _round(glue_m, 3),
+                    "quantity": money(glue_m, 3),
                     "unit": "m",
                     "unit_price": glue_price,
-                    "amount": _round(glue_m * glue_price),
+                    "amount": money(glue_m * glue_price),
                 }
             )
-        lines.append(_labor_line("CUT", "型材切割", f"{length_m:.2f} m，{float(process['cut_speed_m_per_min']):g} m/min", cut_hours, labor))
-        lines.append(_labor_line("DRILL", "铣孔", f"{holes} 个排水孔/五金孔", drill_hours, labor))
+        lines.append(labor_line("CUT", "型材切割", f"{length_m:.2f} m，{float(process['cut_speed_m_per_min']):g} m/min", cut_hours, labor))
+        lines.append(labor_line("DRILL", "铣孔", f"{holes} 个排水孔/五金孔", drill_hours, labor))
         if cleats > 0:
-            lines.append(_labor_line("CRIMP", "组角", f"{cleats} 个角码", crimp_hours, labor))
+            lines.append(labor_line("CRIMP", "组角", f"{cleats} 个角码", crimp_hours, labor))
         if sashes > 0:
-            lines.append(_labor_line("ASSEMBLY", "装配", f"{sashes} 樘扇/玻璃", assembly_hours, labor))
+            lines.append(labor_line("ASSEMBLY", "装配", f"{sashes} 樘扇/玻璃", assembly_hours, labor))
         if hardware_sets > 0:
-            lines.append(_labor_line("HARDWARE-INSTALL", "五金安装", f"{hardware_sets} 套五金", hardware_hours, labor))
+            lines.append(labor_line("HARDWARE-INSTALL", "五金安装", f"{hardware_sets} 套五金", hardware_hours, labor))
         lines.append(
             {
                 "id": "SETUP",
@@ -193,15 +179,15 @@ class AluminumCostModel:
                 "quantity": len(items),
                 "unit": "次",
                 "unit_price": setup_price,
-                "amount": _round(len(items) * setup_price),
+                "amount": money(len(items) * setup_price),
             }
         )
 
-        direct = _round(sum(line["amount"] for line in lines))
-        overhead = _round(direct * float(pricing["overhead_rate"]))
-        margin = _round((direct + overhead) * float(pricing["margin_rate"]))
-        tax = _round((direct + overhead + margin) * float(pricing["tax_rate"]))
-        total = _round(direct + overhead + margin + tax)
+        direct = money(sum(line["amount"] for line in lines))
+        overhead = money(direct * float(pricing["overhead_rate"]))
+        margin = money((direct + overhead) * float(pricing["margin_rate"]))
+        tax = money((direct + overhead + margin) * float(pricing["tax_rate"]))
+        total = money(direct + overhead + margin + tax)
 
         item_rows = [
             {
@@ -212,24 +198,24 @@ class AluminumCostModel:
                 "quantity": item.quantity,
                 "profile_material_id": item.profile.id,
                 "profile_series": item.profile.series,
-                "profile_length_m": _round(item.profile_length_m, 4),
-                "profile_weight_kg": _round(item.profile_weight_kg, 4),
-                "total_profile_weight_kg": _round(item.profile_weight_kg * item.quantity, 4),
-                "glass_area_m2": _round(item.glass_area_m2, 6),
-                "total_glass_area_m2": _round(item.glass_area_m2 * item.quantity, 6),
-                "panel_area_m2": _round(item.panel_area_m2, 6),
-                "total_panel_area_m2": _round(item.panel_area_m2 * item.quantity, 6),
-                "glass_weight_kg": _round(item.glass_weight_kg, 4),
-                "panel_weight_kg": _round(item.panel_weight_kg, 4),
-                "weight_kg": _round(item.weight_kg, 4),
-                "total_weight_kg": _round(item.weight_kg * item.quantity, 4),
+                "profile_length_m": money(item.profile_length_m, 4),
+                "profile_weight_kg": money(item.profile_weight_kg, 4),
+                "total_profile_weight_kg": money(item.profile_weight_kg * item.quantity, 4),
+                "glass_area_m2": money(item.glass_area_m2, 6),
+                "total_glass_area_m2": money(item.glass_area_m2 * item.quantity, 6),
+                "panel_area_m2": money(item.panel_area_m2, 6),
+                "total_panel_area_m2": money(item.panel_area_m2 * item.quantity, 6),
+                "glass_weight_kg": money(item.glass_weight_kg, 4),
+                "panel_weight_kg": money(item.panel_weight_kg, 4),
+                "weight_kg": money(item.weight_kg, 4),
+                "total_weight_kg": money(item.weight_kg * item.quantity, 4),
                 "hardware_count": item.hardware_count,
                 "corner_cleats": item.corner_cleats,
                 "pane_count": item.pane_count,
                 "drain_hole_count": item.drain_hole_count,
-                "wind_pressure_kpa": _round(item.wind_pressure_kpa, 4),
-                "profile_deflection_mm": _round(item.profile_deflection, 4),
-                "glass_deflection_mm": _round(item.glass_deflection, 4),
+                "wind_pressure_kpa": money(item.wind_pressure_kpa, 4),
+                "profile_deflection_mm": money(item.profile_deflection, 4),
+                "glass_deflection_mm": money(item.glass_deflection, 4),
                 "water_tightness_grade": item.water_grade,
                 "air_tightness_grade": item.air_grade,
             }
@@ -244,12 +230,12 @@ class AluminumCostModel:
             "items": item_rows,
             "lines": lines,
             "process_hours": {
-                "cut": _round(cut_hours, 4),
-                "drill": _round(drill_hours, 4),
-                "crimp": _round(crimp_hours, 4),
-                "assembly": _round(assembly_hours, 4),
-                "hardware": _round(hardware_hours, 4),
-                "total": _round(cut_hours + drill_hours + crimp_hours + assembly_hours + hardware_hours, 4),
+                "cut": money(cut_hours, 4),
+                "drill": money(drill_hours, 4),
+                "crimp": money(crimp_hours, 4),
+                "assembly": money(assembly_hours, 4),
+                "hardware": money(hardware_hours, 4),
+                "total": money(cut_hours + drill_hours + crimp_hours + assembly_hours + hardware_hours, 4),
             },
             "direct_cost": direct,
             "overhead": overhead,
@@ -257,13 +243,13 @@ class AluminumCostModel:
             "tax": tax,
             "total": total,
             "totals": {
-                "profile_length_m": _round(length_m, 4),
-                "profile_weight_kg": _round(profile_kg, 4),
-                "glass_area_m2": _round(glass_m2, 6),
-                "panel_area_m2": _round(panel_m2, 6),
+                "profile_length_m": money(length_m, 4),
+                "profile_weight_kg": money(profile_kg, 4),
+                "glass_area_m2": money(glass_m2, 6),
+                "panel_area_m2": money(panel_m2, 6),
                 "hardware_sets": hardware_sets,
                 "corner_cleats": cleats,
-                "structural_glue_m": _round(glue_m, 3),
+                "structural_glue_m": money(glue_m, 3),
             },
             "rates": {
                 "labor_rate_per_hour": labor,
@@ -275,28 +261,3 @@ class AluminumCostModel:
                 "tax_rate": float(pricing["tax_rate"]),
             },
         }
-
-
-def render_quote_md(quote: Mapping[str, Any]) -> str:
-    lines = [
-        f"# 报价单：{quote['project']}",
-        "",
-        f"币种：{quote['currency']}　合计：**{quote['total']:,.2f}**",
-        "",
-        "| 项目 | 数量 | 单位 | 单价 | 金额 |",
-        "| --- | ---: | --- | ---: | ---: |",
-    ]
-    for line in quote["lines"]:
-        lines.append(
-            f"| {line['label']} | {line['quantity']:g} | {line['unit']} | {line['unit_price']:,.2f} | {line['amount']:,.2f} |"
-        )
-    lines += [
-        "",
-        f"- 直接成本：{quote['direct_cost']:,.2f}",
-        f"- 管理费：{quote['overhead']:,.2f}",
-        f"- 毛利：{quote['margin']:,.2f}",
-        f"- 税：{quote['tax']:,.2f}",
-        f"- 合计：{quote['total']:,.2f}",
-        "",
-    ]
-    return "\n".join(lines)

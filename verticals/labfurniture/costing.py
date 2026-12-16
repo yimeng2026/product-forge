@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from core.fab.cost import labor_line, money, piece_line
+from core.fab.nesting import sheet_counts
+
 from .model import Item
-from .nesting import sheet_counts
 
 QUOTE_CONTRACT = "quote.labfurniture@1.0.0"
-
-
-def _round(value: float, digits: int = 2) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 class LabFurnitureCostModel:
@@ -46,14 +44,14 @@ class LabFurnitureCostModel:
                     "kind": material.kind,
                     "thickness_mm": material.thickness,
                     "sheets": sheets,
-                    "sheet_length_mm": _round(material.sheet_length, 1),
-                    "sheet_width_mm": _round(material.sheet_width, 1),
-                    "sheet_area_m2": _round(material.sheet_area_m2, 4),
-                    "sheet_weight_kg": _round(material.sheet_weight_kg, 3),
-                    "area_m2": _round(area, 4),
-                    "weight_kg": _round(area * (material.thickness / 1000.0) * material.density, 3),
+                    "sheet_length_mm": money(material.sheet_length, 1),
+                    "sheet_width_mm": money(material.sheet_width, 1),
+                    "sheet_area_m2": money(material.sheet_area_m2, 4),
+                    "sheet_weight_kg": money(material.sheet_weight_kg, 3),
+                    "area_m2": money(area, 4),
+                    "weight_kg": money(area * (material.thickness / 1000.0) * material.density, 3),
                     "price_per_m2": material.price_per_m2,
-                    "amount": _round(area * material.price_per_m2),
+                    "amount": money(area * material.price_per_m2),
                 }
             )
 
@@ -94,39 +92,39 @@ class LabFurnitureCostModel:
                     "id": "EDGE",
                     "label": "封边",
                     "detail": f"封边 {edge_m:.2f} m，条厚 {items[0].edge_band:g} mm",
-                    "quantity": _round(edge_m, 3),
+                    "quantity": money(edge_m, 3),
                     "unit": "m",
                     "unit_price": edge_price,
-                    "amount": _round(edge_m * edge_price),
+                    "amount": money(edge_m * edge_price),
                 }
             )
         if hinges:
-            lines.append(_piece_line("HINGE", "铰链", hinges, hinge_price, "只"))
+            lines.append(piece_line("HINGE", "铰链", hinges, hinge_price, "只"))
         if handles:
-            lines.append(_piece_line("HANDLE", "拉手", handles, handle_price, "只"))
+            lines.append(piece_line("HANDLE", "拉手", handles, handle_price, "只"))
         if fans:
-            lines.append(_piece_line("FAN", "排风机", fans, fan_price, "台"))
+            lines.append(piece_line("FAN", "排风机", fans, fan_price, "台"))
         if duct_m > 0:
             lines.append(
                 {
                     "id": "DUCT",
                     "label": "排风管道",
                     "detail": f"{duct_m:.2f} m 风管与弯头",
-                    "quantity": _round(duct_m, 3),
+                    "quantity": money(duct_m, 3),
                     "unit": "m",
                     "unit_price": duct_price,
-                    "amount": _round(duct_m * duct_price),
+                    "amount": money(duct_m * duct_price),
                 }
             )
-        lines.append(_labor_line("CUT", "开料", f"轮廓 {cut_m:.2f} m", cut_hours, labor))
+        lines.append(labor_line("CUT", "开料", f"轮廓 {cut_m:.2f} m", cut_hours, labor))
         if edge_hours > 0:
-            lines.append(_labor_line("EDGE-LABOR", "封边工时", f"{edge_m:.2f} m", edge_hours, labor))
+            lines.append(labor_line("EDGE-LABOR", "封边工时", f"{edge_m:.2f} m", edge_hours, labor))
         if cnc_hours > 0:
-            lines.append(_labor_line("CNC", "CNC 开孔", f"{holes} 个孔", cnc_hours, labor))
+            lines.append(labor_line("CNC", "CNC 开孔", f"{holes} 个孔", cnc_hours, labor))
         if weld_hours > 0:
-            lines.append(_labor_line("WELD", "焊接", f"PP/不锈钢焊缝 {weld_m:.2f} m", weld_hours, labor))
+            lines.append(labor_line("WELD", "焊接", f"PP/不锈钢焊缝 {weld_m:.2f} m", weld_hours, labor))
         if assembly_hours > 0:
-            lines.append(_labor_line("ASSEMBLY", "装配", f"{len(items)} 种单件", assembly_hours, labor))
+            lines.append(labor_line("ASSEMBLY", "装配", f"{len(items)} 种单件", assembly_hours, labor))
         lines.append(
             {
                 "id": "SETUP",
@@ -135,15 +133,15 @@ class LabFurnitureCostModel:
                 "quantity": len(items),
                 "unit": "次",
                 "unit_price": setup_price,
-                "amount": _round(len(items) * setup_price),
+                "amount": money(len(items) * setup_price),
             }
         )
 
-        direct = _round(sum(line["amount"] for line in lines))
-        overhead = _round(direct * float(pricing["overhead_rate"]))
-        margin = _round((direct + overhead) * float(pricing["margin_rate"]))
-        tax = _round((direct + overhead + margin) * float(pricing["tax_rate"]))
-        total = _round(direct + overhead + margin + tax)
+        direct = money(sum(line["amount"] for line in lines))
+        overhead = money(direct * float(pricing["overhead_rate"]))
+        margin = money((direct + overhead) * float(pricing["margin_rate"]))
+        tax = money((direct + overhead + margin) * float(pricing["tax_rate"]))
+        total = money(direct + overhead + margin + tax)
 
         item_rows = [
             {
@@ -153,22 +151,22 @@ class LabFurnitureCostModel:
                 "category": item.category,
                 "structure": item.structure,
                 "worktop_kind": item.worktop_kind,
-                "worktop_thickness_mm": _round(item.worktop_thickness),
+                "worktop_thickness_mm": money(item.worktop_thickness),
                 "body_kind": item.body_kind,
-                "body_thickness_mm": _round(item.body_thickness),
-                "worktop_area_m2": _round(item.worktop_area_m2, 4),
-                "body_area_m2": _round(item.body_area_m2, 4),
-                "panel_weight_kg": _round(item.panel_weight_kg, 4),
-                "weight_kg": _round(item.weight_kg, 4),
-                "total_weight_kg": _round(item.weight_kg * item.quantity, 4),
+                "body_thickness_mm": money(item.body_thickness),
+                "worktop_area_m2": money(item.worktop_area_m2, 4),
+                "body_area_m2": money(item.body_area_m2, 4),
+                "panel_weight_kg": money(item.panel_weight_kg, 4),
+                "weight_kg": money(item.weight_kg, 4),
+                "total_weight_kg": money(item.weight_kg * item.quantity, 4),
                 "part_count": len(item.parts),
-                "edge_length_m": _round(item.edge_length_mm / 1000.0, 3),
-                "weld_length_m": _round(item.weld_length_mm / 1000.0, 3),
+                "edge_length_m": money(item.edge_length_mm / 1000.0, 3),
+                "weld_length_m": money(item.weld_length_mm / 1000.0, 3),
                 "hardware_sets": item.hardware_sets,
                 "utility_count": item.utility_count,
                 "fan_count": item.fan_count,
-                "duct_length_m": _round(item.duct_length_m, 3),
-                "face_velocity_m_s": _round(item.face_velocity, 4),
+                "duct_length_m": money(item.duct_length_m, 3),
+                "face_velocity_m_s": money(item.face_velocity, 4),
                 "shelf_layers": item.shelf_layers,
             }
             for item in items
@@ -182,16 +180,16 @@ class LabFurnitureCostModel:
             "items": item_rows,
             "lines": lines,
             "process_hours": {
-                "cut": _round(cut_hours, 4),
-                "edge": _round(edge_hours, 4),
-                "cnc": _round(cnc_hours, 4),
-                "weld": _round(weld_hours, 4),
-                "assembly": _round(assembly_hours, 4),
-                "total": _round(cut_hours + edge_hours + cnc_hours + weld_hours + assembly_hours, 4),
+                "cut": money(cut_hours, 4),
+                "edge": money(edge_hours, 4),
+                "cnc": money(cnc_hours, 4),
+                "weld": money(weld_hours, 4),
+                "assembly": money(assembly_hours, 4),
+                "total": money(cut_hours + edge_hours + cnc_hours + weld_hours + assembly_hours, 4),
             },
             "totals": {
-                "worktop_area_m2": _round(worktop_m2, 4),
-                "body_area_m2": _round(body_m2, 4),
+                "worktop_area_m2": money(worktop_m2, 4),
+                "body_area_m2": money(body_m2, 4),
             },
             "direct_cost": direct,
             "overhead": overhead,
@@ -211,50 +209,3 @@ class LabFurnitureCostModel:
                 "tax_rate": float(pricing["tax_rate"]),
             },
         }
-
-
-def _labor_line(line_id: str, label: str, detail: str, hours: float, labor: float) -> dict[str, Any]:
-    return {
-        "id": line_id,
-        "label": label,
-        "detail": detail,
-        "quantity": _round(hours, 3),
-        "unit": "h",
-        "unit_price": labor,
-        "amount": _round(hours * labor),
-    }
-
-
-def _piece_line(line_id: str, label: str, quantity: int, price: float, unit: str) -> dict[str, Any]:
-    return {
-        "id": line_id,
-        "label": label,
-        "detail": f"{quantity} {unit}",
-        "quantity": quantity,
-        "unit": unit,
-        "unit_price": price,
-        "amount": _round(quantity * price),
-    }
-
-
-def render_quote_md(quote: Mapping[str, Any]) -> str:
-    lines = [
-        f"# 报价单：{quote['project']}",
-        "",
-        f"币种：{quote['currency']}　合计：**{quote['total']:,.2f}**",
-        "",
-        "| 项目 | 数量 | 单位 | 单价 | 金额 |",
-        "| --- | ---: | --- | ---: | ---: |",
-    ]
-    for line in quote["lines"]:
-        lines.append(f"| {line['label']} | {line['quantity']:g} | {line['unit']} | {line['unit_price']:,.2f} | {line['amount']:,.2f} |")
-    lines += [
-        "",
-        f"- 直接成本：{quote['direct_cost']:,.2f}",
-        f"- 管理费：{quote['overhead']:,.2f}",
-        f"- 毛利：{quote['margin']:,.2f}",
-        f"- 税：{quote['tax']:,.2f}",
-        f"- 合计：{quote['total']:,.2f}",
-        "",
-    ]
-    return "\n".join(lines)

@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 KINDS = ("spcc", "aluzinc", "ss304")
 FINISHES = ("powder", "galvanized", "none")
 
@@ -67,10 +69,6 @@ class DesignError(ValueError):
     """设计无法分解为可加工的柜体与元件。"""
 
 
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
-
-
 @dataclass(frozen=True)
 class Material:
     id: str
@@ -112,9 +110,9 @@ class Material:
             "material_id": self.id,
             "name": self.name,
             "kind": self.kind,
-            "thickness_mm": _round(self.thickness),
-            "sheet_length_mm": _round(self.sheet_length),
-            "sheet_width_mm": _round(self.sheet_width),
+            "thickness_mm": money(self.thickness, 3),
+            "sheet_length_mm": money(self.sheet_length, 3),
+            "sheet_width_mm": money(self.sheet_width, 3),
             "price_per_m2": self.price_per_m2,
             "finish": self.finish,
         }
@@ -174,9 +172,9 @@ class Part:
             "part_id": self.id,
             "key": self.key,
             "role": self.role,
-            "length_mm": _round(self.length),
-            "width_mm": _round(self.width),
-            "area_m2": _round(self.area_m2, 6),
+            "length_mm": money(self.length, 3),
+            "width_mm": money(self.width, 3),
+            "area_m2": money(self.area_m2, 6),
             "bend_sides": list(self.bend_sides),
             "weld_sides": list(self.weld_sides),
         }
@@ -199,9 +197,9 @@ class Hole:
         return {
             "id": self.id,
             "part_id": self.part_id,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
-            "diameter_mm": _round(self.diameter),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
+            "diameter_mm": money(self.diameter, 3),
             "kind": self.kind,
         }
 
@@ -233,13 +231,13 @@ class Component:
             "name": self.name,
             "kind": self.kind,
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "depth_mm": _round(self.depth),
-            "heat_w": _round(self.heat_w),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "depth_mm": money(self.depth, 3),
+            "heat_w": money(self.heat_w, 3),
             "mounted_on": self.mounted_on,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
         }
 
 
@@ -284,15 +282,15 @@ class Busbar:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "width_mm": _round(self.width),
-            "thickness_mm": _round(self.thickness),
-            "length_mm": _round(self.length),
+            "width_mm": money(self.width, 3),
+            "thickness_mm": money(self.thickness, 3),
+            "length_mm": money(self.length, 3),
             "phases": self.phases,
-            "current_a": _round(self.current),
-            "area_mm2": _round(self.area_mm2),
-            "weight_kg": _round(self.weight_kg, 4),
-            "current_density_a_per_mm2": _round(self.current_density, 4),
-            "temp_rise_k": _round(self.temp_rise_k, 4),
+            "current_a": money(self.current, 3),
+            "area_mm2": money(self.area_mm2, 3),
+            "weight_kg": money(self.weight_kg, 4),
+            "current_density_a_per_mm2": money(self.current_density, 4),
+            "temp_rise_k": money(self.temp_rise_k, 4),
         }
 
 
@@ -304,8 +302,8 @@ class Cable:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "length_m": _round(self.length_m),
-            "section_mm2": _round(self.section_mm2),
+            "length_m": money(self.length_m, 3),
+            "section_mm2": money(self.section_mm2, 3),
             "cores": self.cores,
         }
 
@@ -402,25 +400,25 @@ class Item:
             "structure": self.structure,
             "material_id": self.material.id,
             "kind": self.material.kind,
-            "thickness_mm": _round(self.thickness),
+            "thickness_mm": money(self.thickness, 3),
             "finish": self.finish,
             "ip_rating": self.ip_rating,
-            "voltage_v": _round(self.voltage),
+            "voltage_v": money(self.voltage, 3),
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "depth_mm": _round(self.depth),
-            "flat_area_m2": _round(self.flat_area_m2, 6),
-            "panel_weight_kg": _round(self.panel_weight_kg, 4),
-            "weight_kg": _round(self.weight_kg, 4),
-            "bend_length_mm": _round(self.bend_length_mm),
-            "weld_length_mm": _round(self.weld_length_mm),
-            "paint_area_m2": _round(self.paint_area_m2, 6),
-            "heat_load_w": _round(self.heat_load_w),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "depth_mm": money(self.depth, 3),
+            "flat_area_m2": money(self.flat_area_m2, 6),
+            "panel_weight_kg": money(self.panel_weight_kg, 4),
+            "weight_kg": money(self.weight_kg, 4),
+            "bend_length_mm": money(self.bend_length_mm, 3),
+            "weld_length_mm": money(self.weld_length_mm, 3),
+            "paint_area_m2": money(self.paint_area_m2, 6),
+            "heat_load_w": money(self.heat_load_w, 3),
             "gasket": self.gasket,
-            "clearance_mm": _round(self.clearance_mm),
-            "creepage_mm": _round(self.creepage_mm),
-            "pe_busbar_mm2": _round(self.pe_busbar_mm2),
+            "clearance_mm": money(self.clearance_mm, 3),
+            "creepage_mm": money(self.creepage_mm, 3),
+            "pe_busbar_mm2": money(self.pe_busbar_mm2, 3),
             "busbar_support_count": self.support_count,
             "component_count": self.component_count,
             "part_count": len(self.parts),

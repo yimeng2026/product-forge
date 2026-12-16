@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from core.fab.cost import labor_line, money
+from core.fab.nesting import sheet_counts
+
 from .model import Item
-from .nesting import sheet_counts
 
 QUOTE_CONTRACT = "quote.switchgear@1.0.0"
-
-
-def _round(value: float, digits: int = 2) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 class SwitchgearCostModel:
@@ -40,14 +38,14 @@ class SwitchgearCostModel:
                     "thickness_mm": material.thickness,
                     "finish": material.finish,
                     "sheets": sheets,
-                    "sheet_length_mm": _round(material.sheet_length, 1),
-                    "sheet_width_mm": _round(material.sheet_width, 1),
-                    "sheet_area_m2": _round(material.sheet_area_m2, 4),
-                    "sheet_weight_kg": _round(material.sheet_weight_kg, 3),
-                    "area_m2": _round(area, 4),
-                    "weight_kg": _round(area * (material.thickness / 1000.0) * material.density, 3),
+                    "sheet_length_mm": money(material.sheet_length, 1),
+                    "sheet_width_mm": money(material.sheet_width, 1),
+                    "sheet_area_m2": money(material.sheet_area_m2, 4),
+                    "sheet_weight_kg": money(material.sheet_weight_kg, 3),
+                    "area_m2": money(area, 4),
+                    "weight_kg": money(area * (material.thickness / 1000.0) * material.density, 3),
                     "price_per_m2": material.price_per_m2,
-                    "amount": _round(area * material.price_per_m2),
+                    "amount": money(area * material.price_per_m2),
                 }
             )
 
@@ -100,10 +98,10 @@ class SwitchgearCostModel:
                     "id": "BUSBAR",
                     "label": "铜排",
                     "detail": f"{busbar_kg:.2f} kg（按截面积 × 长度 × 相数 × 8.96 g/cm³）",
-                    "quantity": _round(busbar_kg, 3),
+                    "quantity": money(busbar_kg, 3),
                     "unit": "kg",
                     "unit_price": busbar_price,
-                    "amount": _round(busbar_kg * busbar_price),
+                    "amount": money(busbar_kg * busbar_price),
                 }
             )
         if cable_m > 0:
@@ -112,10 +110,10 @@ class SwitchgearCostModel:
                     "id": "CABLE",
                     "label": "线缆",
                     "detail": f"{cable_m:.2f} m 柜内配线",
-                    "quantity": _round(cable_m, 3),
+                    "quantity": money(cable_m, 3),
                     "unit": "m",
                     "unit_price": cable_price,
-                    "amount": _round(cable_m * cable_price),
+                    "amount": money(cable_m * cable_price),
                 }
             )
         for kind, row in sorted(by_kind.items()):
@@ -127,42 +125,42 @@ class SwitchgearCostModel:
                     "quantity": row["quantity"],
                     "unit": "件",
                     "unit_price": row["unit_price"],
-                    "amount": _round(row["quantity"] * row["unit_price"]),
+                    "amount": money(row["quantity"] * row["unit_price"]),
                 }
             )
-        lines.append(_labor_line("CUT", "激光切割", f"轮廓 {cut_m:.2f} m", cut_hours, labor))
+        lines.append(labor_line("CUT", "激光切割", f"轮廓 {cut_m:.2f} m", cut_hours, labor))
         if bend_m > 0:
-            lines.append(_labor_line("BEND", "折弯", f"折弯线 {bend_m:.2f} m", bend_hours, labor))
+            lines.append(labor_line("BEND", "折弯", f"折弯线 {bend_m:.2f} m", bend_hours, labor))
         if weld_m > 0:
             lines.append(
                 {
                     "id": "WELD",
                     "label": "焊接",
                     "detail": f"焊缝 {weld_m:.2f} m（焊材与保护气）",
-                    "quantity": _round(weld_m, 3),
+                    "quantity": money(weld_m, 3),
                     "unit": "m",
                     "unit_price": weld_price,
-                    "amount": _round(weld_m * weld_price),
+                    "amount": money(weld_m * weld_price),
                 }
             )
-            lines.append(_labor_line("WELD-LABOR", "焊接工时", f"{weld_m:.2f} m，{float(process['weld_speed_m_per_min']):g} m/min", weld_hours, labor))
+            lines.append(labor_line("WELD-LABOR", "焊接工时", f"{weld_m:.2f} m，{float(process['weld_speed_m_per_min']):g} m/min", weld_hours, labor))
         if paint_m2 > 0:
             lines.append(
                 {
                     "id": "PAINT",
                     "label": "喷涂",
                     "detail": f"{paint_m2:.2f} m²（双面，含前处理）",
-                    "quantity": _round(paint_m2, 3),
+                    "quantity": money(paint_m2, 3),
                     "unit": "m²",
                     "unit_price": paint_price,
-                    "amount": _round(paint_m2 * paint_price),
+                    "amount": money(paint_m2 * paint_price),
                 }
             )
-            lines.append(_labor_line("PAINT-LABOR", "喷涂工时", f"{paint_m2:.2f} m²，{float(process['paint_m2_per_hour']):g} m²/h", paint_hours, labor))
+            lines.append(labor_line("PAINT-LABOR", "喷涂工时", f"{paint_m2:.2f} m²，{float(process['paint_m2_per_hour']):g} m²/h", paint_hours, labor))
         if assembly_hours > 0:
-            lines.append(_labor_line("ASSEMBLY", "装配", f"{component_total} 个元件安装位", assembly_hours, labor))
+            lines.append(labor_line("ASSEMBLY", "装配", f"{component_total} 个元件安装位", assembly_hours, labor))
         if wiring_hours > 0:
-            lines.append(_labor_line("WIRING", "接线", f"{component_total} 个元件、{holes} 个孔", wiring_hours, labor))
+            lines.append(labor_line("WIRING", "接线", f"{component_total} 个元件、{holes} 个孔", wiring_hours, labor))
         lines.append(
             {
                 "id": "SETUP",
@@ -171,15 +169,15 @@ class SwitchgearCostModel:
                 "quantity": len(items),
                 "unit": "次",
                 "unit_price": setup_price,
-                "amount": _round(len(items) * setup_price),
+                "amount": money(len(items) * setup_price),
             }
         )
 
-        direct = _round(sum(line["amount"] for line in lines))
-        overhead = _round(direct * float(pricing["overhead_rate"]))
-        margin = _round((direct + overhead) * float(pricing["margin_rate"]))
-        tax = _round((direct + overhead + margin) * float(pricing["tax_rate"]))
-        total = _round(direct + overhead + margin + tax)
+        direct = money(sum(line["amount"] for line in lines))
+        overhead = money(direct * float(pricing["overhead_rate"]))
+        margin = money((direct + overhead) * float(pricing["margin_rate"]))
+        tax = money((direct + overhead + margin) * float(pricing["tax_rate"]))
+        total = money(direct + overhead + margin + tax)
 
         item_rows = [
             {
@@ -191,19 +189,19 @@ class SwitchgearCostModel:
                 "material_id": item.material.id,
                 "kind": item.material.kind,
                 "thickness_mm": item.material.thickness,
-                "flat_area_m2": _round(item.flat_area_m2, 5),
-                "panel_weight_kg": _round(item.panel_weight_kg, 4),
-                "total_panel_weight_kg": _round(item.panel_weight_kg * item.quantity, 4),
-                "weight_kg": _round(item.weight_kg, 4),
-                "total_weight_kg": _round(item.weight_kg * item.quantity, 4),
+                "flat_area_m2": money(item.flat_area_m2, 5),
+                "panel_weight_kg": money(item.panel_weight_kg, 4),
+                "total_panel_weight_kg": money(item.panel_weight_kg * item.quantity, 4),
+                "weight_kg": money(item.weight_kg, 4),
+                "total_weight_kg": money(item.weight_kg * item.quantity, 4),
                 "part_count": len(item.parts),
-                "bend_length_m": _round(item.bend_length_mm / 1000.0, 3),
-                "weld_length_m": _round(item.weld_length_mm / 1000.0, 3),
-                "paint_area_m2": _round(item.paint_area_m2, 4),
+                "bend_length_m": money(item.bend_length_mm / 1000.0, 3),
+                "weld_length_m": money(item.weld_length_mm / 1000.0, 3),
+                "paint_area_m2": money(item.paint_area_m2, 4),
                 "component_count": item.component_count,
-                "heat_load_w": _round(item.heat_load_w, 2),
-                "busbar_weight_kg": _round(item.busbar.weight_kg, 4),
-                "cable_length_m": _round(item.cable.length_m, 3),
+                "heat_load_w": money(item.heat_load_w, 2),
+                "busbar_weight_kg": money(item.busbar.weight_kg, 4),
+                "cable_length_m": money(item.cable.length_m, 3),
             }
             for item in items
         ]
@@ -216,13 +214,13 @@ class SwitchgearCostModel:
             "items": item_rows,
             "lines": lines,
             "process_hours": {
-                "cut": _round(cut_hours, 4),
-                "bend": _round(bend_hours, 4),
-                "weld": _round(weld_hours, 4),
-                "paint": _round(paint_hours, 4),
-                "assembly": _round(assembly_hours, 4),
-                "wiring": _round(wiring_hours, 4),
-                "total": _round(cut_hours + bend_hours + weld_hours + paint_hours + assembly_hours + wiring_hours, 4),
+                "cut": money(cut_hours, 4),
+                "bend": money(bend_hours, 4),
+                "weld": money(weld_hours, 4),
+                "paint": money(paint_hours, 4),
+                "assembly": money(assembly_hours, 4),
+                "wiring": money(wiring_hours, 4),
+                "total": money(cut_hours + bend_hours + weld_hours + paint_hours + assembly_hours + wiring_hours, 4),
             },
             "direct_cost": direct,
             "overhead": overhead,
@@ -241,38 +239,3 @@ class SwitchgearCostModel:
                 "tax_rate": float(pricing["tax_rate"]),
             },
         }
-
-
-def _labor_line(line_id: str, label: str, detail: str, hours: float, labor: float) -> dict[str, Any]:
-    return {
-        "id": line_id,
-        "label": label,
-        "detail": detail,
-        "quantity": _round(hours, 3),
-        "unit": "h",
-        "unit_price": labor,
-        "amount": _round(hours * labor),
-    }
-
-
-def render_quote_md(quote: Mapping[str, Any]) -> str:
-    lines = [
-        f"# 报价单：{quote['project']}",
-        "",
-        f"币种：{quote['currency']}　合计：**{quote['total']:,.2f}**",
-        "",
-        "| 项目 | 数量 | 单位 | 单价 | 金额 |",
-        "| --- | ---: | --- | ---: | ---: |",
-    ]
-    for line in quote["lines"]:
-        lines.append(f"| {line['label']} | {line['quantity']:g} | {line['unit']} | {line['unit_price']:,.2f} | {line['amount']:,.2f} |")
-    lines += [
-        "",
-        f"- 直接成本：{quote['direct_cost']:,.2f}",
-        f"- 管理费：{quote['overhead']:,.2f}",
-        f"- 毛利：{quote['margin']:,.2f}",
-        f"- 税：{quote['tax']:,.2f}",
-        f"- 合计：{quote['total']:,.2f}",
-        "",
-    ]
-    return "\n".join(lines)

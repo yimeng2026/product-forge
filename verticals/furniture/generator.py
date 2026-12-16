@@ -14,6 +14,8 @@ from __future__ import annotations
 import random
 from typing import Any, Callable, Mapping, Sequence
 
+from core.pipeline.specgen import split_counts
+
 CATEGORIES: tuple[tuple[str, str], ...] = (
     ("wardrobe", "衣柜"),
     ("bookcase", "书柜"),
@@ -553,12 +555,8 @@ def summarize_design(design: Mapping[str, Any], name: str) -> dict[str, str]:
 
 def generate_specs(count: int, seed: int) -> list[tuple[str, dict[str, Any]]]:
     """生成 count 个规格，返回（文件名, 设计）。10 个品类尽量均分，余数按品类顺序分配。"""
-    if count < 1:
-        raise ValueError("数量必须为正整数")
-    base, extra = divmod(count, len(CATEGORIES))
     specs: list[tuple[str, dict[str, Any]]] = []
-    for position, (key, label) in enumerate(CATEGORIES):
-        total = base + (1 if position < extra else 0)
+    for key, label, total in split_counts(count, CATEGORIES):
         for ordinal in range(1, total + 1):
             rng = random.Random(f"product-forge/{seed}/{key}/{ordinal}")
             kit = _Kit(key, rng)

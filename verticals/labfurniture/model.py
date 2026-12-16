@@ -11,6 +11,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 WORKTOP_KINDS = ("epoxy", "phenolic", "ceramic", "ss304", "ss316", "pp")
 BODY_KINDS = ("moisture_board", "pp_board")
 
@@ -51,10 +53,6 @@ CATEGORY_SPEC: dict[str, dict[str, Any]] = {
 
 class DesignError(ValueError):
     """设计无法分解为可加工的实验室家具。"""
-
-
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 @dataclass(frozen=True)
@@ -100,9 +98,9 @@ class Material:
             "material_id": self.id,
             "name": self.name,
             "kind": self.kind,
-            "thickness_mm": _round(self.thickness),
-            "sheet_length_mm": _round(self.sheet_length),
-            "sheet_width_mm": _round(self.sheet_width),
+            "thickness_mm": money(self.thickness, 3),
+            "sheet_length_mm": money(self.sheet_length, 3),
+            "sheet_width_mm": money(self.sheet_width, 3),
             "price_per_m2": self.price_per_m2,
         }
 
@@ -160,9 +158,9 @@ class Part:
             "key": self.key,
             "role": self.role,
             "material_id": self.material_id,
-            "length_mm": _round(self.length),
-            "width_mm": _round(self.width),
-            "area_m2": _round(self.area_m2, 6),
+            "length_mm": money(self.length, 3),
+            "width_mm": money(self.width, 3),
+            "area_m2": money(self.area_m2, 6),
             "edge_sides": list(self.edge_sides),
         }
 
@@ -184,9 +182,9 @@ class Hole:
         return {
             "id": self.id,
             "part_id": self.part_id,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
-            "diameter_mm": _round(self.diameter),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
+            "diameter_mm": money(self.diameter, 3),
             "kind": self.kind,
         }
 
@@ -199,7 +197,7 @@ class Utility:
     diameter: float
 
     def to_dict(self) -> dict[str, Any]:
-        return {"kind": self.kind, "x_mm": _round(self.x), "y_mm": _round(self.y), "diameter_mm": _round(self.diameter)}
+        return {"kind": self.kind, "x_mm": money(self.x, 3), "y_mm": money(self.y, 3), "diameter_mm": money(self.diameter, 3)}
 
 
 @dataclass(frozen=True)
@@ -214,10 +212,10 @@ class Sink:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "depth_mm": _round(self.depth),
-            "area_m2": _round(self.area_m2, 6),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "depth_mm": money(self.depth, 3),
+            "area_m2": money(self.area_m2, 6),
         }
 
 
@@ -237,11 +235,11 @@ class Sash:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "thickness_mm": _round(self.thickness),
-            "area_m2": _round(self.area_m2, 6),
-            "weight_kg": _round(self.weight_kg, 4),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "thickness_mm": money(self.thickness, 3),
+            "area_m2": money(self.area_m2, 6),
+            "weight_kg": money(self.weight_kg, 4),
         }
 
 
@@ -272,16 +270,16 @@ class Airflow:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "airflow_m3h": _round(self.airflow_m3h, 1),
-            "opening_width_mm": _round(self.opening_width),
-            "opening_height_mm": _round(self.opening_height),
-            "opening_area_m2": _round(self.opening_area_m2, 6),
-            "duct_diameter_mm": _round(self.duct_diameter, 1),
-            "duct_area_m2": _round(self.duct_area_m2, 6),
-            "duct_length_m": _round(self.duct_length_m),
+            "airflow_m3h": money(self.airflow_m3h, 1),
+            "opening_width_mm": money(self.opening_width, 3),
+            "opening_height_mm": money(self.opening_height, 3),
+            "opening_area_m2": money(self.opening_area_m2, 6),
+            "duct_diameter_mm": money(self.duct_diameter, 1),
+            "duct_area_m2": money(self.duct_area_m2, 6),
+            "duct_length_m": money(self.duct_length_m, 3),
             "fan_count": self.fan_count,
-            "face_velocity_m_s": _round(self.face_velocity, 4),
-            "duct_velocity_m_s": _round(self.duct_velocity, 4),
+            "face_velocity_m_s": money(self.face_velocity, 4),
+            "duct_velocity_m_s": money(self.duct_velocity, 4),
         }
 
 
@@ -427,26 +425,26 @@ class Item:
             "category": self.category,
             "structure": self.structure,
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "depth_mm": _round(self.depth),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "depth_mm": money(self.depth, 3),
             "worktop_kind": self.worktop_kind,
-            "worktop_thickness_mm": _round(self.worktop_thickness),
+            "worktop_thickness_mm": money(self.worktop_thickness, 3),
             "body_kind": self.body_kind,
-            "body_thickness_mm": _round(self.body_thickness),
+            "body_thickness_mm": money(self.body_thickness, 3),
             "medium": self.medium,
-            "load_kg_m2": _round(self.load_kg_m2),
-            "edge_band_mm": _round(self.edge_band),
-            "edge_overhang_mm": _round(self.edge_overhang),
-            "worktop_area_m2": _round(self.worktop_area_m2, 6),
-            "body_area_m2": _round(self.body_area_m2, 6),
-            "panel_weight_kg": _round(self.panel_weight_kg, 4),
-            "weight_kg": _round(self.weight_kg, 4),
-            "edge_length_mm": _round(self.edge_length_mm),
-            "weld_length_mm": _round(self.weld_length_mm),
-            "cut_length_mm": _round(self.cut_length_mm),
+            "load_kg_m2": money(self.load_kg_m2, 3),
+            "edge_band_mm": money(self.edge_band, 3),
+            "edge_overhang_mm": money(self.edge_overhang, 3),
+            "worktop_area_m2": money(self.worktop_area_m2, 6),
+            "body_area_m2": money(self.body_area_m2, 6),
+            "panel_weight_kg": money(self.panel_weight_kg, 4),
+            "weight_kg": money(self.weight_kg, 4),
+            "edge_length_mm": money(self.edge_length_mm, 3),
+            "weld_length_mm": money(self.weld_length_mm, 3),
+            "cut_length_mm": money(self.cut_length_mm, 3),
             "shelf_layers": self.shelf_layers,
-            "shelf_load_kg": _round(self.shelf_load_kg),
+            "shelf_load_kg": money(self.shelf_load_kg, 3),
             "leveling_feet": self.leveling_feet,
             "vibration_pad": self.vibration_pad,
             "hinge_count": self.hinge_count,
@@ -454,9 +452,9 @@ class Item:
             "hardware_sets": self.hardware_sets,
             "utility_count": self.utility_count,
             "fan_count": self.fan_count,
-            "duct_length_m": _round(self.duct_length_m),
-            "face_velocity_m_s": _round(self.face_velocity, 4),
-            "duct_velocity_m_s": _round(self.duct_velocity, 4),
+            "duct_length_m": money(self.duct_length_m, 3),
+            "face_velocity_m_s": money(self.face_velocity, 4),
+            "duct_velocity_m_s": money(self.duct_velocity, 4),
             "part_count": len(self.parts),
             "parts": [part.to_dict() for part in self.parts],
             "holes": [hole.to_dict() for hole in self.holes],

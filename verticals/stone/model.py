@@ -6,6 +6,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 EDGES = ("L1", "L2", "W1", "W2")
 KINDS = ("granite", "marble", "quartz", "glass")
 PROFILES = ("flat", "polished", "bevel", "bullnose", "ogee")
@@ -15,10 +17,6 @@ KIND_DENSITY = {"granite": 2700.0, "marble": 2700.0, "quartz": 2400.0, "glass": 
 
 class DesignError(ValueError):
     """设计无法分解为可加工的单件。"""
-
-
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 @dataclass(frozen=True)
@@ -64,9 +62,9 @@ class Material:
             "material_id": self.id,
             "name": self.name,
             "kind": self.kind,
-            "thickness_mm": _round(self.thickness),
-            "sheet_length_mm": _round(self.sheet_length),
-            "sheet_width_mm": _round(self.sheet_width),
+            "thickness_mm": money(self.thickness, 3),
+            "sheet_length_mm": money(self.sheet_length, 3),
+            "sheet_width_mm": money(self.sheet_width, 3),
             "price_per_m2": self.price_per_m2,
         }
 
@@ -93,7 +91,7 @@ class Chamfer:
     length: float
 
     def to_dict(self) -> dict[str, Any]:
-        return {"id": self.id, "edge": self.edge, "size_mm": _round(self.size), "length_mm": _round(self.length)}
+        return {"id": self.id, "edge": self.edge, "size_mm": money(self.size, 3), "length_mm": money(self.length, 3)}
 
 
 @dataclass(frozen=True)
@@ -121,10 +119,10 @@ class Cutout:
         return {
             "id": self.id,
             "kind": self.kind,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
         }
 
 
@@ -149,7 +147,7 @@ class Hole:
         return math.pi * self.diameter
 
     def to_dict(self) -> dict[str, Any]:
-        return {"id": self.id, "x_mm": _round(self.x), "y_mm": _round(self.y), "diameter_mm": _round(self.diameter)}
+        return {"id": self.id, "x_mm": money(self.x, 3), "y_mm": money(self.y, 3), "diameter_mm": money(self.diameter, 3)}
 
 
 @dataclass(frozen=True)
@@ -216,21 +214,21 @@ class Piece:
             "category": self.category,
             "material_id": self.material.id,
             "kind": self.material.kind,
-            "thickness_mm": _round(self.material.thickness),
+            "thickness_mm": money(self.material.thickness, 3),
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "area_m2": _round(self.area_m2, 6),
-            "weight_kg": _round(self.weight_kg, 4),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "area_m2": money(self.area_m2, 6),
+            "weight_kg": money(self.weight_kg, 4),
             "edge_profile": self.edge_profile,
             "profiled_edges": list(self.profiled_edges),
-            "profiled_length_mm": _round(self.profiled_length_mm),
-            "chamfer_length_mm": _round(self.chamfer_length_mm),
+            "profiled_length_mm": money(self.profiled_length_mm, 3),
+            "chamfer_length_mm": money(self.chamfer_length_mm, 3),
             "chamfers": [chamfer.to_dict() for chamfer in self.chamfers],
             "cutouts": [cutout.to_dict() for cutout in self.cutouts],
             "holes": [hole.to_dict() for hole in self.holes],
-            "cut_length_mm": _round(self.cut_length_mm),
-            "openings_area_m2": _round(self.openings_area_mm2 / 1_000_000.0, 6),
+            "cut_length_mm": money(self.cut_length_mm, 3),
+            "openings_area_m2": money(self.openings_area_mm2 / 1_000_000.0, 6),
         }
 
 

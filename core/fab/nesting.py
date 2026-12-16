@@ -38,6 +38,25 @@ def nest(
     return GuillotineNester().nest(parts, specs, NestOptions(kerf=kerf, trim=trim))
 
 
+def sheet_counts(nesting: Mapping[str, Any]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for sheet in nesting["sheets"]:
+        counts[sheet["material_id"]] = counts.get(sheet["material_id"], 0) + 1
+    return counts
+
+
+def contract_dict(
+    result: NestResult,
+    items: Sequence[NestItem],
+    material_names: Mapping[str, str],
+    contract: str,
+) -> dict[str, Any]:
+    """to_dict 的交付视图：把 kerf_mm 改名为 spacing_mm，并保证 contract 在最前。"""
+    data = to_dict(result, items, material_names, contract=contract)
+    data["spacing_mm"] = data.pop("kerf_mm")
+    return {"contract": contract, **data}
+
+
 def to_dict(
     result: NestResult,
     items: Sequence[NestItem],

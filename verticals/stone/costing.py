@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from core.fab.cost import money
+from core.fab.nesting import sheet_counts
+
 from .model import Piece
-from .nesting import sheet_counts
 
 QUOTE_CONTRACT = "quote.stone@1.0.0"
-
-
-def _round(value: float, digits: int = 2) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 class StoneCostModel:
@@ -39,11 +37,11 @@ class StoneCostModel:
                     "kind": material.kind,
                     "thickness_mm": material.thickness,
                     "sheets": sheets,
-                    "sheet_area_m2": _round(material.sheet_area_m2, 4),
-                    "area_m2": _round(area, 4),
-                    "weight_kg": _round(area * (material.thickness / 1000.0) * material.density, 3),
+                    "sheet_area_m2": money(material.sheet_area_m2, 4),
+                    "area_m2": money(area, 4),
+                    "weight_kg": money(area * (material.thickness / 1000.0) * material.density, 3),
                     "price_per_m2": material.price_per_m2,
-                    "amount": _round(area * material.price_per_m2),
+                    "amount": money(area * material.price_per_m2),
                 }
             )
 
@@ -87,10 +85,10 @@ class StoneCostModel:
                     "id": f"EDGE-{profile}",
                     "label": f"边缘造型 {profile}",
                     "detail": f"{meters:.2f} m",
-                    "quantity": _round(meters, 3),
+                    "quantity": money(meters, 3),
                     "unit": "m",
                     "unit_price": price,
-                    "amount": _round(meters * price),
+                    "amount": money(meters * price),
                 }
             )
         for kind, count in sorted(cutout_counts.items()):
@@ -103,7 +101,7 @@ class StoneCostModel:
                     "quantity": count,
                     "unit": "个",
                     "unit_price": price,
-                    "amount": _round(count * price),
+                    "amount": money(count * price),
                 }
             )
         if hole_count:
@@ -115,7 +113,7 @@ class StoneCostModel:
                     "quantity": hole_count,
                     "unit": "个",
                     "unit_price": hole_price,
-                    "amount": _round(hole_count * hole_price),
+                    "amount": money(hole_count * hole_price),
                 }
             )
         if chamfer_m > 0:
@@ -124,10 +122,10 @@ class StoneCostModel:
                     "id": "CHAMFER",
                     "label": "倒角",
                     "detail": f"{chamfer_m:.2f} m",
-                    "quantity": _round(chamfer_m, 3),
+                    "quantity": money(chamfer_m, 3),
                     "unit": "m",
                     "unit_price": chamfer_price,
-                    "amount": _round(chamfer_m * chamfer_price),
+                    "amount": money(chamfer_m * chamfer_price),
                 }
             )
         lines.append(
@@ -135,10 +133,10 @@ class StoneCostModel:
                 "id": "CUT",
                 "label": "切割",
                 "detail": f"切割长度 {cut_m:.2f} m，速度 {float(process['cut_speed_m_per_min']):g} m/min",
-                "quantity": _round(cut_hours, 3),
+                "quantity": money(cut_hours, 3),
                 "unit": "h",
                 "unit_price": labor_rate,
-                "amount": _round(cut_hours * labor_rate),
+                "amount": money(cut_hours * labor_rate),
             }
         )
         lines.append(
@@ -149,15 +147,15 @@ class StoneCostModel:
                 "quantity": len(pieces),
                 "unit": "次",
                 "unit_price": setup_price,
-                "amount": _round(len(pieces) * setup_price),
+                "amount": money(len(pieces) * setup_price),
             }
         )
 
-        direct = _round(sum(line["amount"] for line in lines))
-        overhead = _round(direct * float(pricing["overhead_rate"]))
-        margin = _round((direct + overhead) * float(pricing["margin_rate"]))
-        tax = _round((direct + overhead + margin) * float(pricing["tax_rate"]))
-        total = _round(direct + overhead + margin + tax)
+        direct = money(sum(line["amount"] for line in lines))
+        overhead = money(direct * float(pricing["overhead_rate"]))
+        margin = money((direct + overhead) * float(pricing["margin_rate"]))
+        tax = money((direct + overhead + margin) * float(pricing["tax_rate"]))
+        total = money(direct + overhead + margin + tax)
 
         piece_rows = [
             {
@@ -167,13 +165,13 @@ class StoneCostModel:
                 "material_id": piece.material.id,
                 "kind": piece.material.kind,
                 "thickness_mm": piece.material.thickness,
-                "width_mm": _round(piece.width, 2),
-                "height_mm": _round(piece.height, 2),
-                "area_m2": _round(piece.area_m2, 5),
-                "weight_kg": _round(piece.weight_kg, 4),
-                "total_weight_kg": _round(piece.weight_kg * piece.quantity, 4),
+                "width_mm": money(piece.width, 2),
+                "height_mm": money(piece.height, 2),
+                "area_m2": money(piece.area_m2, 5),
+                "weight_kg": money(piece.weight_kg, 4),
+                "total_weight_kg": money(piece.weight_kg * piece.quantity, 4),
                 "edge_profile": piece.edge_profile,
-                "profiled_length_m": _round(piece.profiled_length_mm / 1000.0, 3),
+                "profiled_length_m": money(piece.profiled_length_mm / 1000.0, 3),
                 "cutouts": len(piece.cutouts),
                 "holes": len(piece.holes),
                 "chamfers": len(piece.chamfers),
@@ -189,10 +187,10 @@ class StoneCostModel:
             "pieces": piece_rows,
             "lines": lines,
             "process_hours": {
-                "cut": _round(cut_hours, 4),
-                "polish": _round(polish_hours, 4),
-                "chamfer": _round(chamfer_hours, 4),
-                "total": _round(cut_hours + polish_hours + chamfer_hours, 4),
+                "cut": money(cut_hours, 4),
+                "polish": money(polish_hours, 4),
+                "chamfer": money(chamfer_hours, 4),
+                "total": money(cut_hours + polish_hours + chamfer_hours, 4),
             },
             "direct_cost": direct,
             "overhead": overhead,
@@ -209,26 +207,3 @@ class StoneCostModel:
                 "tax_rate": float(pricing["tax_rate"]),
             },
         }
-
-
-def render_quote_md(quote: Mapping[str, Any]) -> str:
-    lines = [
-        f"# 报价单：{quote['project']}",
-        "",
-        f"币种：{quote['currency']}　合计：**{quote['total']:,.2f}**",
-        "",
-        "| 项目 | 数量 | 单位 | 单价 | 金额 |",
-        "| --- | ---: | --- | ---: | ---: |",
-    ]
-    for line in quote["lines"]:
-        lines.append(f"| {line['label']} | {line['quantity']:g} | {line['unit']} | {line['unit_price']:,.2f} | {line['amount']:,.2f} |")
-    lines += [
-        "",
-        f"- 直接成本：{quote['direct_cost']:,.2f}",
-        f"- 管理费：{quote['overhead']:,.2f}",
-        f"- 毛利：{quote['margin']:,.2f}",
-        f"- 税：{quote['tax']:,.2f}",
-        f"- 合计：{quote['total']:,.2f}",
-        "",
-    ]
-    return "\n".join(lines)

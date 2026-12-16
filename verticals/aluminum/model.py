@@ -12,6 +12,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 ALLOYS = ("6063-T5", "6063-T6")
 GLASS_TYPES = ("annealed", "tempered", "laminated")
 OPENINGS = ("casement", "sliding", "tilt_turn", "awning", "louver", "door", "sunroom", "screen", "fixed")
@@ -111,10 +113,6 @@ HARDWARE_CATALOG: dict[str, dict[str, Any]] = {
 
 class DesignError(ValueError):
     """设计无法分解为可加工的型材、玻璃与板材。"""
-
-
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 def _ceil(value: float) -> int:
@@ -225,9 +223,9 @@ class ProfileMaterial:
             "kind": "profile",
             "series": self.series,
             "alloy": self.alloy,
-            "wall_thickness_mm": _round(self.wall_thickness),
-            "weight_per_m_kg": _round(self.weight_per_m, 4),
-            "inertia_mm4": _round(self.inertia, 1),
+            "wall_thickness_mm": money(self.wall_thickness, 3),
+            "weight_per_m_kg": money(self.weight_per_m, 4),
+            "inertia_mm4": money(self.inertia, 1),
             "price_per_kg": self.price_per_kg,
         }
 
@@ -265,13 +263,13 @@ class GlassMaterial:
             "kind": "glass",
             "build": self.build,
             "glass_type": self.glass_type,
-            "pane_thickness_mm": _round(self.pane_thickness),
+            "pane_thickness_mm": money(self.pane_thickness, 3),
             "lites": self.lites,
-            "air_gap_mm": _round(self.air_gap_mm),
-            "sheet_length_mm": _round(self.sheet_length),
-            "sheet_width_mm": _round(self.sheet_width),
-            "sheet_area_m2": _round(self.sheet_area_m2, 6),
-            "sheet_weight_kg": _round(self.sheet_weight_kg, 4),
+            "air_gap_mm": money(self.air_gap_mm, 3),
+            "sheet_length_mm": money(self.sheet_length, 3),
+            "sheet_width_mm": money(self.sheet_width, 3),
+            "sheet_area_m2": money(self.sheet_area_m2, 6),
+            "sheet_weight_kg": money(self.sheet_weight_kg, 4),
             "density_kg_m3": self.density,
             "price_per_m2": self.price_per_m2,
         }
@@ -300,11 +298,11 @@ class PanelMaterial:
             "material_id": self.id,
             "name": self.name,
             "kind": "panel",
-            "thickness_mm": _round(self.thickness),
-            "sheet_length_mm": _round(self.sheet_length),
-            "sheet_width_mm": _round(self.sheet_width),
-            "sheet_area_m2": _round(self.sheet_area_m2, 6),
-            "sheet_weight_kg": _round(self.sheet_weight_kg, 4),
+            "thickness_mm": money(self.thickness, 3),
+            "sheet_length_mm": money(self.sheet_length, 3),
+            "sheet_width_mm": money(self.sheet_width, 3),
+            "sheet_area_m2": money(self.sheet_area_m2, 6),
+            "sheet_weight_kg": money(self.sheet_weight_kg, 4),
             "density_kg_m3": self.density,
             "price_per_m2": self.price_per_m2,
         }
@@ -410,15 +408,15 @@ class ProfileCut:
         return {
             "cut_id": self.id,
             "purpose": self.purpose,
-            "length_mm": _round(self.length),
+            "length_mm": money(self.length, 3),
             "angle_deg": self.angle,
             "quantity": self.quantity,
             "material_id": self.material_id,
             "series": self.series,
-            "wall_thickness_mm": _round(self.wall_thickness),
-            "weight_per_m_kg": _round(self.weight_per_m, 4),
-            "total_length_m": _round(self.total_length_m, 4),
-            "weight_kg": _round(self.weight_kg, 4),
+            "wall_thickness_mm": money(self.wall_thickness, 3),
+            "weight_per_m_kg": money(self.weight_per_m, 4),
+            "total_length_m": money(self.total_length_m, 4),
+            "weight_kg": money(self.weight_kg, 4),
         }
 
 
@@ -446,14 +444,14 @@ class Pane:
         return {
             "pane_id": self.id,
             "role": self.role,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "area_m2": _round(self.area_m2, 6),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "area_m2": money(self.area_m2, 6),
             "quantity": self.quantity,
             "material_id": self.material_id,
             "glass_build": self.build,
             "glass_type": self.glass_type,
-            "pane_thickness_mm": _round(self.pane_thickness),
+            "pane_thickness_mm": money(self.pane_thickness, 3),
         }
 
 
@@ -475,12 +473,12 @@ class Panel:
         return {
             "panel_id": self.id,
             "role": self.role,
-            "length_mm": _round(self.length),
-            "width_mm": _round(self.width),
-            "area_m2": _round(self.area_m2, 6),
+            "length_mm": money(self.length, 3),
+            "width_mm": money(self.width, 3),
+            "area_m2": money(self.area_m2, 6),
             "quantity": self.quantity,
             "material_id": self.material_id,
-            "thickness_mm": _round(self.thickness),
+            "thickness_mm": money(self.thickness, 3),
         }
 
 
@@ -521,9 +519,9 @@ class Hole:
         return {
             "id": self.id,
             "part_id": self.part_id,
-            "x_mm": _round(self.x),
-            "y_mm": _round(self.y),
-            "diameter_mm": _round(self.diameter),
+            "x_mm": money(self.x, 3),
+            "y_mm": money(self.y, 3),
+            "diameter_mm": money(self.diameter, 3),
             "kind": self.kind,
         }
 
@@ -642,59 +640,59 @@ class Item:
             "category": self.category,
             "opening": self.opening,
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
             "profile_material_id": self.profile.id,
             "profile_series": self.profile.series,
             "alloy": self.profile.alloy,
-            "wall_thickness_mm": _round(self.profile.wall_thickness),
-            "profile_weight_per_m_kg": _round(self.profile.weight_per_m, 4),
+            "wall_thickness_mm": money(self.profile.wall_thickness, 3),
+            "profile_weight_per_m_kg": money(self.profile.weight_per_m, 4),
             "glass_material_id": self.glass.id if self.glass else "",
             "glass_build": self.glass.build if self.glass else "",
             "glass_type": self.glass.glass_type if self.glass else "",
-            "pane_thickness_mm": _round(self.glass.pane_thickness) if self.glass else 0.0,
+            "pane_thickness_mm": money(self.glass.pane_thickness, 3) if self.glass else 0.0,
             "panel_material_id": self.panel.id if self.panel else "",
-            "panel_thickness_mm": _round(self.panel.thickness) if self.panel else 0.0,
+            "panel_thickness_mm": money(self.panel.thickness, 3) if self.panel else 0.0,
             "columns": self.columns,
             "rows": self.rows,
             "sash_count": self.sash_count,
-            "sash_width_mm": _round(self.sash_width),
-            "sash_height_mm": _round(self.sash_height),
-            "frame_width_mm": _round(self.frame_width),
-            "frame_height_mm": _round(self.frame_height),
-            "inner_width_mm": _round(self.inner_width),
-            "inner_height_mm": _round(self.inner_height),
-            "cell_width_mm": _round(self.cell_width),
-            "cell_height_mm": _round(self.cell_height),
-            "sill_height_mm": _round(self.sill_height),
+            "sash_width_mm": money(self.sash_width, 3),
+            "sash_height_mm": money(self.sash_height, 3),
+            "frame_width_mm": money(self.frame_width, 3),
+            "frame_height_mm": money(self.frame_height, 3),
+            "inner_width_mm": money(self.inner_width, 3),
+            "inner_height_mm": money(self.inner_height, 3),
+            "cell_width_mm": money(self.cell_width, 3),
+            "cell_height_mm": money(self.cell_height, 3),
+            "sill_height_mm": money(self.sill_height, 3),
             "water_tightness_grade": self.water_grade,
             "air_tightness_grade": self.air_grade,
-            "wind_pressure_kpa": _round(self.wind_pressure_kpa, 4),
-            "profile_span_mm": _round(self.profile_span),
-            "tributary_width_mm": _round(self.tributary_width),
-            "profile_deflection_mm": _round(self.profile_deflection, 4),
-            "glass_span_mm": _round(self.glass_span),
-            "glass_deflection_mm": _round(self.glass_deflection, 4),
-            "deflection_limit_mm": _round(self.deflection_limit, 4),
-            "required_glass_thickness_mm": _round(self.required_glass_thickness, 2),
+            "wind_pressure_kpa": money(self.wind_pressure_kpa, 4),
+            "profile_span_mm": money(self.profile_span, 3),
+            "tributary_width_mm": money(self.tributary_width, 3),
+            "profile_deflection_mm": money(self.profile_deflection, 4),
+            "glass_span_mm": money(self.glass_span, 3),
+            "glass_deflection_mm": money(self.glass_deflection, 4),
+            "deflection_limit_mm": money(self.deflection_limit, 4),
+            "required_glass_thickness_mm": money(self.required_glass_thickness, 2),
             "corner_cleats": self.corner_cleats,
             "required_corner_cleats": self.required_corner_cleats,
             "mitered_frames": self.mitered_frames,
             "drainage_units": self.drain_units,
-            "drainage_unit_width_mm": _round(self.drain_unit_width),
+            "drainage_unit_width_mm": money(self.drain_unit_width, 3),
             "drain_holes_per_unit": self.drain_holes_per_unit,
-            "drain_hole_diameter_mm": _round(self.drain_hole_diameter),
-            "drain_spacing_mm": _round(self.drain_spacing),
-            "mullion_spacing_mm": _round(self.mullion_spacing),
-            "transom_spacing_mm": _round(self.transom_spacing),
-            "structural_glue_width_mm": _round(self.structural_glue_width),
-            "profile_length_m": _round(self.profile_length_m, 4),
-            "profile_weight_kg": _round(self.profile_weight_kg, 4),
-            "glass_area_m2": _round(self.glass_area_m2, 6),
-            "panel_area_m2": _round(self.panel_area_m2, 6),
-            "glass_weight_kg": _round(self.glass_weight_kg, 4),
-            "panel_weight_kg": _round(self.panel_weight_kg, 4),
-            "weight_kg": _round(self.weight_kg, 4),
+            "drain_hole_diameter_mm": money(self.drain_hole_diameter, 3),
+            "drain_spacing_mm": money(self.drain_spacing, 3),
+            "mullion_spacing_mm": money(self.mullion_spacing, 3),
+            "transom_spacing_mm": money(self.transom_spacing, 3),
+            "structural_glue_width_mm": money(self.structural_glue_width, 3),
+            "profile_length_m": money(self.profile_length_m, 4),
+            "profile_weight_kg": money(self.profile_weight_kg, 4),
+            "glass_area_m2": money(self.glass_area_m2, 6),
+            "panel_area_m2": money(self.panel_area_m2, 6),
+            "glass_weight_kg": money(self.glass_weight_kg, 4),
+            "panel_weight_kg": money(self.panel_weight_kg, 4),
+            "weight_kg": money(self.weight_kg, 4),
             "hardware_count": self.hardware_count,
             "pane_count": self.pane_count,
             "panel_count": self.panel_count,

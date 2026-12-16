@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from core.fab.cost import money
+from core.fab.nesting import sheet_counts
+
 from .model import Item
-from .nesting import sheet_counts
 
 QUOTE_CONTRACT = "quote.signage@1.0.0"
-
-
-def _round(value: float, digits: int = 2) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 class SignageCostModel:
@@ -37,14 +35,14 @@ class SignageCostModel:
                     "kind": material.kind,
                     "thickness_mm": material.thickness,
                     "sheets": sheets,
-                    "sheet_length_mm": _round(material.sheet_length, 1),
-                    "sheet_width_mm": _round(material.sheet_width, 1),
-                    "sheet_area_m2": _round(material.sheet_area_m2, 4),
-                    "sheet_weight_kg": _round(material.sheet_weight_kg, 3),
-                    "area_m2": _round(area, 4),
-                    "weight_kg": _round(area * (material.thickness / 1000.0) * material.density, 3),
+                    "sheet_length_mm": money(material.sheet_length, 1),
+                    "sheet_width_mm": money(material.sheet_width, 1),
+                    "sheet_area_m2": money(material.sheet_area_m2, 4),
+                    "sheet_weight_kg": money(material.sheet_weight_kg, 3),
+                    "area_m2": money(area, 4),
+                    "weight_kg": money(area * (material.thickness / 1000.0) * material.density, 3),
                     "price_per_m2": material.price_per_m2,
-                    "amount": _round(area * material.price_per_m2),
+                    "amount": money(area * material.price_per_m2),
                 }
             )
 
@@ -79,10 +77,10 @@ class SignageCostModel:
                 "id": "CUT",
                 "label": "激光切割",
                 "detail": f"轮廓 {cut_m:.2f} m，速度 {float(process['cut_speed_m_per_min']):g} m/min",
-                "quantity": _round(cut_hours, 3),
+                "quantity": money(cut_hours, 3),
                 "unit": "h",
                 "unit_price": labor,
-                "amount": _round(cut_hours * labor),
+                "amount": money(cut_hours * labor),
             }
         )
         if engrave_m > 0:
@@ -91,10 +89,10 @@ class SignageCostModel:
                     "id": "ENGRAVE",
                     "label": "雕刻",
                     "detail": f"路径 {engrave_m:.2f} m，速度 {float(process['engrave_speed_m_per_min']):g} m/min",
-                    "quantity": _round(engrave_hours, 3),
+                    "quantity": money(engrave_hours, 3),
                     "unit": "h",
                     "unit_price": labor,
-                    "amount": _round(engrave_hours * labor),
+                    "amount": money(engrave_hours * labor),
                 }
             )
         if uv_m2 > 0:
@@ -103,10 +101,10 @@ class SignageCostModel:
                     "id": "UV",
                     "label": "UV 打印",
                     "detail": f"{uv_m2:.2f} m²",
-                    "quantity": _round(uv_m2, 3),
+                    "quantity": money(uv_m2, 3),
                     "unit": "m²",
                     "unit_price": uv_price,
-                    "amount": _round(uv_m2 * uv_price),
+                    "amount": money(uv_m2 * uv_price),
                 }
             )
         if bend_lines:
@@ -115,10 +113,10 @@ class SignageCostModel:
                     "id": "BEND",
                     "label": "折弯",
                     "detail": f"{bend_lines} 条折弯线，每条 {float(process['bend_minutes_per_line']):g} min",
-                    "quantity": _round(bend_hours, 3),
+                    "quantity": money(bend_hours, 3),
                     "unit": "h",
                     "unit_price": labor,
-                    "amount": _round(bend_hours * labor),
+                    "amount": money(bend_hours * labor),
                 }
             )
         if led_total:
@@ -130,7 +128,7 @@ class SignageCostModel:
                     "quantity": led_total,
                     "unit": "颗",
                     "unit_price": led_price,
-                    "amount": _round(led_total * led_price),
+                    "amount": money(led_total * led_price),
                 }
             )
         if glue_m > 0:
@@ -139,10 +137,10 @@ class SignageCostModel:
                     "id": "GLUE",
                     "label": "粘接",
                     "detail": f"胶缝 {glue_m:.2f} m，{float(process['glue_minutes_per_m']):g} min/m",
-                    "quantity": _round(glue_hours, 3),
+                    "quantity": money(glue_hours, 3),
                     "unit": "h",
                     "unit_price": labor,
-                    "amount": _round(glue_hours * labor),
+                    "amount": money(glue_hours * labor),
                 }
             )
         lines.append(
@@ -153,15 +151,15 @@ class SignageCostModel:
                 "quantity": len(items),
                 "unit": "次",
                 "unit_price": setup_price,
-                "amount": _round(len(items) * setup_price),
+                "amount": money(len(items) * setup_price),
             }
         )
 
-        direct = _round(sum(line["amount"] for line in lines))
-        overhead = _round(direct * float(pricing["overhead_rate"]))
-        margin = _round((direct + overhead) * float(pricing["margin_rate"]))
-        tax = _round((direct + overhead + margin) * float(pricing["tax_rate"]))
-        total = _round(direct + overhead + margin + tax)
+        direct = money(sum(line["amount"] for line in lines))
+        overhead = money(direct * float(pricing["overhead_rate"]))
+        margin = money((direct + overhead) * float(pricing["margin_rate"]))
+        tax = money((direct + overhead + margin) * float(pricing["tax_rate"]))
+        total = money(direct + overhead + margin + tax)
 
         item_rows = [
             {
@@ -171,20 +169,20 @@ class SignageCostModel:
                 "material_id": item.material.id,
                 "kind": item.material.kind,
                 "thickness_mm": item.material.thickness,
-                "flat_width_mm": _round(item.flat_width, 2),
-                "flat_height_mm": _round(item.flat_height, 2),
-                "flat_area_m2": _round(item.flat_area_m2, 5),
-                "weight_kg": _round(item.weight_kg, 4),
-                "total_weight_kg": _round(item.weight_kg * item.quantity, 4),
+                "flat_width_mm": money(item.flat_width, 2),
+                "flat_height_mm": money(item.flat_height, 2),
+                "flat_area_m2": money(item.flat_area_m2, 5),
+                "weight_kg": money(item.weight_kg, 4),
+                "total_weight_kg": money(item.weight_kg * item.quantity, 4),
                 "text_height_mm": item.text_height,
                 "stroke_width_mm": item.stroke_width,
                 "engrave_depth_mm": item.engrave_depth,
-                "engrave_length_m": _round(item.engrave_length / 1000.0, 3),
-                "uv_area_m2": _round(item.uv_area_m2, 4),
+                "engrave_length_m": money(item.engrave_length / 1000.0, 3),
+                "uv_area_m2": money(item.uv_area_m2, 4),
                 "led_count": item.led.count if item.led else 0,
                 "bend_lines": item.bend_line_count,
-                "cut_length_m": _round(item.cut_length_mm / 1000.0, 3),
-                "glue_length_m": _round(item.glue_length_mm / 1000.0, 3),
+                "cut_length_m": money(item.cut_length_mm / 1000.0, 3),
+                "glue_length_m": money(item.glue_length_mm / 1000.0, 3),
             }
             for item in items
         ]
@@ -197,12 +195,12 @@ class SignageCostModel:
             "items": item_rows,
             "lines": lines,
             "process_hours": {
-                "cut": _round(cut_hours, 4),
-                "engrave": _round(engrave_hours, 4),
-                "bend": _round(bend_hours, 4),
-                "led": _round(led_hours, 4),
-                "glue": _round(glue_hours, 4),
-                "total": _round(cut_hours + engrave_hours + bend_hours + led_hours + glue_hours, 4),
+                "cut": money(cut_hours, 4),
+                "engrave": money(engrave_hours, 4),
+                "bend": money(bend_hours, 4),
+                "led": money(led_hours, 4),
+                "glue": money(glue_hours, 4),
+                "total": money(cut_hours + engrave_hours + bend_hours + led_hours + glue_hours, 4),
             },
             "direct_cost": direct,
             "overhead": overhead,
@@ -219,26 +217,3 @@ class SignageCostModel:
                 "tax_rate": float(pricing["tax_rate"]),
             },
         }
-
-
-def render_quote_md(quote: Mapping[str, Any]) -> str:
-    lines = [
-        f"# 报价单：{quote['project']}",
-        "",
-        f"币种：{quote['currency']}　合计：**{quote['total']:,.2f}**",
-        "",
-        "| 项目 | 数量 | 单位 | 单价 | 金额 |",
-        "| --- | ---: | --- | ---: | ---: |",
-    ]
-    for line in quote["lines"]:
-        lines.append(f"| {line['label']} | {line['quantity']:g} | {line['unit']} | {line['unit_price']:,.2f} | {line['amount']:,.2f} |")
-    lines += [
-        "",
-        f"- 直接成本：{quote['direct_cost']:,.2f}",
-        f"- 管理费：{quote['overhead']:,.2f}",
-        f"- 毛利：{quote['margin']:,.2f}",
-        f"- 税：{quote['tax']:,.2f}",
-        f"- 合计：{quote['total']:,.2f}",
-        "",
-    ]
-    return "\n".join(lines)

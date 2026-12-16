@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from core.fab.cost import labor_line, money
+from core.fab.nesting import sheet_counts
+
 from .model import Item
-from .nesting import sheet_counts
 
 QUOTE_CONTRACT = "quote.wooddoor@1.0.0"
-
-
-def _round(value: float, digits: int = 2) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 class WoodDoorCostModel:
@@ -40,14 +38,14 @@ class WoodDoorCostModel:
                     "kind": material.kind,
                     "thickness_mm": material.thickness,
                     "sheets": sheets,
-                    "sheet_length_mm": _round(material.sheet_length, 1),
-                    "sheet_width_mm": _round(material.sheet_width, 1),
-                    "sheet_area_m2": _round(material.sheet_area_m2, 4),
-                    "sheet_weight_kg": _round(material.sheet_weight_kg, 3),
-                    "area_m2": _round(area, 4),
-                    "weight_kg": _round(area * (material.thickness / 1000.0) * material.density, 3),
+                    "sheet_length_mm": money(material.sheet_length, 1),
+                    "sheet_width_mm": money(material.sheet_width, 1),
+                    "sheet_area_m2": money(material.sheet_area_m2, 4),
+                    "sheet_weight_kg": money(material.sheet_weight_kg, 3),
+                    "area_m2": money(area, 4),
+                    "weight_kg": money(area * (material.thickness / 1000.0) * material.density, 3),
                     "price_per_m2": material.price_per_m2,
-                    "amount": _round(area * material.price_per_m2),
+                    "amount": money(area * material.price_per_m2),
                 }
             )
 
@@ -80,19 +78,19 @@ class WoodDoorCostModel:
                     "amount": row["amount"],
                 }
             )
-        lines.append(_labor_line("CUT", "开料", f"轮廓 {cut_m:.2f} m", cut_hours, labor))
+        lines.append(labor_line("CUT", "开料", f"轮廓 {cut_m:.2f} m", cut_hours, labor))
         if cnc_hours > 0:
-            lines.append(_labor_line("CNC", "CNC 镂铣", f"玻璃洞/百叶槽 {cnc_m:.2f} m", cnc_hours, labor))
+            lines.append(labor_line("CNC", "CNC 镂铣", f"玻璃洞/百叶槽 {cnc_m:.2f} m", cnc_hours, labor))
         if drill_hours > 0:
             lines.append(
                 {
                     "id": "DRILL",
                     "label": "钻孔",
                     "detail": f"{holes} 个五金孔",
-                    "quantity": _round(drill_hours, 3),
+                    "quantity": money(drill_hours, 3),
                     "unit": "h",
                     "unit_price": labor,
-                    "amount": _round(drill_hours * labor),
+                    "amount": money(drill_hours * labor),
                 }
             )
         if edge_m > 0:
@@ -101,10 +99,10 @@ class WoodDoorCostModel:
                     "id": "EDGE",
                     "label": "封边",
                     "detail": f"封边 {edge_m:.2f} m，条厚 {items[0].edge_band:g} mm",
-                    "quantity": _round(edge_m, 3),
+                    "quantity": money(edge_m, 3),
                     "unit": "m",
                     "unit_price": edge_price,
-                    "amount": _round(edge_m * edge_price),
+                    "amount": money(edge_m * edge_price),
                 }
             )
         if paint_m2 > 0:
@@ -113,13 +111,13 @@ class WoodDoorCostModel:
                     "id": "PAINT",
                     "label": "油漆/贴面",
                     "detail": f"{paint_m2:.2f} m²（双面，扣除玻璃与百叶）",
-                    "quantity": _round(paint_m2, 3),
+                    "quantity": money(paint_m2, 3),
                     "unit": "m²",
                     "unit_price": paint_price,
-                    "amount": _round(paint_m2 * paint_price),
+                    "amount": money(paint_m2 * paint_price),
                 }
             )
-            lines.append(_labor_line("PAINT-LABOR", "油漆工时", f"{paint_m2:.2f} m²，{float(process['paint_m2_per_hour']):g} m²/h", paint_hours, labor))
+            lines.append(labor_line("PAINT-LABOR", "油漆工时", f"{paint_m2:.2f} m²，{float(process['paint_m2_per_hour']):g} m²/h", paint_hours, labor))
         if hinges:
             lines.append(_hardware_line("HINGE", "铰链", hinges, hinge_price, "只"))
         if locks:
@@ -127,7 +125,7 @@ class WoodDoorCostModel:
         if rollers:
             lines.append(_hardware_line("ROLLER", "滑轮", rollers, roller_price, "只"))
         if assembly_hours > 0:
-            lines.append(_labor_line("ASSEMBLY", "组装与调试", f"{len(items)} 种单件", assembly_hours, labor))
+            lines.append(labor_line("ASSEMBLY", "组装与调试", f"{len(items)} 种单件", assembly_hours, labor))
         lines.append(
             {
                 "id": "SETUP",
@@ -136,15 +134,15 @@ class WoodDoorCostModel:
                 "quantity": len(items),
                 "unit": "次",
                 "unit_price": setup_price,
-                "amount": _round(len(items) * setup_price),
+                "amount": money(len(items) * setup_price),
             }
         )
 
-        direct = _round(sum(line["amount"] for line in lines))
-        overhead = _round(direct * float(pricing["overhead_rate"]))
-        margin = _round((direct + overhead) * float(pricing["margin_rate"]))
-        tax = _round((direct + overhead + margin) * float(pricing["tax_rate"]))
-        total = _round(direct + overhead + margin + tax)
+        direct = money(sum(line["amount"] for line in lines))
+        overhead = money(direct * float(pricing["overhead_rate"]))
+        margin = money((direct + overhead) * float(pricing["margin_rate"]))
+        tax = money((direct + overhead + margin) * float(pricing["tax_rate"]))
+        total = money(direct + overhead + margin + tax)
 
         item_rows = [
             {
@@ -154,21 +152,21 @@ class WoodDoorCostModel:
                 "material_id": item.material.id,
                 "kind": item.material.kind,
                 "thickness_mm": item.material.thickness,
-                "flat_area_m2": _round(item.flat_area_m2, 5),
-                "panel_weight_kg": _round(item.panel_weight_kg, 4),
-                "total_panel_weight_kg": _round(item.panel_weight_kg * item.quantity, 4),
-                "weight_kg": _round(item.weight_kg, 4),
-                "total_weight_kg": _round(item.weight_kg * item.quantity, 4),
+                "flat_area_m2": money(item.flat_area_m2, 5),
+                "panel_weight_kg": money(item.panel_weight_kg, 4),
+                "total_panel_weight_kg": money(item.panel_weight_kg * item.quantity, 4),
+                "weight_kg": money(item.weight_kg, 4),
+                "total_weight_kg": money(item.weight_kg * item.quantity, 4),
                 "part_count": len(item.parts),
-                "edge_length_m": _round(item.edge_length_mm / 1000.0, 3),
-                "cut_length_m": _round(item.cut_length_mm / 1000.0, 3),
-                "paint_area_m2": _round(item.paint_area_m2, 4),
+                "edge_length_m": money(item.edge_length_mm / 1000.0, 3),
+                "cut_length_m": money(item.cut_length_mm / 1000.0, 3),
+                "paint_area_m2": money(item.paint_area_m2, 4),
                 "hinge_count": item.hinge_count,
                 "lock_count": item.lock_count,
                 "roller_count": item.roller_count,
                 "hardware_sets": item.hardware_sets,
-                "glass_area_m2": _round(item.glass.area_m2, 4) if item.glass else 0.0,
-                "core_thickness_mm": _round(item.core.thickness, 2) if item.core else 0.0,
+                "glass_area_m2": money(item.glass.area_m2, 4) if item.glass else 0.0,
+                "core_thickness_mm": money(item.core.thickness, 2) if item.core else 0.0,
                 "louver_slats": item.louver.slat_count if item.louver else 0,
             }
             for item in items
@@ -182,13 +180,13 @@ class WoodDoorCostModel:
             "items": item_rows,
             "lines": lines,
             "process_hours": {
-                "cut": _round(cut_hours, 4),
-                "cnc": _round(cnc_hours, 4),
-                "drill": _round(drill_hours, 4),
-                "edge": _round(edge_hours, 4),
-                "paint": _round(paint_hours, 4),
-                "assembly": _round(assembly_hours, 4),
-                "total": _round(cut_hours + cnc_hours + drill_hours + edge_hours + paint_hours + assembly_hours, 4),
+                "cut": money(cut_hours, 4),
+                "cnc": money(cnc_hours, 4),
+                "drill": money(drill_hours, 4),
+                "edge": money(edge_hours, 4),
+                "paint": money(paint_hours, 4),
+                "assembly": money(assembly_hours, 4),
+                "total": money(cut_hours + cnc_hours + drill_hours + edge_hours + paint_hours + assembly_hours, 4),
             },
             "direct_cost": direct,
             "overhead": overhead,
@@ -216,18 +214,6 @@ def _double(item: Item) -> bool:
     return bool(CATEGORY_SPEC[item.category].get("double_hinge"))
 
 
-def _labor_line(line_id: str, label: str, detail: str, hours: float, labor: float) -> dict[str, Any]:
-    return {
-        "id": line_id,
-        "label": label,
-        "detail": detail,
-        "quantity": _round(hours, 3),
-        "unit": "h",
-        "unit_price": labor,
-        "amount": _round(hours * labor),
-    }
-
-
 def _hardware_line(line_id: str, label: str, quantity: int, price: float, unit: str) -> dict[str, Any]:
     return {
         "id": line_id,
@@ -236,28 +222,5 @@ def _hardware_line(line_id: str, label: str, quantity: int, price: float, unit: 
         "quantity": quantity,
         "unit": unit,
         "unit_price": price,
-        "amount": _round(quantity * price),
+        "amount": money(quantity * price),
     }
-
-
-def render_quote_md(quote: Mapping[str, Any]) -> str:
-    lines = [
-        f"# 报价单：{quote['project']}",
-        "",
-        f"币种：{quote['currency']}　合计：**{quote['total']:,.2f}**",
-        "",
-        "| 项目 | 数量 | 单位 | 单价 | 金额 |",
-        "| --- | ---: | --- | ---: | ---: |",
-    ]
-    for line in quote["lines"]:
-        lines.append(f"| {line['label']} | {line['quantity']:g} | {line['unit']} | {line['unit_price']:,.2f} | {line['amount']:,.2f} |")
-    lines += [
-        "",
-        f"- 直接成本：{quote['direct_cost']:,.2f}",
-        f"- 管理费：{quote['overhead']:,.2f}",
-        f"- 毛利：{quote['margin']:,.2f}",
-        f"- 税：{quote['tax']:,.2f}",
-        f"- 合计：{quote['total']:,.2f}",
-        "",
-    ]
-    return "\n".join(lines)

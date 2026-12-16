@@ -10,6 +10,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
+from core.fab.cost import money
+
 K_FACTOR = 0.44
 EDGES = ("left", "right", "top", "bottom")
 FINISHES = ("none", "powder", "galvanized", "anodized")
@@ -18,10 +20,6 @@ GRADE_DENSITY = {"SPCC": 7850.0, "SGCC": 7850.0, "SUS304": 7930.0, "AL5052": 268
 
 class DesignError(ValueError):
     """设计无法分解为可制造的零件。"""
-
-
-def _round(value: float, digits: int = 3) -> float:
-    return round(float(value) + 0.0, digits)
 
 
 @dataclass(frozen=True)
@@ -66,9 +64,9 @@ class Material:
             "material_id": self.id,
             "name": self.name,
             "grade": self.grade,
-            "thickness_mm": _round(self.thickness),
-            "sheet_length_mm": _round(self.sheet_length),
-            "sheet_width_mm": _round(self.sheet_width),
+            "thickness_mm": money(self.thickness, 3),
+            "sheet_length_mm": money(self.sheet_length, 3),
+            "sheet_width_mm": money(self.sheet_width, 3),
             "price_per_kg": self.price_per_kg,
         }
 
@@ -104,12 +102,12 @@ class Bend:
         return {
             "id": self.id,
             "edge": self.edge,
-            "height_mm": _round(self.height),
-            "angle_deg": _round(self.angle),
-            "radius_mm": _round(self.radius),
-            "allowance_mm": _round(self.allowance),
-            "deduction_mm": _round(self.deduction),
-            "line_offset_mm": _round(self.line_offset),
+            "height_mm": money(self.height, 3),
+            "angle_deg": money(self.angle, 3),
+            "radius_mm": money(self.radius, 3),
+            "allowance_mm": money(self.allowance, 3),
+            "deduction_mm": money(self.deduction, 3),
+            "line_offset_mm": money(self.line_offset, 3),
             "axis": self.axis,
         }
 
@@ -144,12 +142,12 @@ class Hole:
         return 2 * (length - width) + math.pi * width
 
     def to_dict(self) -> dict[str, Any]:
-        data: dict[str, Any] = {"id": self.id, "shape": self.shape, "x_mm": _round(self.x), "y_mm": _round(self.y)}
+        data: dict[str, Any] = {"id": self.id, "shape": self.shape, "x_mm": money(self.x, 3), "y_mm": money(self.y, 3)}
         if self.shape == "round":
-            data["diameter_mm"] = _round(float(self.diameter or 0.0))
+            data["diameter_mm"] = money(float(self.diameter or 0.0), 3)
         else:
-            data["length_mm"] = _round(float(self.length or 0.0))
-            data["width_mm"] = _round(float(self.width or 0.0))
+            data["length_mm"] = money(float(self.length or 0.0), 3)
+            data["width_mm"] = money(float(self.width or 0.0), 3)
         return data
 
 
@@ -201,19 +199,19 @@ class Part:
             "category": self.category,
             "material_id": self.material.id,
             "grade": self.material.grade,
-            "thickness_mm": _round(self.thickness),
+            "thickness_mm": money(self.thickness, 3),
             "quantity": self.quantity,
-            "width_mm": _round(self.width),
-            "height_mm": _round(self.height),
-            "flat_width_mm": _round(self.flat_width),
-            "flat_height_mm": _round(self.flat_height),
-            "flat_area_m2": _round(self.flat_area_m2, 6),
-            "weight_kg": _round(self.weight_kg, 4),
-            "radius_mm": _round(self.radius),
+            "width_mm": money(self.width, 3),
+            "height_mm": money(self.height, 3),
+            "flat_width_mm": money(self.flat_width, 3),
+            "flat_height_mm": money(self.flat_height, 3),
+            "flat_area_m2": money(self.flat_area_m2, 6),
+            "weight_kg": money(self.weight_kg, 4),
+            "radius_mm": money(self.radius, 3),
             "bend_count": self.bend_line_count,
             "bends": [bend.to_dict() for bend in self.bends],
             "holes": [hole.to_dict() for hole in self.holes],
-            "cut_length_mm": _round(self.cut_length_mm),
-            "weld_length_mm": _round(self.weld_length_mm),
+            "cut_length_mm": money(self.cut_length_mm, 3),
+            "weld_length_mm": money(self.weld_length_mm, 3),
             "finish": self.finish,
         }

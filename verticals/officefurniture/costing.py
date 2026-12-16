@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from core.fab.cost import labor_line, money
+from core.fab.nesting import sheet_counts
+
 from .model import Item
-from .nesting import sheet_counts
 
 QUOTE_CONTRACT = "quote.officefurniture@1.0.0"
 
@@ -25,22 +27,6 @@ HARDWARE_PRICE_KEY = {
     "bracket": "bracket_price",
     "lift": "lift_set_price",
 }
-
-
-def _round(value: float, digits: int = 2) -> float:
-    return round(float(value) + 0.0, digits)
-
-
-def _labor_line(line_id: str, label: str, detail: str, hours: float, labor: float) -> dict[str, Any]:
-    return {
-        "id": line_id,
-        "label": label,
-        "detail": detail,
-        "quantity": _round(hours, 3),
-        "unit": "h",
-        "unit_price": labor,
-        "amount": _round(hours * labor),
-    }
 
 
 class OfficeFurnitureCostModel:
@@ -69,21 +55,21 @@ class OfficeFurnitureCostModel:
                     "material_id": material.id,
                     "name": material.name,
                     "kind": material.kind,
-                    "thickness_mm": _round(material.thickness),
+                    "thickness_mm": money(material.thickness),
                     "finish": material.finish,
                     "fire_rating": material.fire_rating,
                     "sheets": sheets,
-                    "sheet_length_mm": _round(material.sheet_length, 1),
-                    "sheet_width_mm": _round(material.sheet_width, 1),
-                    "sheet_area_m2": _round(material.sheet_area_m2, 4),
-                    "sheet_weight_kg": _round(material.sheet_weight_kg, 3),
-                    "area_m2": _round(area, 4),
-                    "weight_kg": _round(weight, 3),
+                    "sheet_length_mm": money(material.sheet_length, 1),
+                    "sheet_width_mm": money(material.sheet_width, 1),
+                    "sheet_area_m2": money(material.sheet_area_m2, 4),
+                    "sheet_weight_kg": money(material.sheet_weight_kg, 3),
+                    "area_m2": money(area, 4),
+                    "weight_kg": money(weight, 3),
                     "price_per_m2": material.price_per_m2,
                     "pricing_unit": unit,
-                    "billing_quantity": _round(billing, 4),
+                    "billing_quantity": money(billing, 4),
                     "unit_price": unit_price,
-                    "amount": _round(billing * unit_price),
+                    "amount": money(billing * unit_price),
                 }
             )
 
@@ -105,10 +91,10 @@ class OfficeFurnitureCostModel:
                         "material_id": material.id,
                         "name": material.name,
                         "kind": material.kind,
-                        "quantity": _round(area, 4),
+                        "quantity": money(area, 4),
                         "unit": "m²",
                         "unit_price": material.price_per_m2,
-                        "amount": _round(area * material.price_per_m2),
+                        "amount": money(area * material.price_per_m2),
                     }
                 )
             else:
@@ -120,10 +106,10 @@ class OfficeFurnitureCostModel:
                         "material_id": material.id,
                         "name": material.name,
                         "kind": material.kind,
-                        "quantity": _round(length, 4),
+                        "quantity": money(length, 4),
                         "unit": "m",
                         "unit_price": material.price_per_m,
-                        "amount": _round(length * material.price_per_m),
+                        "amount": money(length * material.price_per_m),
                     }
                 )
 
@@ -142,7 +128,7 @@ class OfficeFurnitureCostModel:
                     "name": HARDWARE_LABEL[kind],
                     "quantity": count,
                     "unit_price": price,
-                    "amount": _round(count * price),
+                    "amount": money(count * price),
                 }
             )
 
@@ -193,27 +179,27 @@ class OfficeFurnitureCostModel:
                     "amount": row["amount"],
                 }
             )
-        lines.append(_labor_line("CUT", "开料", f"锯切轮廓 {cut_m:.2f} m", cut_hours, labor))
+        lines.append(labor_line("CUT", "开料", f"锯切轮廓 {cut_m:.2f} m", cut_hours, labor))
         if edge_band_m > 0:
-            lines.append(_labor_line("EDGE-BAND", "封边", f"封边条 {edge_band_m:.2f} m", edge_band_hours, labor))
+            lines.append(labor_line("EDGE-BAND", "封边", f"封边条 {edge_band_m:.2f} m", edge_band_hours, labor))
         if holes > 0:
-            lines.append(_labor_line("CNC", "CNC 钻孔", f"{holes} 个孔，{float(process['cnc_seconds_per_hole']):g} s/孔", cnc_hours, labor))
+            lines.append(labor_line("CNC", "CNC 钻孔", f"{holes} 个孔，{float(process['cnc_seconds_per_hole']):g} s/孔", cnc_hours, labor))
         if bend_m > 0:
-            lines.append(_labor_line("BEND", "折弯", f"折弯线 {bend_m:.2f} m", bend_hours, labor))
+            lines.append(labor_line("BEND", "折弯", f"折弯线 {bend_m:.2f} m", bend_hours, labor))
         if paint_m2 > 0:
             lines.append(
                 {
                     "id": "PAINT",
                     "label": "喷涂",
                     "detail": f"{paint_m2:.2f} m²（钢件双面，含前处理）",
-                    "quantity": _round(paint_m2, 3),
+                    "quantity": money(paint_m2, 3),
                     "unit": "m²",
                     "unit_price": paint_price,
-                    "amount": _round(paint_m2 * paint_price),
+                    "amount": money(paint_m2 * paint_price),
                 }
             )
-            lines.append(_labor_line("PAINT-LABOR", "喷涂工时", f"{paint_m2:.2f} m²，{float(process['paint_m2_per_hour']):g} m²/h", paint_hours, labor))
-        lines.append(_labor_line("ASSEMBLY", "组装", f"{parts_count} 块部件、{holes} 个孔位", assembly_hours, labor))
+            lines.append(labor_line("PAINT-LABOR", "喷涂工时", f"{paint_m2:.2f} m²，{float(process['paint_m2_per_hour']):g} m²/h", paint_hours, labor))
+        lines.append(labor_line("ASSEMBLY", "组装", f"{parts_count} 块部件、{holes} 个孔位", assembly_hours, labor))
         lines.append(
             {
                 "id": "SETUP",
@@ -222,15 +208,15 @@ class OfficeFurnitureCostModel:
                 "quantity": len(items),
                 "unit": "次",
                 "unit_price": setup_price,
-                "amount": _round(len(items) * setup_price),
+                "amount": money(len(items) * setup_price),
             }
         )
 
-        direct = _round(sum(line["amount"] for line in lines))
-        overhead = _round(direct * float(pricing["overhead_rate"]))
-        margin = _round((direct + overhead) * float(pricing["margin_rate"]))
-        tax = _round((direct + overhead + margin) * float(pricing["tax_rate"]))
-        total = _round(direct + overhead + margin + tax)
+        direct = money(sum(line["amount"] for line in lines))
+        overhead = money(direct * float(pricing["overhead_rate"]))
+        margin = money((direct + overhead) * float(pricing["margin_rate"]))
+        tax = money((direct + overhead + margin) * float(pricing["tax_rate"]))
+        total = money(direct + overhead + margin + tax)
 
         item_rows = [
             {
@@ -241,27 +227,27 @@ class OfficeFurnitureCostModel:
                 "structure": item.structure,
                 "material_id": item.material.id,
                 "kind": item.material.kind,
-                "thickness_mm": _round(item.thickness),
+                "thickness_mm": money(item.thickness),
                 "fire_rating": item.fire_rating,
-                "board_area_m2": _round(item.board_area_m2, 4),
-                "steel_area_m2": _round(item.steel_area_m2, 4),
-                "steel_weight_kg": _round(item.steel_weight_kg, 4),
-                "fabric_area_m2": _round(item.fabric_area_m2, 4),
-                "aluminum_length_m": _round(item.aluminum_length_m, 4),
-                "weight_kg": _round(item.weight_kg, 4),
-                "total_weight_kg": _round(item.weight_kg * item.quantity, 4),
+                "board_area_m2": money(item.board_area_m2, 4),
+                "steel_area_m2": money(item.steel_area_m2, 4),
+                "steel_weight_kg": money(item.steel_weight_kg, 4),
+                "fabric_area_m2": money(item.fabric_area_m2, 4),
+                "aluminum_length_m": money(item.aluminum_length_m, 4),
+                "weight_kg": money(item.weight_kg, 4),
+                "total_weight_kg": money(item.weight_kg * item.quantity, 4),
                 "part_count": len(item.parts),
                 "hole_count": item.hole_count,
                 "shelf_count": item.shelf_count,
-                "shelf_capacity_kg": _round(item.shelf_capacity_kg),
-                "cabinet_capacity_kg": _round(item.cabinet_capacity_kg),
+                "shelf_capacity_kg": money(item.shelf_capacity_kg),
+                "cabinet_capacity_kg": money(item.cabinet_capacity_kg),
                 "hinge_count": item.hardware["hinge"],
                 "slide_count": item.hardware["slide"],
                 "lock_count": item.hardware["lock"],
                 "cable_box_count": item.hardware["cable_box"],
-                "knee_clearance_height_mm": _round(item.knee_clearance_height),
-                "knee_clearance_width_mm": _round(item.knee_clearance_width),
-                "corner_radius_mm": _round(item.corner_radius),
+                "knee_clearance_height_mm": money(item.knee_clearance_height),
+                "knee_clearance_width_mm": money(item.knee_clearance_width),
+                "corner_radius_mm": money(item.corner_radius),
             }
             for item in items
         ]
@@ -276,13 +262,13 @@ class OfficeFurnitureCostModel:
             "items": item_rows,
             "lines": lines,
             "process_hours": {
-                "cut": _round(cut_hours, 4),
-                "edge_band": _round(edge_band_hours, 4),
-                "cnc": _round(cnc_hours, 4),
-                "bend": _round(bend_hours, 4),
-                "paint": _round(paint_hours, 4),
-                "assembly": _round(assembly_hours, 4),
-                "total": _round(cut_hours + edge_band_hours + cnc_hours + bend_hours + paint_hours + assembly_hours, 4),
+                "cut": money(cut_hours, 4),
+                "edge_band": money(edge_band_hours, 4),
+                "cnc": money(cnc_hours, 4),
+                "bend": money(bend_hours, 4),
+                "paint": money(paint_hours, 4),
+                "assembly": money(assembly_hours, 4),
+                "total": money(cut_hours + edge_band_hours + cnc_hours + bend_hours + paint_hours + assembly_hours, 4),
             },
             "direct_cost": direct,
             "overhead": overhead,
@@ -321,28 +307,3 @@ class OfficeFurnitureCostModel:
     @staticmethod
     def _uses(item: Item, material_id: str) -> bool:
         return any(material.id == material_id for material in item.materials)
-
-
-def render_quote_md(quote: Mapping[str, Any]) -> str:
-    lines = [
-        f"# 报价单：{quote['project']}",
-        "",
-        f"币种：{quote['currency']}　合计：**{quote['total']:,.2f}**",
-        "",
-        "| 项目 | 数量 | 单位 | 单价 | 金额 |",
-        "| --- | ---: | --- | ---: | ---: |",
-    ]
-    for line in quote["lines"]:
-        lines.append(
-            f"| {line['label']} | {line['quantity']:g} | {line['unit']} | {line['unit_price']:,.2f} | {line['amount']:,.2f} |"
-        )
-    lines += [
-        "",
-        f"- 直接成本：{quote['direct_cost']:,.2f}",
-        f"- 管理费：{quote['overhead']:,.2f}",
-        f"- 毛利：{quote['margin']:,.2f}",
-        f"- 税：{quote['tax']:,.2f}",
-        f"- 合计：{quote['total']:,.2f}",
-        "",
-    ]
-    return "\n".join(lines)

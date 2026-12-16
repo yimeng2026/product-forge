@@ -9,6 +9,7 @@ from typing import Any, Mapping
 
 from core.contracts import ContractRegistry
 from core.evidence import ERROR, FAIL
+from core.pipeline.specgen import split_counts
 from core.rules import RuleContext, RuleEngine, load_rule_pack
 
 from .model import (
@@ -286,12 +287,8 @@ def _design(
 
 
 def generate_specs(count: int, seed: int) -> list[tuple[str, dict[str, Any]]]:
-    if count < 1:
-        raise ValueError("数量必须为正整数")
-    base, extra = divmod(count, len(CATEGORIES))
     specs: list[tuple[str, dict[str, Any]]] = []
-    for position, (key, label) in enumerate(CATEGORIES):
-        total = base + (1 if position < extra else 0)
+    for key, label, total in split_counts(count, CATEGORIES):
         for ordinal in range(1, total + 1):
             specs.append(_generate_one(key, label, ordinal, seed))
     return specs
