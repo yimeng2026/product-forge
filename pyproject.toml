@@ -9,7 +9,7 @@ description = "AI 产物 → 可验证、可交付产品的通用平台（monore
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "jsonschema>=4.18",
+    "jsonschema>=4.26.0",
     "PyYAML>=6.0",
     "python-docx>=1.1",
     "Pillow>=10.0",
