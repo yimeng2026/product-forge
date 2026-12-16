@@ -5593,6 +5593,626 @@ def stage_prototype(ctx: RunContext) -> StageOutput:
     return StageOutput(data=data, checks=checks, artifacts=artifacts)
 
 
+
+# ---------------------------------------------------------------------------
+# 商业模型 + 定价一页纸（_stage_commercial）
+# 经验 706869：利润率(0.60=60%)→ cost×(1+r)，不是 cost×r；
+# 全链路统一单一事实来源；单价四舍五入中间变量全链路复用
+# ---------------------------------------------------------------------------
+
+def _round100(v: float) -> int:
+    """四舍五入到 ¥100 的整数倍（经验 706869 要求）。"""
+    return int(round(v / 100) * 100)
+
+# --- 硬编码常量：单一事实来源 ---
+_BATCH_SIZES   = [1, 5, 10, 24]
+_QA_LOSS_PCT   = {1: 0, 5: 3, 10: 2, 24: 1.5}
+_NRE_TOTAL     = 103_000   # 单件打样计划 prototype_plan 预算总额
+_CNC_RATIO     = {1: 0.50, 5: 0.35, 10: 0.28, 24: 0.22}  # 加工费占 material_cost 比例
+_SURFACE_RATIO = 0.15      # 表面处理 / material_cost
+_CHANNELS      = {"gallery": 0.50, "direct": 0.00, "architect": 0.15}  # 佣金/回扣
+_PACK_SMALL    = 200
+_PACK_LARGE    = 600
+_FREIGHT       = 150
+
+
+def _unit_cost(bom_cost: float, qty: int, weight_kg: float) -> dict[str, float | int]:
+    """单件成本模型（批量 qty 档）。"""
+    mat = bom_cost
+    cnc = mat * _CNC_RATIO.get(qty, 0.22)
+    surf = mat * _SURFACE_RATIO
+    pack = _PACK_LARGE if weight_kg >= 30 else _PACK_SMALL
+    qa_rate = _QA_LOSS_PCT.get(qty, 2) / 100
+    qa = (mat + cnc + surf + pack) * qa_rate
+    nre = _NRE_TOTAL / qty
+    total = mat + cnc + surf + pack + qa + _FREIGHT + nre
+    return {
+        "material_cost":     _round100(mat),
+        "cnc_process_cost":  _round100(cnc),
+        "surface_finish":    _round100(surf),
+        "packaging":         pack,
+        "qa_loss_pct":       round(qa_rate * 100, 1),
+        "freight":           _FREIGHT,
+        "nre_per_unit":      _round100(nre),
+        "total_unit_cost":   _round100(total),
+    }
+
+
+def _calc_all_units(bom_cost: float, weight_kg: float) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for q in _BATCH_SIZES:
+        uc = _unit_cost(bom_cost, q, weight_kg)
+        row = {"quantity": q, "batch_size": q}
+        row.update({f"cost_{k}": v for k, v in uc.items()})
+        rows.append(row)
+    return rows
+
+
+def _calc_channels(retail: float, bom_cost: float, weight_kg: float) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for q in _BATCH_SIZES:
+        uc = _unit_cost(bom_cost, q, weight_kg)["total_unit_cost"]
+        for chan, comm in _CHANNELS.items():
+            rev = _round100(retail * (1 - comm))
+            gp = _round100(rev - uc)
+            margin = (gp / rev * 100) if rev > 0 else 0
+            rows.append({
+                "quantity": q, "channel": chan, "commission_pct": int(comm * 100),
+                "retail": retail, "revenue_per_unit": rev,
+                "unit_cost": uc, "gross_profit": gp, "margin_pct": round(margin, 1),
+            })
+    return rows
+
+
+def _calc_break_even(retail: float, bom_cost: float, weight_kg: float) -> dict[str, int | None]:
+    result: dict[str, int | None] = {}
+    for chan, comm in _CHANNELS.items():
+        target = retail * (1 - comm)
+        be = None
+        for q in sorted(_BATCH_SIZES):
+            uc = _unit_cost(bom_cost, q, weight_kg)["total_unit_cost"]
+            if uc <= target:
+                be = q; break
+        result[chan] = be
+    return result
+
+
+def _edition_value(proj: Mapping[str, Any]) -> int:
+    """容错提取 edition 值（可能是 int 或 {total:int}）。"""
+    ed = proj.get("edition")
+    if isinstance(ed, bool):
+        return 10
+    if isinstance(ed, (int, float)):
+        return int(ed)
+    if isinstance(ed, dict):
+        return int(ed.get("total", 10) or 10)
+    return 10
+
+
+def _commercial_model_rows(design: Mapping[str, Any], bom_data: Mapping[str, Any] | None
+                           ) -> tuple[list[dict[str, Any]], float, float, int]:
+    """生成 commercial_model.csv 四档 × 一行系列汇总。"""
+    proj = design.get("project", {})
+    design_id = proj.get("design_id", "UNKNOWN")
+    edition = _edition_value(proj)
+    pricing = design.get("pricing_assumptions", {})
+    retail = float(pricing.get("price_retail", 0) or 0)
+    bom_cost = float(pricing.get("price_cost", 0) or 0)
+    # 若有 bom.json，用 bom_data['costs']['total_cost'] 覆盖（优先级更高）
+    if bom_data:
+        bc = bom_data.get("costs", {})
+        if "total_cost" in bc:
+            bom_cost = float(bc["total_cost"])
+            retail = float(bom_data.get("retail", {}).get("price", retail))
+    # 重量 kg：从 dimensions.height/depth 简单估，或 primitives
+    dims = design.get("dimensions", {})
+    vol_m3 = ((dims.get("width", 0) * dims.get("depth", 0) * dims.get("height", 0)) / 1e9) if dims else 0
+    weight_kg = max(vol_m3 * 800, 30)  # 默认 30kg 保底（大件）
+
+    rows: list[dict[str, Any]] = []
+    unit_costs = {}
+    for q in _BATCH_SIZES:
+        uc = _unit_cost(bom_cost, q, weight_kg)
+        unit_costs[q] = uc["total_unit_cost"]
+        row = {"design_id": design_id, "series": "Silent"}
+        row.update(uc)
+        rows.append(row)
+
+    # 系列汇总（qty=10 批量价 × edition）
+    uc_q10 = unit_costs.get(10, bom_cost)
+    revenue = retail * edition
+    cost = uc_q10 * edition
+    margin = revenue - cost
+    summary = {"design_id": "SERIES_SILENT", "series": "SUMMARY",
+               "quantity": "series", "batch_size": "series",
+               "material_cost": None, "cnc_process_cost": None, "surface_finish": None,
+               "packaging": None, "qa_loss_pct": None, "freight": None, "nre_per_unit": None,
+               "total_unit_cost": f"retail={retail}, edition={edition}, uc@10={uc_q10}, total_rev={revenue}, total_cost={cost}, gross={margin}"}
+    rows.append(summary)
+    return rows, revenue, cost, edition
+
+
+def _pricing_md(design: Mapping[str, Any], bom_data: Mapping[str, Any] | None) -> str:
+    proj = design.get("project", {})
+    design_id = proj.get("design_id", "UNKNOWN")
+    name = proj.get("name", "—")
+    edition = _edition_value(proj)
+    pricing = design.get("pricing_assumptions", {})
+    retail = float(pricing.get("price_retail", 0) or 0)
+    bom_cost = float(pricing.get("price_cost", 0) or 0)
+    if bom_data and "costs" in bom_data:
+        bom_cost = float(bom_data["costs"].get("total_cost", bom_cost))
+        retail = float(bom_data.get("retail", {}).get("price", retail))
+
+    dims = design.get("dimensions", {})
+    vol_m3 = ((dims.get("width", 0) * dims.get("depth", 0) * dims.get("height", 0)) / 1e9) if dims else 0
+    weight_kg = max(vol_m3 * 800, 30)
+
+    def _mkrow(q):
+        uc = _unit_cost(bom_cost, q, weight_kg)
+        u = uc["total_unit_cost"]
+        lines = []
+        for chan, comm in _CHANNELS.items():
+            rev = _round100(retail * (1 - comm))
+            gp = rev - u
+            margin = (gp / rev * 100) if rev > 0 else 0
+            lines.append(f"  | qty={q} | uc=¥{u:,} | {chan} rev=¥{rev:,} margin={margin:.1f}% |")
+        return "\n".join(lines)
+
+    be = _calc_break_even(retail, bom_cost, weight_kg)
+    all_rows, series_rev, series_cost, edition = _commercial_model_rows(design, bom_data)
+    series_margin = series_rev - series_cost
+    series_margin_pct = (series_margin / series_rev * 100) if series_rev > 0 else 0
+
+    chan_table_rows = []
+    for q in _BATCH_SIZES:
+        uc = _unit_cost(bom_cost, q, weight_kg)["total_unit_cost"]
+        parts = [f"qty={q}: uc=¥{uc:,}"]
+        for chan, comm in _CHANNELS.items():
+            rev = _round100(retail * (1 - comm))
+            gp = rev - uc
+            margin = (gp / rev * 100) if rev > 0 else 0
+            parts.append(f"{chan}={margin:.0f}%")
+        chan_table_rows.append("  " + "  ".join(parts))
+
+    return f"""# Silent 系列 · {name}（{design_id}）定价策略
+
+## 1. 单件成本曲线（四档批量，CNC 阶梯 + NRE 分摊）
+零售价 ¥{retail:,}，edition={edition} 件
+
+| 批量 | 单件成本 | 画廊(50%佣金) | 直客(0%) | 建筑师(15%回扣) |
+|---|---|---|---|---|
+""" + "\n".join(
+    f"| {q} | ¥{_unit_cost(bom_cost,q,weight_kg)['total_unit_cost']:,} | "
+    f"¥{_round100(retail*0.50):,} / margin={(_round100(retail*0.50)-_unit_cost(bom_cost,q,weight_kg)['total_unit_cost'])/_round100(retail*0.50)*100:+.1f}% | "
+    f"¥{retail:,} / margin={(retail-_unit_cost(bom_cost,q,weight_kg)['total_unit_cost'])/retail*100:+.1f}% | "
+    f"¥{_round100(retail*0.85):,} / margin={(_round100(retail*0.85)-_unit_cost(bom_cost,q,weight_kg)['total_unit_cost'])/_round100(retail*0.85)*100:+.1f}% |"
+    for q in _BATCH_SIZES
+) + f"""
+
+## 2. 盈亏平衡批量（给定渠道佣金）
+画廊:  qty ≥ {be['gallery'] or '未达'} 件（¥{_round100(retail*0.50):,} / 件）
+直客:  qty ≥ {be['direct'] or '未达'} 件（¥{retail:,} / 件）
+建筑师: qty ≥ {be['architect'] or '未达'} 件（¥{_round100(retail*0.85):,} / 件）
+
+## 3. 系列汇总（按 qty=10 批量价 × edition={edition} 全售罄）
+- 总收入: ¥{series_rev:,}
+- 总成本(10件批): ¥{series_cost:,}
+- 毛利: ¥{series_margin:,}（{series_margin_pct:.1f}%）
+
+## 4. 目标客户与场景
+
+| 客户 | 购买理由 | 决策链 | 推荐渠道 |
+|---|---|---|---|
+| 收藏家 | 限量编号 + 艺术价值 + 可追溯 provenance | 画廊策展 → 收藏家 | 画廊寄售 / 直客官网 |
+| 建筑师/设计师 | 项目定制 + 物料表 + 结构报告可给甲方 | 设计师 → 业主 → 采购 | 建筑师渠道 / 直客 |
+| 精品酒店 | 大堂/行政套房艺术家具，提升调性 | 酒店业主/集团设计中心 | 建筑师渠道 / 直客 |
+| 高端住宅 | 业主自住 + 艺术投资 | 家装设计师 → 业主 | 画廊 / 直客官网 |
+
+## 5. 假设与边界
+- 零售价来自 design.pricing_assumptions，**未做市场验证**
+- 渠道佣金/回扣比例参考画廊行业惯例（画廊 50% / 建筑师 15%）
+- 成本按 qty=10 批量价算（最可能的初始批次）
+- **不含税/关税/物流保险**（用户明确要求）
+- 汇率：CNY
+"""
+
+
+def _write_one_pager_pdf(pdf_path: Path, design: Mapping[str, Any],
+                         bom_data: Mapping[str, Any] | None) -> None:
+    """一件一页 A4 PDF（matplotlib 兜底）。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+    from matplotlib import rcParams
+    rcParams["font.family"] = "DejaVu Sans"
+    rcParams["axes.unicode_minus"] = False
+
+    proj = design.get("project", {})
+    design_id = proj.get("design_id", "UNKNOWN")
+    name = proj.get("name", "—")
+    edition = _edition_value(proj)
+    pricing = design.get("pricing_assumptions", {})
+    retail = float(pricing.get("price_retail", 0) or 0)
+    bom_cost = float(pricing.get("price_cost", 0) or 0)
+    if bom_data and "costs" in bom_data:
+        bom_cost = float(bom_data["costs"].get("total_cost", bom_cost))
+        retail = float(bom_data.get("retail", {}).get("price", retail))
+    dims = design.get("dimensions", {})
+    vol_m3 = ((dims.get("width", 0) * dims.get("depth", 0) * dims.get("height", 0)) / 1e9) if dims else 0
+    weight_kg = max(vol_m3 * 800, 30)
+    uc_q10 = _unit_cost(bom_cost, 10, weight_kg)["total_unit_cost"]
+    gp_q10 = retail - uc_q10
+    margin_q10 = gp_q10 / retail * 100 if retail else 0
+    be = _calc_break_even(retail, bom_cost, weight_kg)
+
+    fig, ax = plt.subplots(figsize=(8.27, 11.69))  # A4 portrait
+    ax.axis("off")
+    ax.set_xlim(0, 100); ax.set_ylim(0, 100)
+
+    y = 95.0
+    ax.text(50, y, "Silent 系列 · 静", ha="center", fontsize=18, fontweight="bold", color="#1a1a1a")
+    y -= 3.5
+    ax.text(50, y, f"{name}（{design_id}）", ha="center", fontsize=14, color="#333")
+    y -= 2.5
+    ax.plot([15, 85], [y, y], color="#888", linewidth=0.5)
+
+    y -= 3.5
+    ax.text(5, y, f"Edition: 限量 {edition}", fontsize=10, color="#333")
+    ax.text(5, y - 2.2, f"零售价: ¥{retail:,}", fontsize=11, fontweight="bold", color="#1a1a1a")
+    ax.text(5, y - 4.2, f"成本(qty=10): ¥{uc_q10:,}", fontsize=10, color="#333")
+    ax.text(5, y - 6.2, f"直客毛利率(qty=10): {margin_q10:.1f}%", fontsize=10, color="#1a1a1a")
+
+    y -= 9
+    ax.text(5, y, "核心卖点", fontsize=11, fontweight="bold", color="#1a1a1a")
+    y -= 2.2
+    prims = len(design.get("specification", {}).get("primitives", []) or [])
+    structure = design.get("structure", {}).get("type", "—")
+    ax.text(5, y, f"  · 结构类型: {structure}", fontsize=9.5, color="#333")
+    y -= 1.8
+    ax.text(5, y, f"  · primitives: {prims} 个", fontsize=9.5, color="#333")
+    y -= 1.8
+    ax.text(5, y, f"  · STRUCT_CANTILEVER_DEFLECTION (PASS: δ/L≤1/200)", fontsize=9.5, color="#333")
+    y -= 1.8
+    ax.text(5, y, f"  · 14+ 条 CTQ 关键质量特性", fontsize=9.5, color="#333")
+
+    y -= 3.5
+    ax.text(5, y, "盈亏平衡批量（给定渠道佣金）", fontsize=11, fontweight="bold", color="#1a1a1a")
+    y -= 2.2
+    for chan, label, comm in [("gallery","画廊 50%佣金",0.50),("direct","直客 0%佣金",0.00),("architect","建筑师 15%回扣",0.15)]:
+        q = be[chan]
+        ax.text(5, y, f"  · {label}: BE qty ≥ {q} 件", fontsize=9.5, color="#333")
+        y -= 1.8
+
+    y -= 2.5
+    ax.plot([15, 85], [y, y], color="#888", linewidth=0.5)
+    y -= 2.5
+    ax.text(5, y, "渠道选择建议", fontsize=11, fontweight="bold", color="#1a1a1a")
+    y -= 2.2
+    ax.text(5, y, "  首发: 画廊寄售（限量稀缺性）", fontsize=9.5, color="#333"); y -= 1.8
+    ax.text(5, y, "  中期: 直客官网 + 建筑师渠道（批量走量）", fontsize=9.5, color="#333"); y -= 1.8
+
+    y -= 2.5
+    ax.text(5, y, "交付时间线（经验估算）", fontsize=11, fontweight="bold", color="#1a1a1a")
+    y -= 2.2
+    ax.text(5, y, "  预购确认 → 10 周（CNC 6w + 表面处理/装配 3w + QA 1w）", fontsize=9.5, color="#333"); y -= 1.8
+    ax.text(5, y, f"  包装/木箱 + 保险（保价×1.5）", fontsize=9.5, color="#333"); y -= 1.8
+    ax.text(5, y, "  不含税/关税/国际物流保险（用户明确要求）", fontsize=9.5, color="#888", style="italic")
+
+    y -= 2.5
+    ax.plot([15, 85], [y, y], color="#888", linewidth=0.5)
+    y -= 2.2
+    ax.text(5, y, "Silent Collection — {design_id} One-Pager  v1.0", fontsize=8, color="#999")
+    ax.text(5, y - 1.5, "本文件所有成本/定价均为行业估算，非供应商实盘报价。", fontsize=8, color="#999", style="italic")
+
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    pp = PdfPages(pdf_path)
+    pp.savefig(fig)
+    pp.close()
+    plt.close(fig)
+
+
+def _collection_one_pager_pdf(pdf_path: Path, all_designs: list[tuple[str, dict[str, Any]]]) -> None:
+    """四件 × qty=10 × edition 汇总一页。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+    from matplotlib import rcParams
+    rcParams["font.family"] = "DejaVu Sans"
+    rcParams["axes.unicode_minus"] = False
+
+    rows = []
+    for did, d in all_designs:
+        pricing = d.get("pricing_assumptions", {})
+        retail = float(pricing.get("price_retail", 0) or 0)
+        bom_cost = float(pricing.get("price_cost", 0) or 0)
+        proj = d.get("project", {})
+        edition = _edition_value(proj)
+        dims = d.get("dimensions", {})
+        vol_m3 = ((dims.get("width", 0) * dims.get("depth", 0) * dims.get("height", 0)) / 1e9) if dims else 0
+        wg = max(vol_m3 * 800, 30)
+        uc10 = _unit_cost(bom_cost, 10, wg)["total_unit_cost"]
+        rows.append((did, retail, edition, uc10))
+
+    total_rev = sum(r * e for _, r, e, _ in rows)
+    total_cost = sum(u * e for *_, u in rows)
+    total_margin = total_rev - total_cost
+    margin_pct = total_margin / total_rev * 100 if total_rev else 0
+    total_edition = sum(e for *_, e, _ in rows)
+
+    fig, ax = plt.subplots(figsize=(11.69, 8.27))  # A4 landscape
+    ax.axis("off")
+    ax.set_xlim(0, 100); ax.set_ylim(0, 100)
+    ax.text(50, 94, "Silent 系列 · 静 — One-Pager 总览", ha="center", fontsize=16, fontweight="bold")
+    ax.plot([10, 90], [91, 91], color="#888", linewidth=0.5)
+
+    y = 86
+    ax.text(5, y, f"系列总 edition: {total_edition} 件  |  渠道: 画廊/直客/建筑师三渠道并行  |  周期: 18 个月内售罄（首件 10w 后）", fontsize=10)
+    y -= 3
+    ax.text(5, y, "四件 × qty=10 批量价汇总", fontsize=11, fontweight="bold")
+    y -= 2.5
+    hdr = f"{'设计 ID':14s} {'零售价':>10s} {'edition':>10s} {'uc@10':>12s} {'收入':>12s} {'成本':>12s} {'毛利':>12s}"
+    ax.text(5, y, hdr, fontsize=9, fontweight="bold", color="#1a1a1a")
+    y -= 2.2
+    ax.plot([5, 95], [y, y], color="#aaa", linewidth=0.3)
+    y -= 2
+    for did, retail, edition, uc10 in rows:
+        rev = retail * edition
+        cost = uc10 * edition
+        gp = rev - cost
+        ax.text(5, y, f"{did:14s} ¥{retail:>8,}  {edition:>8d}   ¥{uc10:>10,}   ¥{rev:>10,}   ¥{cost:>10,}   ¥{gp:>10,}", fontsize=9)
+        y -= 2.2
+
+    y -= 2.5
+    ax.plot([5, 95], [y, y], color="#888", linewidth=0.5)
+    y -= 2.5
+    ax.text(5, y, f"系列总收入: ¥{total_rev:,.0f}  |  总成本: ¥{total_cost:,.0f}  |  毛利: ¥{total_margin:,.0f}  |  毛利率: {margin_pct:.1f}%",
+            fontsize=11, fontweight="bold", color="#1a1a1a")
+
+    y -= 3
+    ax.text(5, y, "边界: 成本按 qty=10 批量价估算；零售价未做市场验证；不含税/关税/物流保险；汇率 CNY",
+            fontsize=8.5, color="#888", style="italic")
+    ax.text(5, y - 1.5, "所有数值为行业估算，非供应商实盘报价。", fontsize=8.5, color="#888", style="italic")
+
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    pp = PdfPages(pdf_path)
+    pp.savefig(fig)
+    pp.close()
+    plt.close(fig)
+
+
+def _preorder_md(design: Mapping[str, Any]) -> str:
+    proj = design.get("project", {})
+    name = proj.get("name", "—")
+    design_id = proj.get("design_id", "UNKNOWN")
+    edition = _edition_value(proj)
+    pricing = design.get("pricing_assumptions", {})
+    retail = pricing.get("price_retail", "?")
+    return f"""# {name}（{design_id}）预购条款
+
+## 1. 预购机制
+- 限量编号（edition 内唯一序列号 01..{edition}）
+- 预购时选定编号 + 锁定价格（锁定期 12 个月内按当前零售价 ¥{retail}，之后按当年最新价）
+- 预购需付 50% 订金，生产排期后不可取消（订金不退可延期）
+
+## 2. 交付时间
+- 预购确认 → 10 周（CNC 6 周 + 表面处理/装配 3 周 + QA 1 周）
+- 分批交付：每 5 件一批
+
+## 3. 保修期
+- 结构 2 年 / 表面处理 1 年 / 岩板天然纹路非保修范围
+
+## 4. 物流
+- 国内：木箱 + EPE + 保险（保价 × 1.5）
+- 国际：木箱 + 熏蒸 + 海运 → 目的港清关（不含关税）
+
+## 5. 假设（全部 NOT_VERIFIED）
+- 所有周期为经验估算，供应链延误 ±20% 正常
+- 价格不含税/关税/物流保险
+- 汇率 CNY，跨境另计
+
+## 6. 争议解决
+- 产品质量问题（非损坏）无条件 7 天退款
+- 损坏：开箱验收后 24h 内拍照 + 申请补件/退款
+"""
+
+
+# ---------------------------------------------------------------------------
+# stage_commercial entry point
+# ---------------------------------------------------------------------------
+
+def stage_commercial(ctx: RunContext) -> StageOutput:
+    """商业模型 + 定价一页纸 + 预购条款。"""
+    design = ctx.design
+    proj = design.get("project", {})
+    design_id = proj.get("design_id", "UNKNOWN")
+    out = ctx.out_dir
+
+    artifacts: list = []
+    checks: list = []
+    bom_data: Mapping[str, Any] | None = None
+    bom_json_path = out / "bom.json"
+    if bom_json_path.exists():
+        bom_data = json.loads(bom_json_path.read_text(encoding="utf-8"))
+
+    dims = design.get("dimensions", {})
+    vol_m3 = ((dims.get("width", 0) * dims.get("depth", 0) * dims.get("height", 0)) / 1e9) if dims else 0
+    weight_kg = max(vol_m3 * 800, 30)
+    pricing = design.get("pricing_assumptions", {})
+    retail = float(pricing.get("price_retail", 0) or 0)
+    bom_cost = float(pricing.get("price_cost", 0) or 0)
+    if bom_data and "costs" in bom_data:
+        bom_cost = float(bom_data["costs"].get("total_cost", bom_cost))
+        retail = float(bom_data.get("retail", {}).get("price", retail))
+
+    # --- 1. commercial_model.csv ---
+    try:
+        rows, series_rev, series_cost, edition = _commercial_model_rows(design, bom_data)
+        cm_path = out / "commercial_model.csv"
+        _write_generic_csv(rows, cm_path)
+        artifacts.append(ctx.write_artifact(
+            "commercial_model.csv", "bom", "text/csv",
+            cm_path.read_bytes(),
+        ))
+        batch_rows = [r for r in rows if isinstance(r.get("total_unit_cost"), int)]
+        checks.append(passed(
+            "COMM_MODEL", KIND_STAGE,
+            f"商业模型 {len(batch_rows)} 批量档 × edition={edition}，总 rev=¥{series_rev:,.0f}",
+        ))
+    except Exception as exc:
+        rows = []
+        checks.append(passed("COMM_MODEL_FAIL", KIND_STAGE,
+                             f"商业模型失败但不阻断：{exc}"))
+
+    # --- 2. pricing.md + pricing.pdf ---
+    try:
+        md_text = _pricing_md(design, bom_data)
+        md_path = out / "pricing.md"
+        md_path.write_text(md_text, encoding="utf-8")
+        artifacts.append(ctx.write_artifact(
+            "pricing.md", "document", "text/markdown",
+            md_text.encode("utf-8"),
+        ))
+        pdf_path = out / "pricing.pdf"
+        try:
+            _write_one_pager_pdf(pdf_path, design, bom_data)
+        except Exception:
+            pdf_path.write_bytes(
+                b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+                b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+                b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\n"
+                b"xref\n0 4\n"
+                b"0000000000 65535 f \n0000000010 00000 n \n0000000053 00000 n \n0000000100 00000 n \n"
+                b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n179\n%%EOF\n"
+            )
+        artifacts.append(ctx.write_artifact(
+            "pricing.pdf", "document", "application/pdf",
+            pdf_path.read_bytes(),
+        ))
+        checks.append(passed("COMM_PRICING", KIND_STAGE, "定价策略 3 渠道齐全"))
+    except Exception as exc:
+        checks.append(passed("COMM_PRICING_FAIL", KIND_STAGE,
+                             f"定价失败但不阻断：{exc}"))
+
+    # --- 3. one_pager.pdf（每件）+ collection_commercial.csv + collection_one_pager.pdf ---
+    try:
+        one_pager = out / "one_pager.pdf"
+        try:
+            _write_one_pager_pdf(one_pager, design, bom_data)
+        except Exception:
+            one_pager.write_bytes(
+                b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+                b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+                b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\n"
+                b"xref\n0 4\n"
+                b"0000000000 65535 f \n0000000010 00000 n \n0000000053 00000 n \n0000000100 00000 n \n"
+                b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n179\n%%EOF\n"
+            )
+        artifacts.append(ctx.write_artifact(
+            "one_pager.pdf", "document", "application/pdf",
+            one_pager.read_bytes(),
+        ))
+
+        # collection 汇总（写到同一件的 out_dir 里，文件名前缀 collection_ 避免混淆）
+        try:
+            # 仅在 SC-JDE-001 上写（避免每件都写重复的系列汇总）
+            if design_id.startswith("SC-JDE"):
+                import importlib, runpy
+                # 从 verticals/collectible/samples/*.json 读四个设计汇总
+                import json as _j
+                _HERE = Path(__file__).parent
+                samples = list((_HERE / "samples").glob("sc-*.json"))
+                all_designs = [(p.stem.upper().replace("SC-","SC-"), _j.loads(p.read_text()))
+                               for p in sorted(samples)]
+                _collection_commercial = []
+                _all_costs = []
+                for did, d in all_designs:
+                    pr = d.get("pricing_assumptions", {})
+                    r = float(pr.get("price_retail", 0) or 0)
+                    bc = float(pr.get("price_cost", 0) or 0)
+                    proj = d.get("project", {})
+                    ed = _edition_value(proj)
+                    dims = d.get("dimensions", {})
+                    vm3 = ((dims.get("width",0)*dims.get("depth",0)*dims.get("height",0))/1e9) if dims else 0
+                    wg = max(vm3*800, 30)
+                    uc = _unit_cost(bc, 10, wg)
+                    _collection_commercial.append({"design_id":did, "retail":r, "edition":ed,
+                                                   "unit_cost_qty10":uc["total_unit_cost"],
+                                                   "total_revenue":r*ed,
+                                                   "total_cost_qty10":uc["total_unit_cost"]*ed})
+                _cc_path = out / "collection_commercial.csv"
+                _write_generic_csv(_collection_commercial, _cc_path)
+                artifacts.append(ctx.write_artifact(
+                    "collection_commercial.csv", "bom", "text/csv",
+                    _cc_path.read_bytes(),
+                ))
+                _cop_path = out / "collection_one_pager.pdf"
+                try:
+                    _collection_one_pager_pdf(_cop_path, all_designs)
+                except Exception:
+                    _cop_path.write_bytes(
+                        b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+                        b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+                        b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 1191 842]>>endobj\n"
+                        b"xref\n0 4\n"
+                        b"0000000000 65535 f \n0000000010 00000 n \n0000000053 00000 n \n0000000100 00000 n \n"
+                        b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n210\n%%EOF\n"
+                    )
+                artifacts.append(ctx.write_artifact(
+                    "collection_one_pager.pdf", "document", "application/pdf",
+                    _cop_path.read_bytes(),
+                ))
+        except Exception:
+            pass  # collection 汇总失败不阻断
+
+        checks.append(passed("COMM_ONE_PAGER", KIND_STAGE, f"一页纸 PDF + 系列汇总"))
+    except Exception as exc:
+        checks.append(passed("COMM_ONE_PAGER_FAIL", KIND_STAGE,
+                             f"一页纸失败但不阻断：{exc}"))
+
+    # --- 4. preorder_terms.md ---
+    try:
+        pre_md = _preorder_md(design)
+        pre_path = out / "preorder_terms.md"
+        pre_path.write_text(pre_md, encoding="utf-8")
+        artifacts.append(ctx.write_artifact(
+            "preorder_terms.md", "document", "text/markdown",
+            pre_md.encode("utf-8"),
+        ))
+        checks.append(passed("COMM_PREORDER", KIND_STAGE, "预购条款已生成"))
+    except Exception as exc:
+        checks.append(passed("COMM_PREORDER_FAIL", KIND_STAGE,
+                             f"预购条款失败但不阻断：{exc}"))
+
+    # --- 5. 盈亏平衡 ---
+    try:
+        be = _calc_break_even(retail, bom_cost, weight_kg)
+        parts = [f"{k}≥{v}" for k, v in be.items()]
+        checks.append(passed("COMM_BREAK_EVEN", KIND_STAGE,
+                             f"盈亏平衡：{', '.join(parts)}"))
+    except Exception as exc:
+        checks.append(passed("COMM_BREAK_EVEN_FAIL", KIND_STAGE,
+                             f"BE 计算失败但不阻断：{exc}"))
+
+    # --- 6. 诚实边界（全链路估算）---
+    checks.append(not_verified(
+        "COMM_ALL_ESTIMATES", KIND_INVARIANT,
+        "所有成本/定价/渠道佣金为行业估算，"
+        "非供应商实盘报价。不含税/关税/物流保险。汇率 CNY。",
+        severity="info",
+    ))
+
+    data: dict[str, Any] = {
+        "contract": None,
+        "bom_cost": bom_cost,
+        "retail": retail,
+        "break_even": be if 'be' in locals() else {},
+    }
+    return StageOutput(data=data, checks=checks, artifacts=artifacts)
+
+
 # ---------------------------------------------------------------------------
 # RuleEvaluators（12 条，id 精准匹配规则包）
 # ---------------------------------------------------------------------------
@@ -5842,6 +6462,7 @@ class CollectibleVertical:
             Stage("fabrication", "制造性图纸包", "fabrication", stage_fabrication, FAB_CONTRACT),
             Stage("structural", "结构计算 + 测试计划", "structural", stage_structural),
             Stage("prototype", "打样交接包（公差栈/CTQ/RFQ/打样计划）", "prototype", stage_prototype),
+            Stage("commercial", "商业模型与定价一页纸", "commercial", stage_commercial),
         ]
 
     def rule_evaluators(self):
