@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/design.collectible/1.0.0",
+  "title": "收藏级输入契约",
+  "description": "Silent 系列 4 件收藏级家具/艺术装置的设计输入。尺寸单位 mm；所有密度单位 kg/m³；厚度单位 mm。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "vertical",
+    "project",
+    "dimensions",
+    "materials",
+    "primitives",
+    "structure",
+    "bom_hours",
+    "pricing_assumptions"
+  ],
+  "properties": {
+    "contract": { "const": "design.collectible@1.0.0" },
+    "vertical": { "const": "collectible" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "design_id",
+        "vertical",
+        "artist",
+        "edition",
+        "edition_label",
+        "release_date",
+        "category"
+      ],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "design_id": { "type": "string", "minLength": 1 },
+        "vertical": { "const": "collectible" },
+        "artist": { "type": "string", "minLength": 1 },
+        "edition": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 50
+        },
+        "edition_label": { "type": "string", "minLength": 1 },
+        "release_date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "category": { "enum": ["table", "shelf", "lamp", "frame"] },
+        "notes": { "type": "string" }
+      }
+    },
+    "dimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "depth", "height", "units"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "depth": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "units": { "const": "mm" }
+      }
+    },
+    "materials": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "spec", "density", "thickness"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["board", "timber", "metal", "fabric", "hardware", "finishing"] },
+          "spec": { "type": "string", "minLength": 1 },
+          "density": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "thickness": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    },
+    "primitives": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "x", "y", "z", "color", "layer"],
+        "properties": {
+          "type": { "enum": ["box", "cylinder", "cone", "sweep"] },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "z": { "type": "number" },
+          "w": { "type": "number", "exclusiveMinimum": 0 },
+          "d": { "type": "number", "exclusiveMinimum": 0 },
+          "h": { "type": "number", "exclusiveMinimum": 0 },
+          "r": { "type": "number", "exclusiveMinimum": 0 },
+          "height": { "type": "number", "exclusiveMinimum": 0 },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "layer": { "type": "string", "minLength": 1 },
+          "material": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "structure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "load_kg", "supports", "connections"],
+      "properties": {
+        "type": { "enum": ["cantilever", "tenon_shelf", "hanging", "frame_shelf"] },
+        "load_kg": { "type": "number", "minimum": 0 },
+        "supports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "position_mm": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 2,
+                "maxItems": 3
+              }
+            }
+          }
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "kind": {
+                "enum": [
+                  "mortise_tenon",
+                  "butt",
+                  "dowel",
+                  "screw",
+                  "clamp",
+                  "weld",
+                  "brazing"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bom_hours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total"],
+      "properties": {
+        "total": { "type": "number", "exclusiveMinimum": 0 },
+        "cutting": { "type": "number", "minimum": 0 },
+        "joinery": { "type": "number", "minimum": 0 },
+        "finishing": { "type": "number", "minimum": 0 },
+        "assembly": { "type": "number", "minimum": 0 },
+        "inspection": { "type": "number", "minimum": 0 }
+      }
+    },
+    "pricing_assumptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["price_retail", "price_cost", "currency"],
+      "properties": {
+        "price_retail": { "type": "number", "minimum": 0 },
+        "price_cost": { "type": "number", "minimum": 0 },
+        "currency": { "const": "CNY" }
+      }
+    }
+  }
+}

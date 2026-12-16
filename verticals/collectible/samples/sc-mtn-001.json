@@ -1,0 +1,206 @@
+{
+  "contract": "design.collectible@1.0.0",
+  "project": {
+    "name": "Silent Mountain 黑胡桃三层架",
+    "design_id": "SC-MTN-001",
+    "vertical": "collectible",
+    "artist": "Silent Studio",
+    "edition": 12,
+    "edition_label": "限量 12 件 / Lmt. Ed. 12",
+    "release_date": "2026-12-05",
+    "category": "shelf",
+    "notes": "黑胡桃燕尾榫三层 shelf，tenon_shelf 结构，无五金外露"
+  },
+  "dimensions": {
+    "width": 2400,
+    "depth": 900,
+    "height": 760,
+    "units": "mm"
+  },
+  "materials": [
+    {
+      "name": "黑胡桃 shelf",
+      "kind": "timber",
+      "spec": "25mm FAS 级",
+      "density": 640,
+      "thickness": 25
+    },
+    {
+      "name": "黑胡桃 post",
+      "kind": "timber",
+      "spec": "45×45 方料",
+      "density": 640,
+      "thickness": 45
+    },
+    {
+      "name": "蜡油饰面",
+      "kind": "finishing",
+      "spec": "Osmo 3032",
+      "density": 920,
+      "thickness": 0.15
+    },
+    {
+      "name": "实木销钉",
+      "kind": "hardware",
+      "spec": "Ø8×30",
+      "density": 780,
+      "thickness": 8
+    }
+  ],
+  "primitives": [
+    {
+      "type": "box",
+      "x": 0,
+      "y": 0,
+      "z": 100,
+      "w": 2400,
+      "d": 900,
+      "h": 25,
+      "color": "#5C3A1E",
+      "layer": "shelf_bottom",
+      "material": "黑胡桃 shelf"
+    },
+    {
+      "type": "box",
+      "x": 0,
+      "y": 0,
+      "z": 380,
+      "w": 2400,
+      "d": 900,
+      "h": 25,
+      "color": "#5C3A1E",
+      "layer": "shelf_mid",
+      "material": "黑胡桃 shelf"
+    },
+    {
+      "type": "box",
+      "x": 0,
+      "y": 0,
+      "z": 660,
+      "w": 2400,
+      "d": 900,
+      "h": 25,
+      "color": "#5C3A1E",
+      "layer": "shelf_top",
+      "material": "黑胡桃 shelf"
+    },
+    {
+      "type": "box",
+      "x": -250,
+      "y": -250,
+      "z": 380,
+      "w": 45,
+      "d": 45,
+      "h": 760,
+      "color": "#4A2E18",
+      "layer": "post",
+      "material": "黑胡桃 post"
+    },
+    {
+      "type": "box",
+      "x": -250,
+      "y": 250,
+      "z": 380,
+      "w": 45,
+      "d": 45,
+      "h": 760,
+      "color": "#4A2E18",
+      "layer": "post",
+      "material": "黑胡桃 post"
+    },
+    {
+      "type": "box",
+      "x": 250,
+      "y": -250,
+      "z": 380,
+      "w": 45,
+      "d": 45,
+      "h": 760,
+      "color": "#4A2E18",
+      "layer": "post",
+      "material": "黑胡桃 post"
+    },
+    {
+      "type": "box",
+      "x": 250,
+      "y": 250,
+      "z": 380,
+      "w": 45,
+      "d": 45,
+      "h": 760,
+      "color": "#4A2E18",
+      "layer": "post",
+      "material": "黑胡桃 post"
+    }
+  ],
+  "structure": {
+    "type": "tenon_shelf",
+    "load_kg": 120,
+    "supports": [
+      {
+        "id": "P1",
+        "position_mm": [
+          -250,
+          -250,
+          0
+        ]
+      },
+      {
+        "id": "P2",
+        "position_mm": [
+          -250,
+          250,
+          0
+        ]
+      },
+      {
+        "id": "P3",
+        "position_mm": [
+          250,
+          -250,
+          0
+        ]
+      },
+      {
+        "id": "P4",
+        "position_mm": [
+          250,
+          250,
+          0
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "T1",
+        "kind": "mortise_tenon"
+      },
+      {
+        "id": "T2",
+        "kind": "mortise_tenon"
+      },
+      {
+        "id": "T3",
+        "kind": "mortise_tenon"
+      },
+      {
+        "id": "T4",
+        "kind": "mortise_tenon"
+      }
+    ]
+  },
+  "bom_hours": {
+    "total": 52,
+    "cutting": 10,
+    "joinery": 22,
+    "finishing": 12,
+    "assembly": 5,
+    "inspection": 3
+  },
+  "pricing_assumptions": {
+    "price_retail": 128000,
+    "price_cost": 41200,
+    "currency": "CNY"
+  },
+  "vertical": "collectible"
+}

@@ -1,0 +1,192 @@
+{
+  "contract": "design.collectible@1.0.0",
+  "project": {
+    "name": "Silent Shadow 影 · 悬挂灯桌",
+    "design_id": "SC-SHD-001",
+    "vertical": "collectible",
+    "artist": "Silent Studio",
+    "edition": 16,
+    "edition_label": "限量 16 件 / Lmt. Ed. 16",
+    "release_date": "2026-12-10",
+    "category": "lamp",
+    "notes": "黄铜框架 + 胡桃桌面 + 卤素吊灯 + 悬挂绳；hanging 结构"
+  },
+  "dimensions": {
+    "width": 900,
+    "depth": 600,
+    "height": 1400,
+    "units": "mm"
+  },
+  "materials": [
+    {
+      "name": "黑胡桃桌面",
+      "kind": "timber",
+      "spec": "18mm 天然边",
+      "density": 640,
+      "thickness": 18
+    },
+    {
+      "name": "黄铜框",
+      "kind": "metal",
+      "spec": "C36000 拉丝",
+      "density": 8500,
+      "thickness": 12
+    },
+    {
+      "name": "冷轧钢吊线",
+      "kind": "metal",
+      "spec": "DC01 1.5mm",
+      "density": 7850,
+      "thickness": 1.5
+    },
+    {
+      "name": "卤素灯泡",
+      "kind": "hardware",
+      "spec": "GU10 50W",
+      "density": 3200,
+      "thickness": 50
+    },
+    {
+      "name": "木蜡油饰面",
+      "kind": "finishing",
+      "spec": "Osmo 3041",
+      "density": 920,
+      "thickness": 0.12
+    }
+  ],
+  "primitives": [
+    {
+      "type": "box",
+      "x": 0,
+      "y": 0,
+      "z": 750,
+      "w": 900,
+      "d": 600,
+      "h": 18,
+      "color": "#6B4226",
+      "layer": "desktop",
+      "material": "黑胡桃桌面"
+    },
+    {
+      "type": "box",
+      "x": -440,
+      "y": -290,
+      "z": 750,
+      "w": 12,
+      "d": 580,
+      "h": 20,
+      "color": "#B58C3A",
+      "layer": "frame",
+      "material": "黄铜框"
+    },
+    {
+      "type": "box",
+      "x": 440,
+      "y": -290,
+      "z": 750,
+      "w": 12,
+      "d": 580,
+      "h": 20,
+      "color": "#B58C3A",
+      "layer": "frame",
+      "material": "黄铜框"
+    },
+    {
+      "type": "box",
+      "x": -440,
+      "y": -290,
+      "z": 750,
+      "w": 880,
+      "d": 12,
+      "h": 20,
+      "color": "#B58C3A",
+      "layer": "frame_top",
+      "material": "黄铜框"
+    },
+    {
+      "type": "box",
+      "x": -440,
+      "y": 290,
+      "z": 750,
+      "w": 880,
+      "d": 12,
+      "h": 20,
+      "color": "#B58C3A",
+      "layer": "frame_bot",
+      "material": "黄铜框"
+    },
+    {
+      "type": "cylinder",
+      "x": 0,
+      "y": 0,
+      "z": 1380,
+      "r": 30,
+      "height": 40,
+      "color": "#D4A017",
+      "layer": "lamp",
+      "material": "卤素灯泡"
+    }
+  ],
+  "structure": {
+    "type": "hanging",
+    "load_kg": 15,
+    "supports": [
+      {
+        "id": "H1",
+        "position_mm": [
+          -250,
+          -200,
+          1400
+        ]
+      },
+      {
+        "id": "H2",
+        "position_mm": [
+          250,
+          -200,
+          1400
+        ]
+      },
+      {
+        "id": "H3",
+        "position_mm": [
+          -250,
+          200,
+          1400
+        ]
+      },
+      {
+        "id": "H4",
+        "position_mm": [
+          250,
+          200,
+          1400
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "C1",
+        "kind": "brazing"
+      },
+      {
+        "id": "C2",
+        "kind": "screw"
+      }
+    ]
+  },
+  "bom_hours": {
+    "total": 22,
+    "cutting": 4,
+    "joinery": 8,
+    "finishing": 6,
+    "assembly": 3,
+    "inspection": 1
+  },
+  "pricing_assumptions": {
+    "price_retail": 58000,
+    "price_cost": 19800,
+    "currency": "CNY"
+  },
+  "vertical": "collectible"
+}

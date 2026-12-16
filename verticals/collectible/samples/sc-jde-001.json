@@ -1,0 +1,173 @@
+{
+  "contract": "design.collectible@1.0.0",
+  "project": {
+    "name": "Silent Jade 岩板几",
+    "design_id": "SC-JDE-001",
+    "vertical": "collectible",
+    "artist": "Silent Studio",
+    "edition": 24,
+    "edition_label": "限量 24 件 / Lmt. Ed. 24",
+    "release_date": "2026-12-01",
+    "category": "table",
+    "notes": "透锂长石岩板台面 + 黄铜底座，极简悬臂美学"
+  },
+  "dimensions": {
+    "width": 1600,
+    "depth": 800,
+    "height": 420,
+    "units": "mm"
+  },
+  "materials": [
+    {
+      "name": "透锂长石岩板台面",
+      "kind": "board",
+      "spec": "12mm 哑光",
+      "density": 2550,
+      "thickness": 12
+    },
+    {
+      "name": "黄铜底座",
+      "kind": "metal",
+      "spec": "C36000 抛光",
+      "density": 8500,
+      "thickness": 18
+    },
+    {
+      "name": "黄铜内六角螺丝",
+      "kind": "hardware",
+      "spec": "M8×45",
+      "density": 7850,
+      "thickness": 10
+    },
+    {
+      "name": "纳米封边",
+      "kind": "finishing",
+      "spec": "UV 固化",
+      "density": 1100,
+      "thickness": 0.2
+    }
+  ],
+  "primitives": [
+    {
+      "type": "box",
+      "x": 0,
+      "y": 0,
+      "z": 402,
+      "w": 1600,
+      "d": 800,
+      "h": 12,
+      "color": "#F2E9D8",
+      "layer": "top",
+      "material": "透锂长石岩板台面"
+    },
+    {
+      "type": "box",
+      "x": -250,
+      "y": -250,
+      "z": 210,
+      "w": 40,
+      "d": 40,
+      "h": 400,
+      "color": "#B58C3A",
+      "layer": "leg",
+      "material": "黄铜底座"
+    },
+    {
+      "type": "box",
+      "x": -250,
+      "y": 250,
+      "z": 210,
+      "w": 40,
+      "d": 40,
+      "h": 400,
+      "color": "#B58C3A",
+      "layer": "leg",
+      "material": "黄铜底座"
+    },
+    {
+      "type": "box",
+      "x": 250,
+      "y": -250,
+      "z": 210,
+      "w": 40,
+      "d": 40,
+      "h": 400,
+      "color": "#B58C3A",
+      "layer": "leg",
+      "material": "黄铜底座"
+    },
+    {
+      "type": "box",
+      "x": 250,
+      "y": 250,
+      "z": 210,
+      "w": 40,
+      "d": 40,
+      "h": 400,
+      "color": "#B58C3A",
+      "layer": "leg",
+      "material": "黄铜底座"
+    }
+  ],
+  "structure": {
+    "type": "cantilever",
+    "load_kg": 50,
+    "supports": [
+      {
+        "id": "S1",
+        "position_mm": [
+          -250,
+          -250,
+          0
+        ]
+      },
+      {
+        "id": "S2",
+        "position_mm": [
+          -250,
+          250,
+          0
+        ]
+      },
+      {
+        "id": "S3",
+        "position_mm": [
+          250,
+          -250,
+          0
+        ]
+      },
+      {
+        "id": "S4",
+        "position_mm": [
+          250,
+          250,
+          0
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "C1",
+        "kind": "screw"
+      },
+      {
+        "id": "C2",
+        "kind": "screw"
+      }
+    ]
+  },
+  "bom_hours": {
+    "total": 38,
+    "cutting": 14,
+    "finishing": 12,
+    "assembly": 8,
+    "inspection": 4
+  },
+  "pricing_assumptions": {
+    "price_retail": 88000,
+    "price_cost": 28400,
+    "currency": "CNY"
+  },
+  "vertical": "collectible"
+}

@@ -1,0 +1,147 @@
+contract: rulepack@1.0.0
+id: collectible-gate
+version: 1.0.0
+vertical: collectible
+title: 收藏级门禁规则
+description: >-
+  Silent 系列 4 件收藏级家具 / 艺术装置的门禁规则。覆盖几何、图纸、BOM、结构、版号和来源哈希链。
+  严重度全部 error：任一失败即阻断交付。
+
+rules:
+  - id: GEO_VOLUME_MATCH
+    title: 几何体积与标称偏差 ≤ 5%
+    severity: error
+    enabled: true
+    threshold: 0.05
+    applies_to: geometry
+    explain: >-
+      几何阶段报告的 mesh volume_mm³ 与 primitives 按尺寸推算的标称体积相对偏差不得超过 5%。
+      偏差过大说明 primitive 展开有误或有重叠、穿透。
+
+  - id: GEO_WATERTIGHT
+    title: mesh 必须 watertight
+    severity: error
+    enabled: true
+    threshold: true
+    applies_to: geometry
+    explain: >-
+      收藏级装置交付必须是 watertight mesh。若 step_generated 为 false 本规则仍成立：
+      我们没有 OCC，但 primitive 展开的显式 volume 检查、面计数闭合性已作为代理。
+
+  - id: GEO_NO_SELF_INTERSECT
+    title: 无自相交
+    severity: error
+    enabled: true
+    threshold: true
+    applies_to: geometry
+    explain: >-
+      self_intersecting 必须为 false。自相交意味着 primitive 之间穿透，后续 BOM 和
+      交付文档中的体积与质量估算都会偏差。
+
+  - id: DRW_TITLEBAR_FIELDS
+    title: 标题栏 7 个字段齐全
+    severity: error
+    enabled: true
+    threshold:
+      - design_id
+      - version
+      - date
+      - scale
+      - projection_method
+      - artist
+      - edition_label
+    applies_to: drawing
+    explain: >-
+      标题栏必须包含 design_id / version / date / scale / projection_method / artist / edition_label
+      七个字段，缺一不可；少一字段图纸即不具备可追溯性。
+
+  - id: DRW_LAYERS_PRESENT
+    title: 图层包含 titlebar / dimensions / notes / border
+    severity: error
+    enabled: true
+    threshold:
+      - titlebar
+      - dimensions
+      - notes
+      - border
+    applies_to: drawing
+    explain: >-
+      图纸图层必须含 titlebar、dimensions、notes、border 四个基本图层。缺失则
+      审查者无法在单一文件里识别标注、边框与说明。
+
+  - id: DRW_PROJECTION_DECLARED
+    title: 投影法声明 third_angle 或 first_angle
+    severity: error
+    enabled: true
+    threshold: true
+    applies_to: drawing
+    explain: >-
+      标题栏的 projection_method 必须显式声明 third_angle 或 first_angle，
+      不得留空或填其它值。收藏级订单必须符合买家所在地区的读图习惯。
+
+  - id: BOM_MARGIN_OK
+    title: 建议零售价毛利 ≥ 55%
+    severity: error
+    enabled: true
+    threshold: 55
+    unit: pct
+    applies_to: bom
+    explain: >-
+      retail.margin_pct 不得低于 55%。收藏级 edition 小、工时分摊高，毛利低于
+      此阈值会导致版号内总成本（含包装、运输、质保）无利可图。
+
+  - id: BOM_AUTHORITY_REF_FORMAT
+    title: 权威数据每条有 ref_number 与 verified
+    severity: error
+    enabled: true
+    threshold: true
+    applies_to: bom
+    explain: >-
+      authority_data 每条必须同时存在 ref_number 字符串与 verified 布尔字段。
+      无法实测的条目 verified 可置为 false，但字段本身不得缺失；缺一则视为 BOM
+      交付不完整。
+
+  - id: STR_CANTILEVER_DEFLECTION
+    title: 悬臂 ≥ 150 mm 时按 E/σ 估算挠度 ≤ L/200
+    severity: error
+    enabled: true
+    threshold:
+      min_span_mm: 150
+      deflection_ratio: 0.005   # L/200
+    applies_to: structure
+    explain: >-
+      对于 cantilever 型结构，当自由端距离 ≥ 150 mm 时按材料 E/σ 估算的最大挠度
+      必须不超过跨度的 1/200（阈值 0.5%）。超过会导致长期下垂或视觉上“软”。
+
+  - id: STR_SUPPORT_SPACING
+    title: 支撑点间距 ≤ 800 mm
+    severity: error
+    enabled: true
+    threshold: 800
+    unit: mm
+    applies_to: structure
+    explain: >-
+      supports 数组中相邻支撑点沿主承重方向的投影间距不得超过 800 mm。
+      间距过大意味着单块板件跨度超出收藏级允许范围（通常比量产家具更严格）。
+
+  - id: EDITION_NUMBERING
+    title: edition_label 必须含 edition 数
+    severity: error
+    enabled: true
+    threshold: true
+    applies_to: project
+    explain: >-
+      project.edition_label 字符串必须显式包含 project.edition 的数值，
+      例如 "4/20"、"20/20"、"Silent · 20 editions"。不含 edition 数则无法作为
+      收藏编号标注在实体或证书上。
+
+  - id: PROVENANCE_HASH_CHAIN
+    title: provenance 四个 hash 都非空
+    severity: error
+    enabled: true
+    threshold: true
+    applies_to: bom
+    explain: >-
+      provenance.model_hash、provenance.drawings_hash、provenance.bom_hash、
+      provenance.rules_hash 四个字段必须均为非空 sha256 十六进制串。缺失任何一条，
+      combined_hash 就无法溯源到对应版本。

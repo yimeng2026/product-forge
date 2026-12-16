@@ -50,6 +50,7 @@ packages = [
     "verticals.officefurniture",
     "verticals.hospitalityfurniture",
     "verticals.aluminum",
+    "verticals.collectible",
     "verticals.solarmount",
     "verticals.medicalfurniture",
     "verticals.seniorfurniture",
@@ -71,6 +72,7 @@ packages = [
 "verticals.officefurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.hospitalityfurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.aluminum" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
+"verticals.collectible" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.solarmount" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.medicalfurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]
 "verticals.seniorfurniture" = ["contracts/*/*.json", "rules/*.yaml", "samples/*.json"]

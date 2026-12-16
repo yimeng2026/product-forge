@@ -1,0 +1,221 @@
+{
+  "contract": "design.collectible@1.0.0",
+  "project": {
+    "name": "Silent Cloud 云 · 白蜡层架",
+    "design_id": "SC-CLD-001",
+    "vertical": "collectible",
+    "artist": "Silent Studio",
+    "edition": 18,
+    "edition_label": "限量 18 件 / Lmt. Ed. 18",
+    "release_date": "2026-12-15",
+    "category": "frame",
+    "notes": "白蜡层架 + 磨砂钢支架 + 羊毛毡背板；frame_shelf 结构，用于触发 STR_SUPPORT_SPACING 规则"
+  },
+  "dimensions": {
+    "width": 3000,
+    "depth": 400,
+    "height": 1800,
+    "units": "mm"
+  },
+  "materials": [
+    {
+      "name": "白蜡层板",
+      "kind": "timber",
+      "spec": "22mm 直纹",
+      "density": 680,
+      "thickness": 22
+    },
+    {
+      "name": "冷轧钢支架",
+      "kind": "metal",
+      "spec": "DC01 2.0mm 磨砂",
+      "density": 7850,
+      "thickness": 2
+    },
+    {
+      "name": "羊毛毡背板",
+      "kind": "fabric",
+      "spec": "3mm 浅灰",
+      "density": 200,
+      "thickness": 3
+    },
+    {
+      "name": "螺丝",
+      "kind": "hardware",
+      "spec": "M4×20",
+      "density": 7850,
+      "thickness": 6
+    },
+    {
+      "name": "亚光漆",
+      "kind": "finishing",
+      "spec": "PU 亚光",
+      "density": 1150,
+      "thickness": 0.08
+    }
+  ],
+  "primitives": [
+    {
+      "type": "box",
+      "x": 0,
+      "y": 0,
+      "z": 100,
+      "w": 3000,
+      "d": 400,
+      "h": 22,
+      "color": "#E8DCC0",
+      "layer": "shelf_1",
+      "material": "白蜡层板"
+    },
+    {
+      "type": "box",
+      "x": 0,
+      "y": 0,
+      "z": 700,
+      "w": 3000,
+      "d": 400,
+      "h": 22,
+      "color": "#E8DCC0",
+      "layer": "shelf_2",
+      "material": "白蜡层板"
+    },
+    {
+      "type": "box",
+      "x": 0,
+      "y": 0,
+      "z": 1300,
+      "w": 3000,
+      "d": 400,
+      "h": 22,
+      "color": "#E8DCC0",
+      "layer": "shelf_3",
+      "material": "白蜡层板"
+    },
+    {
+      "type": "box",
+      "x": 0,
+      "y": -195,
+      "z": 900,
+      "w": 3000,
+      "d": 3,
+      "h": 1600,
+      "color": "#9A9A9A",
+      "layer": "felt_back",
+      "material": "羊毛毡背板"
+    },
+    {
+      "type": "box",
+      "x": -1400,
+      "y": 180,
+      "z": 900,
+      "w": 20,
+      "d": 20,
+      "h": 1600,
+      "color": "#333333",
+      "layer": "frame_L1",
+      "material": "冷轧钢支架"
+    },
+    {
+      "type": "box",
+      "x": 1400,
+      "y": 180,
+      "z": 900,
+      "w": 20,
+      "d": 20,
+      "h": 1600,
+      "color": "#333333",
+      "layer": "frame_R1",
+      "material": "冷轧钢支架"
+    },
+    {
+      "type": "box",
+      "x": -400,
+      "y": 180,
+      "z": 900,
+      "w": 20,
+      "d": 20,
+      "h": 1600,
+      "color": "#333333",
+      "layer": "frame_L2",
+      "material": "冷轧钢支架"
+    },
+    {
+      "type": "box",
+      "x": 400,
+      "y": 180,
+      "z": 900,
+      "w": 20,
+      "d": 20,
+      "h": 1600,
+      "color": "#333333",
+      "layer": "frame_R2",
+      "material": "冷轧钢支架"
+    }
+  ],
+  "structure": {
+    "type": "frame_shelf",
+    "load_kg": 80,
+    "supports": [
+      {
+        "id": "F1",
+        "position_mm": [
+          -1400,
+          180,
+          0
+        ]
+      },
+      {
+        "id": "F2",
+        "position_mm": [
+          -400,
+          180,
+          0
+        ]
+      },
+      {
+        "id": "F3",
+        "position_mm": [
+          400,
+          180,
+          0
+        ]
+      },
+      {
+        "id": "F4",
+        "position_mm": [
+          1400,
+          180,
+          0
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "C1",
+        "kind": "screw"
+      },
+      {
+        "id": "C2",
+        "kind": "screw"
+      },
+      {
+        "id": "C3",
+        "kind": "butt"
+      }
+    ]
+  },
+  "bom_hours": {
+    "total": 34,
+    "cutting": 6,
+    "joinery": 10,
+    "finishing": 8,
+    "assembly": 7,
+    "inspection": 3
+  },
+  "pricing_assumptions": {
+    "price_retail": 98000,
+    "price_cost": 32600,
+    "currency": "CNY"
+  },
+  "vertical": "collectible"
+}

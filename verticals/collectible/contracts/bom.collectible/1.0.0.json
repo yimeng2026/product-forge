@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/bom.collectible/1.0.0",
+  "title": "收藏级 BOM 产物契约",
+  "description": "stage_bom 产物：材料、工时、饰面、五金、包装、权威数据、假设与来源哈希链。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "materials",
+    "labor",
+    "finishing",
+    "hardware",
+    "packaging",
+    "costs",
+    "retail",
+    "authority_data",
+    "assumptions",
+    "provenance"
+  ],
+  "properties": {
+    "contract": { "const": "bom.collectible@1.0.0" },
+    "materials": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "spec", "qty", "unit", "cost_unit", "cost_total"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["board", "timber", "metal", "fabric", "hardware", "finishing"] },
+          "spec": { "type": "string", "minLength": 1 },
+          "qty": { "type": "number", "minimum": 0 },
+          "unit": { "type": "string", "minLength": 1 },
+          "cost_unit": { "type": "number", "minimum": 0 },
+          "cost_total": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "labor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "breakdown"],
+      "properties": {
+        "total": { "type": "number", "minimum": 0 },
+        "breakdown": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "finishing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cost", "detail"],
+      "properties": {
+        "cost": { "type": "number", "minimum": 0 },
+        "detail": { "type": "string", "minLength": 1 }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cost", "detail"],
+      "properties": {
+        "cost": { "type": "number", "minimum": 0 },
+        "detail": { "type": "string", "minLength": 1 }
+      }
+    },
+    "packaging": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cost", "detail"],
+      "properties": {
+        "cost": { "type": "number", "minimum": 0 },
+        "detail": { "type": "string", "minLength": 1 }
+      }
+    },
+    "costs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material",
+        "labor",
+        "finishing",
+        "hardware",
+        "packaging",
+        "subtotal",
+        "overhead",
+        "total_cost"
+      ],
+      "properties": {
+        "material": { "type": "number", "minimum": 0 },
+        "labor": { "type": "number", "minimum": 0 },
+        "finishing": { "type": "number", "minimum": 0 },
+        "hardware": { "type": "number", "minimum": 0 },
+        "packaging": { "type": "number", "minimum": 0 },
+        "subtotal": { "type": "number", "minimum": 0 },
+        "overhead": { "type": "number", "minimum": 0 },
+        "total_cost": { "type": "number", "minimum": 0 }
+      }
+    },
+    "retail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["price", "currency", "margin_pct"],
+      "properties": {
+        "price": { "type": "number", "minimum": 0 },
+        "currency": { "const": "CNY" },
+        "margin_pct": { "type": "number", "minimum": 0 }
+      }
+    },
+    "authority_data": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref_number",
+          "title",
+          "clause",
+          "date",
+          "verified",
+          "source"
+        ],
+        "properties": {
+          "ref_number": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "clause": { "type": "string", "minLength": 1 },
+          "date": { "type": "string", "minLength": 1 },
+          "verified": { "type": "boolean" },
+          "source": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_hash",
+        "drawings_hash",
+        "bom_hash",
+        "rules_hash",
+        "combined_hash"
+      ],
+      "properties": {
+        "model_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "drawings_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bom_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "rules_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "combined_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

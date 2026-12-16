@@ -23,6 +23,7 @@ VERTICALS = (
     "officefurniture",
     "hospitalityfurniture",
     "aluminum",
+    "collectible",
     "solarmount",
     "medicalfurniture",
     "seniorfurniture",
