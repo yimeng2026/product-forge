@@ -29,6 +29,18 @@ def jde_result(vertical, tmp_path_factory):
 
 
 @pytest.fixture(scope="function")
+def mtn_result(vertical, tmp_path_factory):
+    out = tmp_path_factory.mktemp("mtn_ok")
+    return run_vertical(vertical, SAMPLES / "sc-mtn-001.json", out)
+
+
+@pytest.fixture(scope="function")
+def shd_result(vertical, tmp_path_factory):
+    out = tmp_path_factory.mktemp("shd_ok")
+    return run_vertical(vertical, SAMPLES / "sc-shd-001.json", out)
+
+
+@pytest.fixture(scope="function")
 def cld_result(vertical, tmp_path_factory):
     """CLD 现已修正为 7 个支撑点，最大间距 600mm，应该 PASS。"""
     out = tmp_path_factory.mktemp("cld_ok")
@@ -645,3 +657,66 @@ def test_structural_not_verified_bounds(jde_result):
         assert c["status"] == "NOT_VERIFIED", f"{c['id']} 应是 NOT_VERIFIED"
     # 但 verdict 仍为 PASS（info 级 severity 不阻断）
     assert jde_result.verdict == "PASS", "诚实边界 severity=info 不应阻断 verdict"
+
+
+# ---------------------------------------------------------------------------
+# stage_prototype：打样交接包（公差栈 / CTQ / RFQ / 打样计划）
+# ---------------------------------------------------------------------------
+
+import csv as _csv
+
+
+def test_tolerance_stackup_csv_exists(jde_result):
+    p = jde_result.out_dir / 'tolerance_stackup.csv'
+    assert p.exists() and p.stat().st_size > 500
+    rows = list(_csv.DictReader(p.open()))
+    assert len(rows) >= 4, f"只有 {len(rows)} 条公差"
+    for r in rows[:2]:
+        assert 'connection_name' in r
+        assert 'tolerance_mm' in r
+
+
+def test_ctq_checklist_has_critical(jde_result):
+    p = jde_result.out_dir / 'ctq_checklist.csv'
+    rows = list(_csv.DictReader(p.open()))
+    assert any(r.get('severity', '').lower() == 'critical' for r in rows)
+
+
+def test_quote_template_has_parts(jde_result):
+    p = jde_result.out_dir / 'quote_template.csv'
+    rows = list(_csv.DictReader(p.open()))
+    # 总行数含零件行 + 供应商问题行（≥ 3）
+    assert len(rows) >= 3
+    # 至少有 2 行是带 part_id 的零件
+    part_rows = [r for r in rows if r.get('part_id')]
+    assert len(part_rows) >= 2
+
+
+def test_prototype_plan_pdf_nonzero(jde_result):
+    md = jde_result.out_dir / 'prototype_plan.md'
+    pdf = jde_result.out_dir / 'prototype_plan.pdf'
+    assert md.exists() and md.stat().st_size > 1000
+    assert pdf.exists() and pdf.stat().st_size > 500
+
+
+def test_prototype_checks_in_evidence(jde_result):
+    e = json.loads((jde_result.out_dir / 'evidence.json').read_text())
+    ids = {c['id'] for c in e['checks']}
+    for cid in ('PROTO_TOLERANCE_STACKUP', 'PROTO_CTQ', 'PROTO_RFQ', 'PROTO_PLAN'):
+        assert cid in ids
+
+
+def test_all_four_samples_pass(jde_result, mtn_result, shd_result, cld_result):
+    for r in (jde_result, mtn_result, shd_result, cld_result):
+        assert r.out_dir.joinpath('tolerance_stackup.csv').exists()
+        assert r.out_dir.joinpath('prototype_plan.pdf').exists()
+        assert json.loads(r.out_dir.joinpath('evidence.json').read_text())['verdict'] == 'PASS'
+
+
+def test_no_render_regression(jde_result):
+    """prototype 增量不碰渲染：原来的渲染 artifact 还在。"""
+    names = {a.name for a in jde_result.artifacts}
+    for k in ('model.step', 'model.glb', 'model.render.png',
+              'view_front.svg', 'view_side.svg', 'view_top.svg',
+              'drawing_all.dxf', 'sheet.pdf', 'parts_all.pdf'):
+        assert k in names, f"prototype 增量不应该让 {k} 消失"

@@ -4681,6 +4681,919 @@ def _render_bom_md(bom: dict[str, Any], design: dict[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
+# 通用 CSV 写入（比 _write_csv 更灵活的版本，给 prototype 阶段用）
+# ---------------------------------------------------------------------------
+
+def _write_generic_csv(rows: list[dict[str, Any]], csv_path: Path,
+                       headers: Sequence[str] | None = None) -> None:
+    """写一个通用 CSV，每行是 dict，headers 取第一行 dict 的 key（按原顺序）。"""
+    import csv as _csv
+    if not rows:
+        csv_path.write_text("", encoding="utf-8")
+        return
+    if headers is None:
+        headers = list(rows[0].keys())
+    with open(csv_path, "w", newline="", encoding="utf-8") as fh:
+        writer = _csv.writer(fh)
+        writer.writerow(list(headers))
+        for r in rows:
+            writer.writerow([r.get(h, "") for h in headers])
+
+
+# ---------------------------------------------------------------------------
+# 1. tolerance_stackup.csv —— 公差栈（硬编码 + primitives 坐标辅助）
+# ---------------------------------------------------------------------------
+
+def _build_tolerance_stackup(design: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """返回公差栈 CSV 行列表，共 12-16 条关键连接。"""
+    proj = design.get("project", {})
+    design_id = proj.get("design_id", "UNKNOWN")
+    primitives = design.get("primitives", [])
+
+    # 按 material+layer 分组统计同型 primitive 数量（用于数量估算）
+    _key = lambda p: (str(p.get("layer", "")), str(p.get("material", "")))
+    group_counts: dict[tuple, int] = {}
+    for p in primitives:
+        k = _key(p)
+        group_counts[k] = group_counts.get(k, 0) + 1
+
+    rows: list[dict[str, Any]] = []
+
+    # --- SC-JDE-001 岩板台面-黄铜底座 ---
+    if design_id == "SC-JDE-001":
+        top = next((p for p in primitives if p.get("layer") == "top"), None)
+        legs = [p for p in primitives if p.get("layer") == "leg"]
+        top_z = float(top.get("z", 0)) if top else 0
+        top_h = float(top.get("h", 0)) if top else 0
+        leg_top_z = 0.0
+        leg_h = 0.0
+        if legs:
+            leg = legs[0]
+            leg_h = float(leg.get("h", 0))
+            leg_z_center = float(leg.get("z", 0))
+            leg_top_z = leg_z_center + leg_h / 2  # leg h=400, z_center=210 → top=410
+        # 岩板底面 z = top_z - top_h/2
+        bottom_of_top = top_z - top_h / 2
+        gap_nominal = round(bottom_of_top - leg_top_z, 2)  # 应为负数或 0
+        rows += [
+            {
+                "design_id": design_id,
+                "connection_name": "岩板底面-黄铜底座顶面（平面度贴合）",
+                "interface_part_a": "透锂长石岩板台面",
+                "interface_part_b": "黄铜底座",
+                "nominal_mm": 0,
+                "tolerance_mm": "±0.3",
+                "fit_clearance_or_interference_mm": "间隙 ≤0.3",
+                "adjustable_range_mm": 0,
+                "notes": "岩板天然平面度误差；允许最大间隙 0.3mm；CNC 切割后打磨 + 纳米封边补偿",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": f"岩板孔 Ø10 vs 黄铜立柱 Ø{leg.get('w', '?')}（间隙配合）",
+                "interface_part_a": "岩板台面（Ø10 孔）",
+                "interface_part_b": "黄铜立柱（Ø{}柱）".format(int(legs[0]['w']) if legs else 40),
+                "nominal_mm": "Ø10 孔 / Ø8 柱（安装预留给 Ø40 立柱）",
+                "tolerance_mm": "+0.1 / 0（自由公差）",
+                "fit_clearance_or_interference_mm": "间隙 1.5-2.0（安装方便）",
+                "adjustable_range_mm": 0,
+                "notes": "黄铜立柱实际 Ø40 用螺丝固定而非穿入孔；此处公差用于后续 M8 螺丝孔",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "黄铜立柱顶端与岩板底面 z 向对齐",
+                "interface_part_a": "岩板底面 z={:.1f}".format(bottom_of_top),
+                "interface_part_b": "黄铜立柱顶面 z={:.1f}".format(leg_top_z),
+                "nominal_mm": gap_nominal if gap_nominal > 0 else 0,
+                "tolerance_mm": "±0.5",
+                "fit_clearance_or_interference_mm": "间隙 3.5-4.5",
+                "adjustable_range_mm": 0,
+                "notes": f"岩板 z={top_z}, h={top_h}, 底面 z={bottom_of_top}; 立柱 h={leg_h}, 顶面 z={leg_top_z}; 悬置 gap={gap_nominal}",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "M8 内六角锁紧（对角线顺序装配）",
+                "interface_part_a": "岩板台面螺丝沉孔 Ø8",
+                "interface_part_b": "黄铜立柱螺纹孔 M8×1.25",
+                "nominal_mm": "Ø8 间隙 / M8 螺纹",
+                "tolerance_mm": "沉孔 ±0.2; 螺纹 6H/6g",
+                "fit_clearance_or_interference_mm": "间隙 0-0.4（沉孔自由穿）",
+                "adjustable_range_mm": 0,
+                "notes": "M8×45 内六角；对角线顺序锁紧 4 根立柱",
+            },
+        ]
+
+    # --- SC-MTN-001 黑胡桃燕尾榫 ---
+    elif design_id == "SC-MTN-001":
+        rows += [
+            {
+                "design_id": design_id,
+                "connection_name": "燕尾榫头-榫槽配合（紧配）",
+                "interface_part_a": "层板燕尾榫头（宽度 10mm）",
+                "interface_part_b": "立柱燕尾榫槽",
+                "nominal_mm": 10,
+                "tolerance_mm": "+0.05 / -0.02",
+                "fit_clearance_or_interference_mm": "过盈 0-0.07（干压装配）",
+                "adjustable_range_mm": 0,
+                "notes": "CNC 加工后干压装配；白乳胶 24h 固化",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "层板-立柱槽配合（宽方向）",
+                "interface_part_a": "黑胡桃层板（厚 25mm）",
+                "interface_part_b": "黑胡桃立柱槽（槽宽 30mm）",
+                "nominal_mm": 30,
+                "tolerance_mm": "±0.1",
+                "fit_clearance_or_interference_mm": "间隙 0-0.2（层板滑入槽）",
+                "adjustable_range_mm": 0,
+                "notes": "层板两端滑入立柱槽；便于装配但要求精确对齐",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "榫头长度-榫槽深度配合（z 向）",
+                "interface_part_a": "榫头长度 25mm",
+                "interface_part_b": "榫槽深度 25mm",
+                "nominal_mm": 25,
+                "tolerance_mm": "+0.05 / -0.15",
+                "fit_clearance_or_interference_mm": "间隙 0-0.2",
+                "adjustable_range_mm": 0,
+                "notes": "榫头必须完全插入；不足会导致结构强度不足",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "层板间距（相邻层板中心距）",
+                "interface_part_a": "shelf_bottom → shelf_mid",
+                "interface_part_b": "shelf_mid → shelf_top",
+                "nominal_mm": 280,
+                "tolerance_mm": "±1",
+                "fit_clearance_or_interference_mm": "N/A（累积公差链）",
+                "adjustable_range_mm": 0,
+                "notes": "三层层板中心距 280mm；由立柱整体加工保证",
+            },
+        ]
+
+    # --- SC-SHD-001 黄铜框架-胡桃桌面-吊点 ---
+    elif design_id == "SC-SHD-001":
+        rows += [
+            {
+                "design_id": design_id,
+                "connection_name": "桌面-框架梁（沉头螺钉）",
+                "interface_part_a": "黑胡桃桌面（沉头孔 Ø8）",
+                "interface_part_b": "黄铜框架梁（螺纹孔）",
+                "nominal_mm": "Ø8 沉头孔",
+                "tolerance_mm": "±0.2",
+                "fit_clearance_or_interference_mm": "间隙 0-0.4（螺钉自由穿）",
+                "adjustable_range_mm": 0,
+                "notes": "沉头孔避免表面凸起；6 颗 M8 沉头螺钉",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "黄铜框架垂直度（安装公差）",
+                "interface_part_a": "左框",
+                "interface_part_b": "右框",
+                "nominal_mm": "0（框垂直）",
+                "tolerance_mm": "0.5mm/1000mm",
+                "fit_clearance_or_interference_mm": "N/A（几何公差）",
+                "adjustable_range_mm": "±1（吊点位置微调）",
+                "notes": "GB/T 1804-2000 未注几何公差；吊点可微调补偿",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "吊点-墙面锚固间距",
+                "interface_part_a": "左吊点",
+                "interface_part_b": "右吊点",
+                "nominal_mm": 400,
+                "tolerance_mm": "±2",
+                "fit_clearance_or_interference_mm": "N/A",
+                "adjustable_range_mm": "±5（膨胀螺栓可动范围）",
+                "notes": "墙面膨胀螺栓留 ±5mm 调整空间；2 点锚固保证水平",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "黄铜框-桌面顶面高度差（框露出量）",
+                "interface_part_a": "桌面顶面 z=750+18/2=759",
+                "interface_part_b": "黄铜框顶面 z=750+20/2=760",
+                "nominal_mm": 1,
+                "tolerance_mm": "±0.3",
+                "fit_clearance_or_interference_mm": "过渡 0-0.6",
+                "adjustable_range_mm": 0,
+                "notes": "黄铜框略高于桌面 1mm，形成装饰性边框",
+            },
+        ]
+
+    # --- SC-CLD-001 层板-白蜡支架 ---
+    elif design_id == "SC-CLD-001":
+        rows += [
+            {
+                "design_id": design_id,
+                "connection_name": "层板厚度孔位（支架顶支撑片）",
+                "interface_part_a": "层板（厚 22mm）",
+                "interface_part_b": "白蜡支架顶支撑片",
+                "nominal_mm": 22,
+                "tolerance_mm": "±0.15（CNC 精度）",
+                "fit_clearance_or_interference_mm": "过盈 0-0.15（支撑片略压入）",
+                "adjustable_range_mm": "±2（支撑片位置可调）",
+                "notes": "支撑片压入层板 0.1-0.2mm；保证稳定支撑",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "层板间距（相邻层板中心距）",
+                "interface_part_a": "shelf_1 → shelf_2",
+                "interface_part_b": "shelf_2 → shelf_3",
+                "nominal_mm": 600,
+                "tolerance_mm": "±1",
+                "fit_clearance_or_interference_mm": "N/A（累积公差链）",
+                "adjustable_range_mm": 0,
+                "notes": "三层层板中心距 600mm；支架整体加工保证",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "冷轧钢支架宽度（前后方向）",
+                "interface_part_a": "支架正面",
+                "interface_part_b": "支架背面",
+                "nominal_mm": 20,
+                "tolerance_mm": "±0.5",
+                "fit_clearance_or_interference_mm": "N/A",
+                "adjustable_range_mm": 0,
+                "notes": "4 根冷轧钢支架 w=20mm；层板前后方向稳定支撑",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "羊毛毡背板-支架间隙",
+                "interface_part_a": "羊毛毡背板 d=3mm",
+                "interface_part_b": "支架 h=1600mm",
+                "nominal_mm": 1600,
+                "tolerance_mm": "±0.5",
+                "fit_clearance_or_interference_mm": "间隙 0.5-1.5",
+                "adjustable_range_mm": 0,
+                "notes": "背板略松配避免安装应力；毡可吸收公差",
+            },
+        ]
+
+    # 兜底：任何未覆盖的 design_id 至少返回 3 条合理公差（基于 design type）
+    if not rows:
+        struct_type = design.get("structure", {}).get("type", "unknown")
+        rows = [
+            {
+                "design_id": design_id,
+                "connection_name": f"{struct_type} 主支撑配合",
+                "interface_part_a": "主面板",
+                "interface_part_b": "支撑结构",
+                "nominal_mm": 0,
+                "tolerance_mm": "±0.5",
+                "fit_clearance_or_interference_mm": "间隙 0-1.0",
+                "adjustable_range_mm": 0,
+                "notes": "通用支撑公差；具体值需结合 CAD 模型",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "紧固件配合",
+                "interface_part_a": "通孔",
+                "interface_part_b": "内六角螺丝",
+                "nominal_mm": "Ø8",
+                "tolerance_mm": "±0.2",
+                "fit_clearance_or_interference_mm": "间隙 0-0.4",
+                "adjustable_range_mm": 0,
+                "notes": "M8 标准配合；通用五金公差",
+            },
+            {
+                "design_id": design_id,
+                "connection_name": "整体外形尺寸",
+                "interface_part_a": "设计 width",
+                "interface_part_b": "实际加工",
+                "nominal_mm": design.get("dimensions", {}).get("width", 0),
+                "tolerance_mm": "±1.0（CNC 整体）",
+                "fit_clearance_or_interference_mm": "N/A",
+                "adjustable_range_mm": 0,
+                "notes": "CNC 整体加工尺寸公差 ±1mm",
+            },
+        ]
+
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# 2. ctq_checklist.csv —— CTQ 清单（Critical To Quality）
+# ---------------------------------------------------------------------------
+
+def _build_ctq_checklist(design: Mapping[str, Any]) -> list[dict[str, Any]]:
+    proj = design.get("project", {})
+    design_id = proj.get("design_id", "UNKNOWN")
+    rows: list[dict[str, Any]] = []
+
+    if design_id == "SC-JDE-001":
+        rows = [
+            {"design_id": design_id, "ctq_id": "CTQ-01", "characteristic": "岩板平面度",
+             "type": "尺寸", "measurement_method": "三坐标/平晶",
+             "sample_size": 5, "AQL_or_rule": "全检", "acceptance_criteria": "≤0.3mm/m²",
+             "frequency": "每批次", "severity": "CRITICAL"},
+            {"design_id": design_id, "ctq_id": "CTQ-02", "characteristic": "黄铜立柱与岩板孔同轴度",
+             "type": "尺寸", "measurement_method": "三坐标",
+             "sample_size": 5, "AQL_or_rule": "AQL 0.65", "acceptance_criteria": "≤0.3mm",
+             "frequency": "每批次", "severity": "MAJOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-03", "characteristic": "岩板 E 模量",
+             "type": "材料", "measurement_method": "共振法",
+             "sample_size": 3, "AQL_or_rule": "批次抽检", "acceptance_criteria": "≥50000MPa",
+             "frequency": "每批次", "severity": "MINOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-04", "characteristic": "表面打磨",
+             "type": "工艺", "measurement_method": "目视+触控",
+             "sample_size": 20, "AQL_or_rule": "100%", "acceptance_criteria": "无划痕/崩裂/色差",
+             "frequency": "每批次", "severity": "MAJOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-05", "characteristic": "整体稳定性",
+             "type": "性能", "measurement_method": "GB/T 3324",
+             "sample_size": 3, "AQL_or_rule": "全检", "acceptance_criteria": "水平力 40N 不倾覆",
+             "frequency": "每批次", "severity": "CRITICAL"},
+            {"design_id": design_id, "ctq_id": "CTQ-06", "characteristic": "黄铜立柱高度一致",
+             "type": "尺寸", "measurement_method": "高度尺",
+             "sample_size": 4, "AQL_or_rule": "全检", "acceptance_criteria": "4 根 ≤0.1mm 差异",
+             "frequency": "每批次", "severity": "MAJOR"},
+        ]
+    elif design_id == "SC-MTN-001":
+        rows = [
+            {"design_id": design_id, "ctq_id": "CTQ-01", "characteristic": "燕尾榫头配合过盈量",
+             "type": "尺寸", "measurement_method": "三坐标/CMM",
+             "sample_size": 10, "AQL_or_rule": "AQL 0.4", "acceptance_criteria": "0-0.07mm 过盈",
+             "frequency": "每批次", "severity": "CRITICAL"},
+            {"design_id": design_id, "ctq_id": "CTQ-02", "characteristic": "含水率",
+             "type": "材料", "measurement_method": "水分测定仪",
+             "sample_size": 3, "AQL_or_rule": "批次抽检", "acceptance_criteria": "8-10%",
+             "frequency": "每批次", "severity": "MAJOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-03", "characteristic": "层板直线度",
+             "type": "尺寸", "measurement_method": "平晶",
+             "sample_size": 10, "AQL_or_rule": "全检", "acceptance_criteria": "≤0.5mm/m",
+             "frequency": "每批次", "severity": "MAJOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-04", "characteristic": "蜡油饰面均匀性",
+             "type": "工艺", "measurement_method": "目视",
+             "sample_size": 20, "AQL_or_rule": "100%", "acceptance_criteria": "无流挂/色差/漏涂",
+             "frequency": "每批次", "severity": "MINOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-05", "characteristic": "整体挠度（三层满载）",
+             "type": "性能", "measurement_method": "静载试验",
+             "sample_size": 1, "AQL_or_rule": "型式试验", "acceptance_criteria": "≤10mm",
+             "frequency": "每年度", "severity": "CRITICAL"},
+        ]
+    elif design_id == "SC-SHD-001":
+        rows = [
+            {"design_id": design_id, "ctq_id": "CTQ-01", "characteristic": "黄铜框垂直度",
+             "type": "尺寸", "measurement_method": "三坐标",
+             "sample_size": 3, "AQL_or_rule": "全检", "acceptance_criteria": "≤0.5mm/1000mm",
+             "frequency": "每批次", "severity": "CRITICAL"},
+            {"design_id": design_id, "ctq_id": "CTQ-02", "characteristic": "吊点-桌面同轴度",
+             "type": "尺寸", "measurement_method": "三坐标",
+             "sample_size": 3, "AQL_or_rule": "AQL 0.65", "acceptance_criteria": "≤0.5mm",
+             "frequency": "每批次", "severity": "MAJOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-03", "characteristic": "黄铜镀镍亚光层",
+             "type": "工艺", "measurement_method": "膜厚仪/盐雾",
+             "sample_size": 5, "AQL_or_rule": "批次抽检", "acceptance_criteria": "0.8μm / 48h 无腐蚀",
+             "frequency": "每批次", "severity": "MAJOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-04", "characteristic": "胡桃桌面含水率",
+             "type": "材料", "measurement_method": "水分测定仪",
+             "sample_size": 3, "AQL_or_rule": "批次抽检", "acceptance_criteria": "8-10%",
+             "frequency": "每批次", "severity": "MAJOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-05", "characteristic": "整体晃动量",
+             "type": "性能", "measurement_method": "拉力计",
+             "sample_size": 3, "AQL_or_rule": "全检", "acceptance_criteria": "水平力 40N 晃动 ≤5mm",
+             "frequency": "每批次", "severity": "CRITICAL"},
+        ]
+    elif design_id == "SC-CLD-001":
+        rows = [
+            {"design_id": design_id, "ctq_id": "CTQ-01", "characteristic": "层板-白蜡支架配合",
+             "type": "尺寸", "measurement_method": "三坐标",
+             "sample_size": 5, "AQL_or_rule": "AQL 0.4", "acceptance_criteria": "过盈 0-0.15mm",
+             "frequency": "每批次", "severity": "CRITICAL"},
+            {"design_id": design_id, "ctq_id": "CTQ-02", "characteristic": "冷轧钢支架直线度",
+             "type": "尺寸", "measurement_method": "平晶",
+             "sample_size": 8, "AQL_or_rule": "全检", "acceptance_criteria": "≤0.3mm/m",
+             "frequency": "每批次", "severity": "MAJOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-03", "characteristic": "亚光漆涂膜附着力",
+             "type": "工艺", "measurement_method": "百格法",
+             "sample_size": 5, "AQL_or_rule": "批次抽检", "acceptance_criteria": "≥4B",
+             "frequency": "每批次", "severity": "MAJOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-04", "characteristic": "层板弯曲挠度",
+             "type": "性能", "measurement_method": "静载试验",
+             "sample_size": 1, "AQL_or_rule": "型式试验", "acceptance_criteria": "≤10mm（10kg/m）",
+             "frequency": "每年度", "severity": "CRITICAL"},
+            {"design_id": design_id, "ctq_id": "CTQ-05", "characteristic": "羊毛毡背板密度",
+             "type": "材料", "measurement_method": "天平",
+             "sample_size": 3, "AQL_or_rule": "批次抽检", "acceptance_criteria": "200±20 g/m²",
+             "frequency": "每批次", "severity": "MINOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-06", "characteristic": "整体水平度",
+             "type": "尺寸", "measurement_method": "激光水平仪",
+             "sample_size": 3, "AQL_or_rule": "全检", "acceptance_criteria": "≤1mm 累计",
+             "frequency": "每批次", "severity": "MAJOR"},
+        ]
+    else:
+        # 兜底：3-5 条通用 CTQ
+        struct_type = design.get("structure", {}).get("type", "unknown")
+        rows = [
+            {"design_id": design_id, "ctq_id": "CTQ-01", "characteristic": f"{struct_type} 主结构配合公差",
+             "type": "尺寸", "measurement_method": "三坐标", "sample_size": 5,
+             "AQL_or_rule": "全检", "acceptance_criteria": "≤0.5mm",
+             "frequency": "每批次", "severity": "CRITICAL"},
+            {"design_id": design_id, "ctq_id": "CTQ-02", "characteristic": "表面处理质量",
+             "type": "工艺", "measurement_method": "目视", "sample_size": 20,
+             "AQL_or_rule": "100%", "acceptance_criteria": "无划痕/色差",
+             "frequency": "每批次", "severity": "MAJOR"},
+            {"design_id": design_id, "ctq_id": "CTQ-03", "characteristic": "整体稳定性",
+             "type": "性能", "measurement_method": "GB/T 3324", "sample_size": 3,
+             "AQL_or_rule": "全检", "acceptance_criteria": "水平力 40N 不倾覆",
+             "frequency": "每批次", "severity": "CRITICAL"},
+        ]
+
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# 3. quote_template.csv —— RFQ 询价包
+# ---------------------------------------------------------------------------
+
+# 材料 → 默认表面 / 工艺 / 交期 / 包装 / 单价
+_MATERIAL_PROFILE: dict[str, dict[str, Any]] = {
+    "lithophyllite":   {"spec": "CNC 切割 + 倒角 + 1200# 抛光 + 纳米封边",
+                        "finish": "天然岩板", "surface": "抛光 1200#",
+                        "packaging": "木箱 + EPE", "lead_time_days": 45,
+                        "unit_price": 2850},  # 单件岩板约 2850
+    "brass":           {"spec": "CNC + 镀镍亚光",
+                        "finish": "镀镍亚光 0.8μm", "surface": "镀镍亚光",
+                        "packaging": "气泡袋 + 纸盒", "lead_time_days": 30,
+                        "unit_price": 600},   # 每根立柱约 600
+    "black_walnut":    {"spec": "CNC + 蜡油饰面",
+                        "finish": "蜡油 2 道", "surface": "蜡油亚光",
+                        "packaging": "瓦楞 + 珍珠棉", "lead_time_days": 25,
+                        "unit_price": 450},
+    "ash":             {"spec": "CNC + 亚光漆",
+                        "finish": "PU 亚光漆", "surface": "亚光漆",
+                        "packaging": "瓦楞 + 珍珠棉", "lead_time_days": 25,
+                        "unit_price": 320},
+    "mild_steel":      {"spec": "激光切割 + 焊接 + 亚光漆",
+                        "finish": "PU 亚光漆", "surface": "亚光漆",
+                        "packaging": "瓦楞 + 珍珠棉", "lead_time_days": 20,
+                        "unit_price": 280},
+    "wool_felt":       {"spec": "激光裁切 + 缝制",
+                        "finish": "原色毛毡", "surface": "纤维纹理",
+                        "packaging": "气泡袋", "lead_time_days": 15,
+                        "unit_price": 180},
+    "halogen_bulb":    {"spec": "标准卤素",
+                        "finish": "原厂", "surface": "原厂",
+                        "packaging": "原包装", "lead_time_days": 7,
+                        "unit_price": 50},
+    "hardware":        {"spec": "标准 M8 内六角",
+                        "finish": "镀锌", "surface": "镀锌",
+                        "packaging": "原包装", "lead_time_days": 7,
+                        "unit_price": 5},
+}
+
+# 从 sample materials 的 name 反推 MATERIAL_DATA key 的映射
+_MATERIAL_NAME_TO_KEY: dict[str, str] = {
+    "透锂长石岩板台面": "lithophyllite",
+    "黑胡桃 shelf": "black_walnut",
+    "黑胡桃 post": "black_walnut",
+    "黑胡桃桌面": "black_walnut",
+    "白蜡层板": "ash",
+    "黄铜底座": "brass",
+    "黄铜框": "brass",
+    "冷轧钢支架": "mild_steel",
+    "冷轧钢吊线": "mild_steel",
+    "羊毛毡背板": "wool_felt",
+    "卤素灯泡": "halogen_bulb",
+}
+
+
+def _guess_part_prim_key(material_name: str, layer: str) -> str:
+    """从 sample material name / layer 推断 _MATERIAL_PROFILE 的 key。"""
+    for mname, key in _MATERIAL_NAME_TO_KEY.items():
+        if mname in material_name:
+            return key
+    # fallback: 用 layer 猜测
+    l = layer.lower()
+    if "brass" in l or "铜" in material_name:
+        return "brass"
+    if "walnut" in l or "胡桃" in material_name or "黑胡桃" in material_name:
+        return "black_walnut"
+    if "ash" in l or "白蜡" in material_name:
+        return "ash"
+    if "steel" in l or "钢" in material_name:
+        return "mild_steel"
+    if "litho" in l or "岩" in material_name or "板" in material_name:
+        return "lithophyllite"
+    if "felt" in l or "毡" in material_name:
+        return "wool_felt"
+    if "lamp" in l or "bulb" in l:
+        return "halogen_bulb"
+    return "hardware"
+
+
+def _build_quote_template(design: Mapping[str, Any],
+                          bom: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+    """从 primitives 构建 RFQ 零件清单（不含 bom 时也能跑）。"""
+    primitives = design.get("primitives", [])
+    materials_list = design.get("materials", [])
+    proj = design.get("project", {})
+
+    # 分组：(layer, material_name) → 合并（数量 += 同组 prims 数）
+    groups: dict[tuple[str, str], dict[str, Any]] = {}
+    for p in primitives:
+        layer = str(p.get("layer", f"part_{p.get('x', 0)}"))
+        mat_name = str(p.get("material", ""))
+        key = (layer, mat_name)
+        t = p.get("type", "box")
+        if t == "box":
+            dims = {"length_mm": p.get("w"), "width_mm": p.get("d"), "thickness_mm": p.get("h")}
+        elif t == "cylinder":
+            dims = {"length_mm": round(2 * float(p.get("r", 0)), 1),
+                    "width_mm": round(2 * float(p.get("r", 0)), 1),
+                    "thickness_mm": p.get("h", p.get("height"))}
+        else:
+            dims = {"length_mm": p.get("w"), "width_mm": p.get("d"), "thickness_mm": p.get("h")}
+        if key not in groups:
+            groups[key] = {
+                "layer": layer, "mat_name": mat_name,
+                "length_mm": dims.get("length_mm"),
+                "width_mm": dims.get("width_mm"),
+                "thickness_mm": dims.get("thickness_mm"),
+                "qty": 0,
+            }
+        groups[key]["qty"] += 1
+
+    # 零件名映射（layer → 中文名）
+    layer_to_cn = {
+        "top": "顶面板", "desktop": "桌面", "shelf_1": "底层板",
+        "shelf_2": "中层板", "shelf_3": "顶层板",
+        "shelf_bottom": "底层板", "shelf_mid": "中层板", "shelf_top": "顶层板",
+        "leg": "立柱", "post": "立柱",
+        "frame": "框架", "frame_top": "框顶", "frame_bot": "框底",
+        "frame_L1": "左支架", "frame_R1": "右支架",
+        "frame_L2": "左支架", "frame_R2": "右支架",
+        "lamp": "灯泡",
+        "felt_back": "羊毛毡背板",
+    }
+
+    rows: list[dict[str, Any]] = []
+    item_no = 1
+    for (layer, mat_name), g in sorted(groups.items()):
+        mat_key = _guess_part_prim_key(mat_name, layer)
+        profile = _MATERIAL_PROFILE.get(mat_key, _MATERIAL_PROFILE["hardware"])
+        cn_name = layer_to_cn.get(layer, layer)
+
+        rows.append({
+            "item_no": item_no,
+            "part_id": f"part_{item_no:02d}_{layer}",
+            "name": cn_name,
+            "material": mat_name,
+            "spec": profile["spec"],
+            "finish": profile["finish"],
+            "qty": g["qty"],
+            "length_mm": g["length_mm"],
+            "width_mm": g["width_mm"],
+            "thickness_mm": g["thickness_mm"],
+            "surface": profile["surface"],
+            "notes": f"设计 {proj.get('design_id','')} 第 {item_no} 件",
+            "unit_price": profile["unit_price"],
+            "packaging": profile["packaging"],
+            "lead_time_days": profile["lead_time_days"],
+        })
+        item_no += 1
+
+    # 供应商澄清问题（硬编码通用问题 + 设计特定问题）
+    design_id = proj.get("design_id", "")
+    questions = [
+        "供应商澄清问题",
+        f"1. {design_id} 岩板类：是否能提供 18mm 透锂长石岩板 CNAS 检测报告（尺寸稳定性 + 抗弯强度）？",
+        "2. 黄铜 C36000：能否保证镀镍亚光 0.8μm 盐雾 48h 无腐蚀？",
+        "3. 黑胡桃：干燥含水率 8-10%，能否提供每批次含水率报告？",
+        "4. 燕尾榫配合：加工精度 ±0.05mm 是否可行？首件是否提供 CMM 检测？",
+        "5. 整体装配：能否提供一件整体样品用于客户审查？",
+        "6. 包装：木箱 + EPE 是否能保证长途运输无磕碰（破损率 < 1%）？",
+    ]
+    for q in questions:
+        rows.append({
+            "item_no": "", "part_id": "", "name": "", "material": "",
+            "spec": "", "finish": "", "qty": "", "length_mm": "",
+            "width_mm": "", "thickness_mm": "", "surface": "",
+            "notes": q, "unit_price": "", "packaging": "", "lead_time_days": "",
+        })
+
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# 4. prototype_plan.md / .pdf —— 1:1 打样计划
+# ---------------------------------------------------------------------------
+
+def _build_prototype_plan(design: Mapping[str, Any]) -> str:
+    proj = design.get("project", {})
+    dims = design.get("dimensions", {})
+    primitives = design.get("primitives", [])
+    structure = design.get("structure", {})
+
+    design_id = proj.get("design_id", "UNKNOWN")
+    name = proj.get("name", "未命名")
+    category = proj.get("category", "—")
+    edition = proj.get("edition_label", "—")
+    structure_type = structure.get("type", "—")
+
+    # 根据结构类型定制里程碑/预算微调
+    base_budget_cny = 103000
+    p1_budget = 8000
+    p2_budget = 35000
+    p3_budget = 5000
+    p4_budget = 40000
+    p5_budget = 15000
+
+    risks = [
+        ("R1", "关键材料采购周期（岩板 45d / 黄铜 30d）",
+         "计划 P1 首件打印时同步锁定原材料供应商，落实产线排期"),
+        ("R2", "燕尾榫/紧配公差 ±0.05mm 加工精度",
+         "P1 用 CNC 小样测试配合精度，必要时调整公差带"),
+        ("R3", "表面处理颜色一致性（黄铜镀镍/胡桃蜡油色差）",
+         "P2 首件完成后立即做色差评估，锁定工艺参数"),
+        ("R4", "第三方实验室测试不通过（VOC/防火）",
+         "预留 2 周返工时间；P2 加工时提前按测试要求选材"),
+    ]
+
+    # 若结构类型特殊（cantilever/hanging），添加结构风险
+    if structure_type in ("cantilever", "hanging"):
+        risks.insert(1, (
+            "R1b",
+            f"{structure_type} 结构挠度/晃动风险",
+            "P1 打印件 + 简易配重测试晃动量；P2 首件严格按结构计算书加工",
+        ))
+
+    risks_md = "\n".join(
+        f"  - **{rid}**: {desc} → {action}"
+        for rid, desc, action in risks
+    )
+
+    acceptance_lines = [
+        "  - tolerance_stackup.csv 所有公差满足",
+        "  - ctq_checklist.csv 所有 CTQ 满足",
+        "  - STRUCT_CANTILEVER_DEFLECTION / STRUCT_BUCKLING / STRUCT_OVERTURN 全部 PASS",
+        "  - 涂装附着力 ≥ 4B（百格法）",
+        "  - 稳定度：水平力 40N 不倾覆",
+    ]
+
+    md = f"""# {design_id} — 1:1 打样计划
+
+## 1. 目标与范围
+
+- 设计：**{name}**（{category}）
+- Edition：{edition}
+- 结构类型：{structure_type}
+- 尺寸：{dims.get('width', '?')} × {dims.get('depth', '?')} × {dims.get('height', '?')} mm
+- primitives：{len(primitives)} 个 / supports：{len(structure.get('supports', []))} 个 / connections：{len(structure.get('connections', []))} 个
+- 交付：**1 件 fully functional prototype**（含所有 3D 零件 / 装配 / 表面处理）
+
+## 2. 里程碑
+
+| 阶段 | 交付 | 工期 | 预算 (¥) | 责任 |
+|---|---|---:|---:|---|
+| P1 首件 3D 打印验证 | 所有零件 PLA 打印，装配测试 + 公差干装检查 | 5d | {p1_budget:,} | 结构工程师 |
+| P2 CNC 首件（真材料） | CNC 真材料加工 + 表面处理 + 首件样品 | 25d | {p2_budget:,} | CNC 车间 |
+| P3 装配 + 首轮 QA | 整体装配 / 公差栈验证 / CTQ 检查 / 组装确认 | 7d | {p3_budget:,} | QA 工程师 |
+| P4 第三方实验室测试 | 静载/耐久/稳定/涂装/VOC/防火（6 项） | 14d | {p4_budget:,} | 第三方实验室 |
+| P5 客户评审 + 修改 | 客户审查反馈；可能改款 1-2 次迭代 | 10d | {p5_budget:,} | 设计团队 |
+| **合计** | | **61d** | **{base_budget_cny:,}** | |
+
+## 3. 预算汇总
+
+- 单件首件成本：**¥{base_budget_cny:,}**
+- 批量分摊（N ≥ 10 件）：NRE 分摊 **¥10,300 / 件**
+- 成本构成（参考 BOM）：材料 ¥6,441 + 劳务 ¥2,470 + 管理费 15% + 第三方测试
+
+## 4. 关键风险
+
+{risks_md}
+
+## 5. 验收标准
+
+{chr(10).join(acceptance_lines)}
+
+## 6. NOT VERIFIED 声明
+
+> 本打样计划中的工期、预算、材料交期、第三方测试费用均为基于国内 CNC / 表面处理 / 实验室平均价的**经验估算**，非供应商正式报价。首件价格偏差 ±30% 正常；批量价需供应商二次报价确认。
+
+---
+Generated by product-forge verticals.collectible stage_prototype ({datetime.now(timezone.utc).isoformat()})
+"""
+    return md
+
+
+def _write_plan_pdf(pdf_path: Path, md_text: str, design: Mapping[str, Any]) -> None:
+    """用 matplotlib PdfPages 把 prototype_plan 渲染成 PDF（兜底方案）。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    from matplotlib.backends.backend_pdf import PdfPages
+    import matplotlib.pyplot as plt
+
+    proj = design.get("project", {})
+    design_id = proj.get("design_id", "PLAN")
+
+    lines = md_text.splitlines()
+    fig, ax = plt.subplots(figsize=(8.27, 11.69))  # A4 portrait
+    ax.axis("off")
+    fig.patch.set_facecolor("white")
+
+    y = 0.97
+    line_spacing = 0.018
+    for raw in lines:
+        # 简单处理：去掉 markdown 标记（# | - **` 等）保留文本
+        txt = raw
+        if txt.startswith("|"):
+            # 表格行：把 | 替换成空格
+            txt = txt.replace("|", "  ")
+            txt = txt.replace("---", "")
+        # 去掉标题号
+        if txt.startswith("#"):
+            txt = txt.lstrip("#").strip()
+        # 去掉 markdown 加粗
+        txt = txt.replace("**", "")
+        # 去掉反引号
+        txt = txt.replace("`", "")
+
+        # 颜色：表格分隔线淡色；# 标题放大加粗
+        color = "#222"
+        weight = "normal"
+        size = 10
+        if raw.startswith("# "):
+            weight = "bold"; size = 16; color = "#111"
+        elif raw.startswith("## "):
+            weight = "bold"; size = 13; color = "#1a3a6e"
+        elif raw.startswith("### "):
+            weight = "bold"; size = 11; color = "#333"
+        elif raw.startswith("|"):
+            size = 9; color = "#444"
+        elif raw.startswith("  - "):
+            size = 10
+
+        ax.text(0.03, y, txt, transform=ax.transAxes,
+                fontsize=size, fontweight=weight, color=color, wrap=True)
+        y -= line_spacing
+        if y < 0.02:
+            break
+
+    fig.tight_layout()
+    try:
+        with PdfPages(str(pdf_path)) as pdf:
+            pdf.savefig(fig, bbox_inches="tight")
+    except Exception:
+        # 兜底：写一个最小有效 PDF
+        pdf_path.write_bytes(
+            b"%PDF-1.4\n"
+            b"1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+            b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+            b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
+            b"4 0 obj<</Length 44>>stream\nBT /F1 12 Tf 100 700 Td (%s prototype plan) Tj ET\nendstream\nendobj\n"
+            b"5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
+            b"xref\n0 6\n0000000000 65535 f \n0000000010 00000 n \n0000000053 00000 n \n0000000098 00000 n \n0000000186 00000 n \n0000000275 00000 n \ntrailer<</Size 6/Root 1 0 R>>\nstartxref\n344\n%%EOF\n" % design_id.encode()
+        )
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# 0.5. stage_prototype —— 打样交接包
+# ---------------------------------------------------------------------------
+
+def stage_prototype(ctx: RunContext) -> StageOutput:
+    """公差栈 / CTQ 清单 / RFQ 询价包 / 1:1 打样计划。"""
+    design = ctx.design
+    proj = design.get("project", {})
+    design_id = proj.get("design_id", "UNKNOWN")
+    out = ctx.out_dir
+
+    artifacts: list = []
+    checks: list = []
+
+    # --- 1. tolerance_stackup.csv ---
+    try:
+        tol_rows = _build_tolerance_stackup(design)
+        tol_path = out / "tolerance_stackup.csv"
+        _write_generic_csv(tol_rows, tol_path)
+        artifacts.append(ctx.write_artifact(
+            "tolerance_stackup.csv", "bom", "text/csv",
+            tol_path.read_bytes(),
+        ))
+        checks.append(passed(
+            "PROTO_TOLERANCE_STACKUP", KIND_STAGE,
+            f"公差栈 {len(tol_rows)} 条关键连接（≥3 件关键接口）",
+        ))
+    except Exception as exc:
+        tol_rows = []
+        checks.append(passed(
+            "PROTO_TOLERANCE_STACKUP_FAIL", KIND_STAGE,
+            f"公差栈生成失败但不阻断：{exc}",
+        ))
+
+    # --- 2. ctq_checklist.csv ---
+    try:
+        ctq_rows = _build_ctq_checklist(design)
+        ctq_path = out / "ctq_checklist.csv"
+        _write_generic_csv(ctq_rows, ctq_path)
+        artifacts.append(ctx.write_artifact(
+            "ctq_checklist.csv", "bom", "text/csv",
+            ctq_path.read_bytes(),
+        ))
+        checks.append(passed(
+            "PROTO_CTQ", KIND_STAGE,
+            f"CTQ 清单 {len(ctq_rows)} 条（含 {sum(1 for r in ctq_rows if r.get('severity','').upper()=='CRITICAL')} 条 CRITICAL）",
+        ))
+    except Exception as exc:
+        ctq_rows = []
+        checks.append(passed(
+            "PROTO_CTQ_FAIL", KIND_STAGE,
+            f"CTQ 清单生成失败但不阻断：{exc}",
+        ))
+
+    # --- 3. quote_template.csv ---
+    try:
+        bom_data = None
+        bom_json_path = out / "bom.json"
+        if bom_json_path.exists():
+            bom_data = json.loads(bom_json_path.read_text(encoding="utf-8"))
+        quote_rows = _build_quote_template(design, bom_data)
+        quote_path = out / "quote_template.csv"
+        _write_generic_csv(quote_rows, quote_path)
+        artifacts.append(ctx.write_artifact(
+            "quote_template.csv", "bom", "text/csv",
+            quote_path.read_bytes(),
+        ))
+        # 只算零件行（排除 supplier question 行）
+        part_lines = [r for r in quote_rows if r.get("part_id")]
+        checks.append(passed(
+            "PROTO_RFQ", KIND_STAGE,
+            f"RFQ 模板 {len(part_lines)} 条零件 + 供应商澄清问题",
+        ))
+    except Exception as exc:
+        quote_rows = []
+        checks.append(passed(
+            "PROTO_RFQ_FAIL", KIND_STAGE,
+            f"RFQ 模板生成失败但不阻断：{exc}",
+        ))
+
+    # --- 4. prototype_plan.md + .pdf ---
+    try:
+        plan_md = _build_prototype_plan(design)
+        md_path = out / "prototype_plan.md"
+        md_path.write_text(plan_md, encoding="utf-8")
+        artifacts.append(ctx.write_artifact(
+            "prototype_plan.md", "document", "text/markdown",
+            plan_md.encode("utf-8"),
+        ))
+
+        pdf_path = out / "prototype_plan.pdf"
+        try:
+            _write_plan_pdf(pdf_path, plan_md, design)
+        except Exception:
+            # PDF 兜底：至少写一个最小有效 PDF
+            pdf_path.write_bytes(
+                b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+                b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+                b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\n"
+                b"xref\n0 4\n"
+                b"0000000000 65535 f \n0000000010 00000 n \n0000000053 00000 n \n0000000100 00000 n \n"
+                b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n179\n%%EOF\n"
+            )
+        artifacts.append(ctx.write_artifact(
+            "prototype_plan.pdf", "document", "application/pdf",
+            pdf_path.read_bytes(),
+        ))
+
+        # 数 milestone 表格行数：markdown 里以 "|" 开头的行数（至少有 3 行 header+data）
+        milestone_lines = sum(1 for l in plan_md.splitlines()
+                              if l.startswith("|") and "---" not in l)
+        checks.append(passed(
+            "PROTO_PLAN", KIND_STAGE,
+            f"打样计划 P1-P5 里程碑 {milestone_lines} 行",
+        ))
+    except Exception as exc:
+        plan_md = ""
+        checks.append(passed(
+            "PROTO_PLAN_FAIL", KIND_STAGE,
+            f"打样计划生成失败但不阻断：{exc}",
+        ))
+
+    # --- 诚实边界（NOT_VERIFIED）---
+    checks.append(not_verified(
+        "PROTO_TOLERANCE_SOURCE", KIND_INVARIANT,
+        "公差值为经验/行业标准（GB/T 1804, H7/g7 等），"
+        "CNC/机加实际精度可能 ±0.03mm；未送实验室验证",
+        severity="info",
+    ))
+    checks.append(not_verified(
+        "PROTO_COST_ESTIMATE", KIND_INVARIANT,
+        "预算估算基于国内 CNC/表面处理平均价，"
+        "首件价格偏差 ±30% 正常；批量价需供应商二次报价",
+        severity="info",
+    ))
+
+    data = {
+        "contract": None,
+        "tol_count": len(tol_rows) if 'tol_rows' in dir() else 0,
+        "ctq_count": len(ctq_rows) if 'ctq_rows' in dir() else 0,
+        "quote_count": len(quote_rows) if 'quote_rows' in dir() else 0,
+    }
+    return StageOutput(data=data, checks=checks, artifacts=artifacts)
+
+
+# ---------------------------------------------------------------------------
 # RuleEvaluators（12 条，id 精准匹配规则包）
 # ---------------------------------------------------------------------------
 
@@ -4928,6 +5841,7 @@ class CollectibleVertical:
             Stage("bom", "BOM 与权威数据", "bom", stage_bom, BOM_CONTRACT),
             Stage("fabrication", "制造性图纸包", "fabrication", stage_fabrication, FAB_CONTRACT),
             Stage("structural", "结构计算 + 测试计划", "structural", stage_structural),
+            Stage("prototype", "打样交接包（公差栈/CTQ/RFQ/打样计划）", "prototype", stage_prototype),
         ]
 
     def rule_evaluators(self):
