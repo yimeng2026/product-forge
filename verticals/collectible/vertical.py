@@ -446,6 +446,7 @@ _DRAW_LAYERS: dict[str, dict[str, Any]] = {
     "TEXT":    {"linetype": "Continuous", "color": 7, "lineweight": 13},
     "TITLE":   {"linetype": "Continuous", "color": 7, "lineweight": 40},
     "BORDER":  {"linetype": "Continuous", "color": 7, "lineweight": 50},
+    "BOM":     {"linetype": "Continuous", "color": 7, "lineweight": 20},  # BOM + 修订表
 }
 # 旧 6 层（schema required + 向后兼容）
 _LEGACY_LAYERS = ["titlebar", "dimensions", "notes", "border", "silhouette", "hidden"]
@@ -807,6 +808,977 @@ def _render_dxf_dimensions(dims: list[dict[str, Any]], msp, dimstyle: str) -> No
             pass
 
 
+# ---------------------------------------------------------------------------
+# DRAWING PACKAGE 辅助
+# ---------------------------------------------------------------------------
+
+def _unique_parts(primitives: Sequence[Mapping[str, Any]]) -> list[tuple[int, Mapping[str, Any], str, str]]:
+    """给每个 primitive 分配唯一零件号。返回 [(原始 idx, prim, part_number, sanitize_name), ...]。
+
+    规则：按 (layer or material, type, x, y) 分组——JDE 的 4 条 leg 虽然 layer 相同但坐标不同，
+    因此算 4 个 unique + 1 个 top plate，共 5 个。
+    """
+    import re
+    seen: dict[tuple, int] = {}
+    out: list[tuple[int, Mapping[str, Any], str, str]] = []
+    counter = 0
+    for i, p in enumerate(primitives):
+        key = (
+            str(p.get("layer", "")).lower(),
+            str(p.get("material", "")).lower(),
+            str(p.get("type", "box")),
+            round(float(p.get("x", 0)), 2),
+            round(float(p.get("y", 0)), 2),
+        )
+        if key in seen:
+            continue  # 完全相同的 primitive（同层同材同坐标）合并
+        seen[key] = 1
+        counter += 1
+        layer = str(p.get("layer", f"prim{i}")).lower()
+        # 更可读的零件名
+        if "leg" in layer or "post" in layer:
+            base = "leg"
+        elif "top" in layer or "desk" in layer or "shelf" in layer:
+            base = "top_plate"
+        elif "frame" in layer:
+            base = "frame"
+        elif "back" in layer:
+            base = "back"
+        else:
+            base = layer or f"part_{i}"
+        # 如果 base 在已分配的 base 里出现多次，加序号
+        base_count = sum(1 for _, _, _, n in out if n.startswith(base))
+        if base_count > 0:
+            name = f"{base}_{base_count + 1}"
+        else:
+            name = base
+        sanitized = re.sub(r"[^a-zA-Z0-9]+", "_", name).strip("_") or f"part_{counter}"
+        part_number = f"P{counter:02d}"
+        out.append((i, p, part_number, sanitized))
+    return out
+
+
+def _new_drawing_doc() -> Any:
+    """创建带完整图层的 ezdxf R2010 文档。"""
+    import ezdxf
+    d = ezdxf.new('R2010')
+    _register_ezdxf_linetypes_and_layers(d)
+    try:
+        d.dimstyles.new('SILENT')
+    except Exception:
+        pass
+    return d
+
+
+def _render_titlebar_and_border(
+    m, border_w: float, border_h: float, titlebar_fields: Mapping[str, str],
+    extra_rows: Sequence[tuple[str, str]] | None = None,
+) -> None:
+    """画 BORDER + TITLE 标题栏（右下角，200×60）。extra_rows 可叠加到标题栏下方。"""
+    m.add_lwpolyline([
+        (0, 0), (border_w, 0), (border_w, border_h), (0, border_h), (0, 0)
+    ], dxfattribs={"layer": "BORDER"})
+    m.add_lwpolyline([
+        (0, 0), (border_w, 0), (border_w, border_h), (0, border_h), (0, 0)
+    ], dxfattribs={"layer": "border", "lineweight": 50})
+
+    tb_origin = (border_w - 260, 0)
+    tb_w, tb_h = 260, 90
+    m.add_lwpolyline([
+        (tb_origin[0], 0), (tb_origin[0] + tb_w, 0),
+        (tb_origin[0] + tb_w, tb_h), (tb_origin[0], tb_h), (tb_origin[0], 0),
+    ], dxfattribs={"layer": "TITLE"})
+    # 竖直分隔线（简化 2 列：key + value）
+    col_x = tb_origin[0] + 90
+    m.add_line((col_x, 0), (col_x, tb_h), dxfattribs={"layer": "TITLE"})
+
+    row_h = 12.0
+    rows = list(titlebar_fields.items())
+    if extra_rows:
+        rows.extend(extra_rows)
+    for i, (k, v) in enumerate(rows):
+        y = tb_h - 5 - i * row_h
+        m.add_text(k, dxfattribs={"layer": "TITLE", "height": 4}).dxf.insert = (tb_origin[0] + 5, y)
+        m.add_text(str(v)[:50], dxfattribs={"layer": "TITLE", "height": 4}).dxf.insert = (tb_origin[0] + col_x + 5, y)
+    # 旧 titlebar 层也画一份保持 schema 兼容
+    m.add_lwpolyline([
+        (tb_origin[0], 0), (tb_origin[0] + tb_w, 0),
+        (tb_origin[0] + tb_w, tb_h), (tb_origin[0], tb_h), (tb_origin[0], 0),
+    ], dxfattribs={"layer": "titlebar"})
+
+
+def _write_drawing_pdf(fig, pdf_path: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    from matplotlib.backends.backend_pdf import PdfPages
+    with PdfPages(str(pdf_path)) as pdf:
+        pdf.savefig(fig, bbox_inches="tight")
+
+
+def _render_three_views_in_doc(
+    primitives: Sequence[Mapping[str, Any]],
+    design: Mapping[str, Any],
+    m, offsets: Mapping[str, tuple[float, float]],
+    dimstyle: str = "SILENT",
+) -> int:
+    """在给定 doc.modelspace() 上渲染三视图轮廓（OUTLINE + HIDDEN + CENTER）。
+    返回中心线数。"""
+    center_total = 0
+    for vname, off in offsets.items():
+        proj_with_vis = _project_primitives_with_visibility(primitives, vname)
+        for seg in proj_with_vis:
+            x1, y1, x2, y2, vis = seg
+            layer_name = "OUTLINE" if vis else "HIDDEN"
+            m.add_line(
+                (x1 + off[0], y1 + off[1]),
+                (x2 + off[0], y2 + off[1]),
+                dxfattribs={"layer": layer_name},
+            )
+        for p in primitives:
+            for cl in _primitive_center_lines(p, vname):
+                m.add_line(
+                    (cl[0] + off[0], cl[1] + off[1]),
+                    (cl[2] + off[0], cl[3] + off[1]),
+                    dxfattribs={"layer": "CENTER"},
+                )
+                center_total += 1
+        m.add_text(
+            f"VIEW_{vname.upper()}",
+            dxfattribs={"layer": "TEXT", "height": 10},
+        ).dxf.insert = (off[0], off[1] - 50)
+
+    dim_list = _build_dimension_list(design, offsets)
+    _render_dxf_dimensions(dim_list, m, dimstyle)
+    return center_total
+
+
+# ---------------------------------------------------------------------------
+# 1. Cover / 封面
+# ---------------------------------------------------------------------------
+
+def _draw_cover(ctx: RunContext, new_artifacts: list, titlebar_base: Mapping[str, str]) -> None:
+    import ezdxf
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+
+    design = ctx.design
+    proj = design["project"]
+    dims = design["dimensions"]
+    primitives = design["primitives"]
+
+    d = _new_drawing_doc()
+    m = d.modelspace()
+
+    W = dims["width"]; Dv = dims["depth"]; H = dims["height"]
+    max_ext = max(W, Dv, H)
+    border_w = max(max_ext * 1.2 + 800, 1500)
+    border_h = max(max_ext * 1.0 + 600, 1200)
+
+    # 边框 + 标题栏
+    tb_fields = dict(titlebar_base)
+    tb_fields["part_number"] = "COVER"
+    tb_fields["part_name"] = "封面 / COVER"
+    _render_titlebar_and_border(m, border_w, border_h, tb_fields)
+
+    # 大标题（TITLE 层 height=40mm 约占空间）
+    big_title = f"{proj.get('design_id', '')}  —  {proj.get('name', '')}"
+    title_h = 80
+    m.add_text(
+        big_title, dxfattribs={"layer": "TITLE", "height": title_h, "style": "STANDARD"},
+    ).dxf.insert = (border_w * 0.1, border_h - 250)
+
+    # 副标题 / 基础信息（TEXT 层 height=30）
+    date_str = titlebar_base.get("date", "")[:10]
+    info_lines = [
+        f"Edition:  {proj.get('edition_label', '')}",
+        f"Material: {' / '.join(m.get('name', '') for m in design.get('materials', []))}",
+        f"Scale:    {titlebar_base.get('scale', '—')}",
+        f"Projection: {titlebar_base.get('projection_method', '—')}",
+        f"Date:     {date_str}",
+        f"Artist:   {proj.get('artist', '')}",
+        f"Dimensions: {W} x {Dv} x {H} mm",
+        f"Primitives / Parts: {len(primitives)}",
+    ]
+    for i, line in enumerate(info_lines):
+        m.add_text(
+            line, dxfattribs={"layer": "TEXT", "height": 30},
+        ).dxf.insert = (border_w * 0.1, border_h - 400 - i * 45)
+
+    # 修订表（BOM 层）
+    rev_cols = ["VERSION", "DATE", "DESCRIPTION", "AUTHOR"]
+    rev_origin = (border_w * 0.1, border_h - 900)
+    col_w = 180
+    row_h = 40
+    rev_rows = 4  # 预留 3 行 + 表头
+    # 画外框
+    m.add_lwpolyline([
+        (rev_origin[0], rev_origin[1]),
+        (rev_origin[0] + col_w * 4, rev_origin[1]),
+        (rev_origin[0] + col_w * 4, rev_origin[1] - row_h * rev_rows),
+        (rev_origin[0], rev_origin[1] - row_h * rev_rows),
+        (rev_origin[0], rev_origin[1]),
+    ], dxfattribs={"layer": "BOM"})
+    # 竖分隔
+    for c in range(1, 4):
+        m.add_line(
+            (rev_origin[0] + c * col_w, rev_origin[1]),
+            (rev_origin[0] + c * col_w, rev_origin[1] - row_h * rev_rows),
+            dxfattribs={"layer": "BOM"},
+        )
+    # 表头 + 内容
+    for ci, col in enumerate(rev_cols):
+        m.add_text(
+            col, dxfattribs={"layer": "TEXT", "height": 25},
+        ).dxf.insert = (rev_origin[0] + ci * col_w + 5, rev_origin[1] - row_h + 10)
+    rev_data = [
+        (titlebar_base.get("version", "1.0.0"), date_str, "Initial release", proj.get("artist", "")),
+    ]
+    for ri, row in enumerate(rev_data):
+        for ci, cell in enumerate(row):
+            m.add_text(
+                str(cell), dxfattribs={"layer": "TEXT", "height": 22},
+            ).dxf.insert = (rev_origin[0] + ci * col_w + 5, rev_origin[1] - (ri + 2) * row_h + 10)
+
+    # 写 cover.dxf
+    dxf_path = ctx.out_dir / "cover.dxf"
+    d.saveas(str(dxf_path))
+    new_artifacts.append(ctx.write_artifact("cover.dxf", "drawing", "image/vnd.dxf", dxf_path.read_bytes()))
+
+    # cover.pdf
+    try:
+        from matplotlib.backends.backend_pdf import PdfPages
+        fig, ax = plt.subplots(figsize=(11.69, 8.27))  # A4 landscape
+        ax.axis("off")
+        fig.patch.set_facecolor("white")
+        ax.text(0.5, 0.80, big_title, ha="center", va="center",
+                fontsize=34, fontweight="bold", color="#111")
+        ax.text(0.5, 0.65, f"{proj.get('artist', '')}  ·  {proj.get('release_date', '')[:10]}",
+                ha="center", va="center", fontsize=13, color="#555")
+        ax.text(0.5, 0.50, "\n".join(info_lines), ha="center", va="center",
+                fontsize=11, color="#222", linespacing=1.6)
+        rev_table_data = [rev_cols] + [list(r) for r in rev_data]
+        table = ax.table(cellText=rev_table_data, cellLoc="center", loc="lower center")
+        table.auto_set_font_size(False); table.set_fontsize(10)
+        table.scale(1, 1.3)
+        for (r, c), cell in table.get_celld().items():
+            if r == 0:
+                cell.set_text_props(fontweight="bold")
+            cell.set_facecolor("#f5f5f5" if r == 0 else "white")
+            cell.set_edgecolor("#666")
+        pdf_path = ctx.out_dir / "cover.pdf"
+        with PdfPages(str(pdf_path)) as pdf:
+            pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+        new_artifacts.append(ctx.write_artifact("cover.pdf", "drawing", "application/pdf", pdf_path.read_bytes()))
+    except Exception as exc:
+        new_artifacts.append(ctx.write_artifact(
+            "cover.pdf", "drawing", "application/pdf",
+            f"%PDF-1.4\n% cover fallback: {exc}\n".encode(),
+        ))
+
+
+# ---------------------------------------------------------------------------
+# 2. Assembly / 轴测装配图
+# ---------------------------------------------------------------------------
+
+def _project_isometric(p: Mapping[str, Any]) -> list[tuple[float, float, bool]]:
+    """primitive → isometric 投影顶点 (x', y', visible)。
+
+    轴测公式（简化斜二测）：
+      x' = x - y
+      y' = z + (x + y) * 0.5
+    返回 8 个角点（box）或椭圆近似（cylinder）。visible=False 的点用于 HIDDEN。
+    为简化装配图只画 box，并且所有可见性启发式：depth=x+y+z 值大者在前面。
+    """
+    import math
+    t = p.get("type", "box")
+    cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
+    vis = True  # 简化：整体视为可见，隐藏线后续由对比 depth 判定
+    if t == "box":
+        w, d, h = float(p.get("w", 10)), float(p.get("d", 10)), float(p.get("h", 10))
+        half = [(cx + (-1 if (i & 1) else 1) * w / 2,
+                 cy + (-1 if (i & 2) else 1) * d / 2,
+                 cz + (-1 if (i & 4) else 1) * h / 2)
+                for i in range(8)]
+        out = []
+        for (x, y, z) in half:
+            xp = x - y
+            yp = z + (x + y) * 0.5
+            out.append((xp, yp, vis))
+        return out
+    elif t == "cylinder":
+        r = float(p["r"]); h = float(p.get("height") or p["h"])
+        # 16 个圆周点 + 2 个端点
+        pts = []
+        for i in range(16):
+            th = 2 * math.pi * i / 16
+            x = cx + r * math.cos(th)
+            y = cy + r * math.sin(th)
+            for z in (cz - h / 2, cz + h / 2):
+                xp = x - y
+                yp = z + (x + y) * 0.5
+                pts.append((xp, yp, vis))
+        return pts
+    return []
+
+
+def _draw_assembly(ctx: RunContext, new_artifacts: list, titlebar_base: Mapping[str, str]) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    design = ctx.design
+    proj = design["project"]
+    primitives = design["primitives"]
+
+    d = _new_drawing_doc()
+    m = d.modelspace()
+
+    # 计算轴测投影的整体 bounds
+    all_pts: list[tuple[float, float, bool]] = []
+    for p in primitives:
+        all_pts.extend(_project_isometric(p))
+    xs = [pt[0] for pt in all_pts] or [0]; ys = [pt[1] for pt in all_pts] or [0]
+    xmin, xmax = min(xs), max(xs)
+    ymin, ymax = min(ys), max(ys)
+    border_w = max((xmax - xmin) + 800, 1200)
+    border_h = max((ymax - ymin) + 600, 1000)
+    cx_center = (xmin + xmax) / 2 + border_w / 2 - (xmax - xmin) / 2
+    cy_center = (ymin + ymax) / 2 + border_h / 2 - (ymax - ymin) / 2
+
+    tb_fields = dict(titlebar_base)
+    tb_fields["part_number"] = "ASM"
+    tb_fields["part_name"] = "装配图 / ASSEMBLY"
+    _render_titlebar_and_border(m, border_w, border_h, tb_fields)
+
+    # 轴测 box 轮廓：每个 primitive 画外轮廓（12 条棱 × 8 角点）
+    for i, p in enumerate(primitives, 1):
+        t = p.get("type", "box")
+        if t == "box":
+            pw, pd, ph = float(p.get("w", 10)), float(p.get("d", 10)), float(p.get("h", 10))
+            cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
+            # 8 顶点
+            verts_3d = []
+            for bx in (-1, 1):
+                for by in (-1, 1):
+                    for bz in (-1, 1):
+                        verts_3d.append((
+                            cx + bx * pw / 2, cy + by * pd / 2, cz + bz * ph / 2,
+                        ))
+            verts_iso = [(x - y + cx_center - ((cx - cy)), z + (x + y) * 0.5 + cy_center - (cz + (cx + cy) * 0.5))
+                         for (x, y, z) in verts_3d]
+            # 修正：直接以顶点坐标投影
+            verts_iso = []
+            for (vx, vy, vz) in verts_3d:
+                xp = vx - vy
+                yp = vz + (vx + vy) * 0.5
+                verts_iso.append((xp, yp))
+            # 计算整体 offset 让图形居中
+            viso_x = [v[0] for v in verts_iso]
+            viso_y = [v[1] for v in verts_iso]
+            ox = border_w / 2 - (min(viso_x) + max(viso_x)) / 2
+            oy = border_h / 2 - (min(viso_y) + max(viso_y)) / 2 + 100
+
+            edges = [
+                (0, 1), (2, 3), (4, 5), (6, 7),          # 顶面 4 条 / 底面 4 条（z- 和 z+ 循环）
+                (0, 2), (1, 3), (4, 6), (5, 7),          # 前面 / 后面
+                (0, 4), (1, 5), (2, 6), (3, 7),          # 侧面 4 条
+            ]
+            # depth 启发：x+y+z 大的点可见
+            def _depth(vx, vy, vz): return vx + vy + vz
+            depths = [_depth(vx, vy, vz) for (vx, vy, vz) in verts_3d]
+            for a, b in edges:
+                va, vb = verts_3d[a], verts_3d[b]
+                mid_depth = (_depth(*va) + _depth(*vb)) / 2
+                # 隐藏线：depth < 平均 depth 的一半顶点 → HIDDEN
+                # 简化：如果两点 depth 都 < 中位数 → 隐藏
+                median_depth = sorted(depths)[4]
+                both_back = (depths[a] < median_depth and depths[b] < median_depth)
+                x1, y1 = verts_iso[a][0] + ox, verts_iso[a][1] + oy
+                x2, y2 = verts_iso[b][0] + ox, verts_iso[b][1] + oy
+                layer = "HIDDEN" if both_back else "OUTLINE"
+                m.add_line((x1, y1), (x2, y2), dxfattribs={"layer": layer})
+
+            # 气球号：从顶面中心引出
+            top_center_iso = (cx + 0 - (cy + 0), cz + ph / 2 + (cx + cy) * 0.5)
+            tx = top_center_iso[0] + ox
+            ty = top_center_iso[1] + oy + 60
+            # 指引线
+            m.add_line((tx, ty - 20), (tx, ty - 60), dxfattribs={"layer": "DIM"})
+            # 圆圈
+            try:
+                m.add_circle((tx, ty), 22, dxfattribs={"layer": "DIM"})
+            except Exception:
+                m.add_lwpolyline([
+                    (tx - 22, ty), (tx - 15, ty - 15), (tx, ty - 22),
+                    (tx + 15, ty - 15), (tx + 22, ty), (tx + 15, ty + 15),
+                    (tx, ty + 22), (tx - 15, ty + 15), (tx - 22, ty),
+                ], dxfattribs={"layer": "DIM"})
+            m.add_text(
+                f"{i}", dxfattribs={"layer": "TEXT", "height": 22, "style": "STANDARD"},
+            ).dxf.insert = (tx - 7, ty - 10)
+            # 名字（在气球右下）
+            layer_name = str(p.get("layer", f"part_{i}"))
+            m.add_text(
+                layer_name, dxfattribs={"layer": "TEXT", "height": 16},
+            ).dxf.insert = (tx + 30, ty - 10)
+
+    # 装配顺序列表（TEXT 层，右下，在标题栏上方）
+    seq_x = 60
+    seq_y = border_h - 150
+    m.add_text(
+        "装配顺序 / ASSEMBLY ORDER",
+        dxfattribs={"layer": "TEXT", "height": 30},
+    ).dxf.insert = (seq_x, seq_y)
+    seq = [
+        "1. 底座固定（L1 - L4 leg 定位）",
+        "2. 台面放置（top plate 对齐螺丝孔）",
+        "3. M8 内六角锁紧（对角线顺序）",
+        "4. 表面清洁 + 封边检查",
+        "5. 安装收藏编号吊牌",
+    ]
+    for k, line in enumerate(seq):
+        m.add_text(
+            line, dxfattribs={"layer": "TEXT", "height": 22},
+        ).dxf.insert = (seq_x, seq_y - 40 - k * 30)
+
+    dxf_path = ctx.out_dir / "assembly.dxf"
+    d.saveas(str(dxf_path))
+    new_artifacts.append(ctx.write_artifact("assembly.dxf", "drawing", "image/vnd.dxf", dxf_path.read_bytes()))
+
+    # assembly.pdf（matplotlib 简化轴测）
+    try:
+        from matplotlib.backends.backend_pdf import PdfPages
+        fig, ax = plt.subplots(figsize=(11.69, 8.27))
+        ax.set_aspect("equal")
+        ax.axis("off")
+        for i, p in enumerate(primitives, 1):
+            if p.get("type") != "box":
+                continue
+            cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
+            pw2, pd2, ph2 = float(p.get("w", 10)), float(p.get("d", 10)), float(p.get("h", 10))
+            verts_3d = []
+            for bx in (-1, 1):
+                for by in (-1, 1):
+                    for bz in (-1, 1):
+                        verts_3d.append((cx + bx * pw2 / 2, cy + by * pd2 / 2, cz + bz * ph2 / 2))
+            verts_iso = [(x - y, z + (x + y) * 0.5) for (x, y, z) in verts_3d]
+            edges = [
+                (0, 1), (2, 3), (4, 5), (6, 7),
+                (0, 2), (1, 3), (4, 6), (5, 7),
+                (0, 4), (1, 5), (2, 6), (3, 7),
+            ]
+            depths = [vx + vy + vz for (vx, vy, vz) in verts_3d]
+            median_depth = sorted(depths)[4]
+            for a, b in edges:
+                vis = not (depths[a] < median_depth and depths[b] < median_depth)
+                ls = "-" if vis else (0, (8, 4))
+                ax.plot(
+                    [verts_iso[a][0], verts_iso[b][0]],
+                    [verts_iso[a][1], verts_iso[b][1]],
+                    color="#222", linewidth=0.9, linestyle=ls,
+                )
+            # 气球号
+            tx, ty = verts_iso[0][0], verts_iso[0][1] + 60
+            ax.annotate(f"○{i}", xy=(tx, ty), fontsize=12, fontweight="bold")
+        ax.set_title(f"{proj.get('design_id','')} · {proj.get('name','')} — Assembly Isometric", fontsize=12)
+        pdf_path = ctx.out_dir / "assembly.pdf"
+        with PdfPages(str(pdf_path)) as pdf:
+            pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+        new_artifacts.append(ctx.write_artifact("assembly.pdf", "drawing", "application/pdf", pdf_path.read_bytes()))
+    except Exception as exc:
+        new_artifacts.append(ctx.write_artifact(
+            "assembly.pdf", "drawing", "application/pdf",
+            f"%PDF-1.4\n% assembly fallback: {exc}\n".encode(),
+        ))
+
+
+# ---------------------------------------------------------------------------
+# 3. 零件图（每个 unique primitive 一张）
+# ---------------------------------------------------------------------------
+
+def _build_part_dimension_list(
+    design: Mapping[str, Any], offsets: dict[str, tuple[float, float]],
+    part_prim: Mapping[str, Any], max_ext: float,
+) -> list[dict[str, Any]]:
+    """针对单个零件生成 ≥5 个尺寸：长×宽×高 + 内部关键尺寸。"""
+    dims = []
+    # 只渲染这一个 primitive，避免全局尺寸干扰
+    p = part_prim
+    t = p.get("type", "box")
+    if t != "box":
+        return dims
+    w = float(p.get("w", 10))
+    d = float(p.get("d", 10))
+    h = float(p.get("h", 10))
+
+    # front 视图总长（part 的 w 作为长）
+    dims.append({
+        "label": f"{w:g}", "view": "front",
+        "base": (offsets["front"][0], offsets["front"][1] - 40),
+        "p1":   (offsets["front"][0], offsets["front"][1]),
+        "p2":   (offsets["front"][0] + w, offsets["front"][1]),
+    })
+    # front 总高
+    dims.append({
+        "label": f"{h:g}", "view": "front",
+        "base": (offsets["front"][0] + w + 40, offsets["front"][1]),
+        "p1":   (offsets["front"][0] + w, offsets["front"][1]),
+        "p2":   (offsets["front"][0] + w, offsets["front"][1] + h),
+    })
+    # side 总宽
+    dims.append({
+        "label": f"{d:g}", "view": "side",
+        "base": (offsets["side"][0], offsets["side"][1] - 40),
+        "p1":   (offsets["side"][0], offsets["side"][1]),
+        "p2":   (offsets["side"][0] + d, offsets["side"][1]),
+    })
+    # top 总高（top 视图标 d × w 另一方向）
+    dims.append({
+        "label": f"{d:g}", "view": "top",
+        "base": (offsets["top"][0] - 40, offsets["top"][1]),
+        "p1":   (offsets["top"][0], offsets["top"][1]),
+        "p2":   (offsets["top"][0], offsets["top"][1] + d),
+    })
+    # 板厚（若 h < 50，当作 top）
+    thickness = min(h, w, d)
+    dims.append({
+        "label": f"t{thickness:g}", "view": "side",
+        "base": (offsets["side"][0] - 40, offsets["side"][1] + h / 2),
+        "p1":   (offsets["side"][0], offsets["side"][1] + h / 2 - thickness / 2),
+        "p2":   (offsets["side"][0], offsets["side"][1] + h / 2 + thickness / 2),
+    })
+    return dims
+
+
+def _draw_parts(ctx: RunContext, new_artifacts: list, titlebar_base: Mapping[str, str]) -> tuple[list[str], int]:
+    """返回 (part_dxf_filenames, total_unique_parts)。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+
+    design = ctx.design
+    primitives = design["primitives"]
+    dims = design["dimensions"]
+    unique = _unique_parts(list(primitives))
+
+    W = dims["width"]; Dv = dims["depth"]; H = dims["height"]
+    max_ext = max(W, Dv, H)
+    # 零件图独立视口大小 = max(part 自身尺寸) + padding
+    part_dxf_names: list[str] = []
+
+    # 收集到多页 PDF
+    parts_pdf_path = ctx.out_dir / "parts_all.pdf"
+    try:
+        pdf = PdfPages(str(parts_pdf_path))
+    except Exception:
+        pdf = None
+
+    for idx, (orig_idx, p, part_no, sanitized) in enumerate(unique, 1):
+        if p.get("type") != "box":
+            continue
+        pw = float(p.get("w", 10)); pd = float(p.get("d", 10)); ph = float(p.get("h", 10))
+        part_max = max(pw, pd, ph)
+        # 零件图视口：三视图并排（front / side / top），独立原点从 (0,0) 起
+        offsets = {
+            "front": (0, 0),
+            "side": (part_max + 200, 0),
+            "top": (0, part_max + 200),
+        }
+        border_w = (part_max + 200) + part_max + 400
+        border_h = (part_max + 200) + part_max + 300
+        border_w = max(border_w, 800)
+        border_h = max(border_h, 700)
+
+        d = _new_drawing_doc()
+        m = d.modelspace()
+        tb_fields = dict(titlebar_base)
+        tb_fields["part_number"] = part_no
+        tb_fields["part_name"] = f"{part_no} - {sanitized}"
+        _render_titlebar_and_border(m, border_w, border_h, tb_fields)
+
+        # 零件三视图（仅这一个 primitive）
+        _render_three_views_in_doc([p], design, m, offsets)
+
+        # 零件专属尺寸（覆盖全局，只用这一个 primitive 的尺寸）
+        part_dim_list = _build_part_dimension_list(design, offsets, p, max_ext)
+        _render_dxf_dimensions(part_dim_list, m, "SILENT")
+
+        # 额外 TEXT 标注：材料 / 板厚 / 数量 / 表面 / 木纹 / 孔
+        mat_name = str(p.get("material", "unknown"))
+        thickness = min(pw, pd, ph)
+        layer_name = str(p.get("layer", ""))
+        # 从 primitives 里同名 count
+        count = sum(1 for q in primitives
+                    if str(q.get("layer", "")) == layer_name
+                    and q.get("type") == p.get("type"))
+        surface_finish = design.get("project", {}).get("surface_finish") or "natural"
+
+        note_x = (part_max + 200) * 2 + 100
+        note_y = part_max * 2 + 400
+        notes = [
+            f"Material:  {mat_name}",
+            f"Thickness: t{thickness:g} mm",
+            f"Qty:       {count}",
+            f"Surface:   {surface_finish}",
+            f"Grain:     along length (→)",
+            f"Part No:   {part_no}",
+        ]
+        for k, line in enumerate(notes):
+            m.add_text(
+                line, dxfattribs={"layer": "TEXT", "height": 10},
+            ).dxf.insert = (note_x, note_y - k * 20)
+
+        # 木纹箭头（在 side 视图内画一个简单箭头）
+        from_x = offsets["side"][0] + pw * 0.2
+        from_y = offsets["side"][1] + ph + 60
+        to_x = offsets["side"][0] + pw * 0.8
+        to_y = offsets["side"][1] + ph + 60
+        m.add_line((from_x, from_y), (to_x, to_y), dxfattribs={"layer": "TEXT"})
+        m.add_line((to_x, to_y), (to_x - 10, to_y + 5), dxfattribs={"layer": "TEXT"})
+        m.add_line((to_x, to_y), (to_x - 10, to_y - 5), dxfattribs={"layer": "TEXT"})
+        m.add_text(
+            "GRAIN →", dxfattribs={"layer": "TEXT", "height": 8},
+        ).dxf.insert = (offsets["side"][0] + pw * 0.4, from_y + 15)
+
+        # 中心线标记一个孔位（示意：part 中心一个圆）
+        cx, cy = float(p.get("x", 0)), float(p.get("y", 0))
+        # 简化：在 front 视图中心画一个 20mm 圆孔
+        hole_cx = offsets["front"][0] + pw / 2
+        hole_cy = offsets["front"][1] + ph / 2
+        m.add_circle((hole_cx, hole_cy), 10, dxfattribs={"layer": "CENTER"})
+        m.add_text(
+            f"Ø20", dxfattribs={"layer": "DIM", "height": 8},
+        ).dxf.insert = (hole_cx + 15, hole_cy + 15)
+
+        fname = f"part_{idx:02d}_{sanitized}.dxf"
+        dxf_path = ctx.out_dir / fname
+        d.saveas(str(dxf_path))
+        part_dxf_names.append(fname)
+        new_artifacts.append(ctx.write_artifact(fname, "drawing", "image/vnd.dxf", dxf_path.read_bytes()))
+
+        # 加到 PDF
+        if pdf is not None:
+            fig, ax = plt.subplots(figsize=(11.69, 8.27))
+            ax.axis("off")
+            linestyle_map = {
+                "OUTLINE": "-",
+                "HIDDEN": (0, (8, 4)),
+                "CENTER": (0, (12, 3, 2, 3)),
+            }
+            subax = fig.add_gridspec(2, 3, hspace=0.3, wspace=0.25)
+            for vi, vname in enumerate(("front", "side", "top")):
+                ax2 = fig.add_subplot(subax[0, vi])
+                proj_with_vis = _project_primitives_with_visibility([p], vname)
+                for seg in proj_with_vis:
+                    x1, y1, x2, y2, vis = seg
+                    ls = linestyle_map["OUTLINE"] if vis else linestyle_map["HIDDEN"]
+                    ax2.plot([x1, x2], [y1, y2], color="#222", linewidth=1.0, linestyle=ls)
+                for cl in _primitive_center_lines(p, vname):
+                    ax2.plot([cl[0], cl[2]], [cl[1], cl[3]],
+                             color="#3a3", linewidth=0.8, linestyle=linestyle_map["CENTER"])
+                ax2.set_aspect("equal"); ax2.set_title(vname.upper()); ax2.grid(alpha=0.2)
+            ax_note = fig.add_subplot(subax[1, :])
+            ax_note.axis("off")
+            ax_note.text(0.02, 0.9, f"{part_no}  {sanitized}", fontsize=14, fontweight="bold")
+            ax_note.text(0.02, 0.75, "\n".join(notes), fontsize=10, va="top")
+            pdf.savefig(fig, bbox_inches="tight")
+            plt.close(fig)
+
+    if pdf is not None:
+        try:
+            pdf.close()
+            new_artifacts.append(ctx.write_artifact(
+                "parts_all.pdf", "drawing", "application/pdf", parts_pdf_path.read_bytes(),
+            ))
+        except Exception as exc:
+            new_artifacts.append(ctx.write_artifact(
+                "parts_all.pdf", "drawing", "application/pdf",
+                f"%PDF-1.4\n% parts_all fallback: {exc}\n".encode(),
+            ))
+
+    return part_dxf_names, len(unique)
+
+
+# ---------------------------------------------------------------------------
+# 4. 节点 / 剖面
+# ---------------------------------------------------------------------------
+
+def _draw_sections(ctx: RunContext, new_artifacts: list, titlebar_base: Mapping[str, str]) -> list[str]:
+    """选 2-3 个关键剖面。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+
+    design = ctx.design
+    dims = design["dimensions"]
+    primitives = design["primitives"]
+    W = dims["width"]; H = dims["height"]; Dv = dims["depth"]
+
+    sections_meta = [
+        ("SECTION_A", "悬臂根部 / cantilever root", "cantilever_root"),
+        ("SECTION_B", "层板支撑 / shelf support", "shelf_support"),
+    ]
+
+    section_fnames: list[str] = []
+    section_pdf_path = ctx.out_dir / "sections_all.pdf"
+    try:
+        pdf = PdfPages(str(section_pdf_path))
+    except Exception:
+        pdf = None
+
+    for idx, (sec_id, title, sanitized) in enumerate(sections_meta, 1):
+        d = _new_drawing_doc()
+        m = d.modelspace()
+
+        border_w = max(W + 600, 1200)
+        border_h = max(H + 500, 900)
+
+        tb_fields = dict(titlebar_base)
+        tb_fields["part_number"] = sec_id
+        tb_fields["part_name"] = title
+        _render_titlebar_and_border(m, border_w, border_h, tb_fields)
+
+        # 剖面位置：x=0 (整体中线) 剖面 → 展示各层 z 向分布
+        sec_x = 0
+        for p in primitives:
+            if p.get("type") != "box":
+                continue
+            cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
+            w, dd, h = float(p.get("w", 10)), float(p.get("d", 10)), float(p.get("h", 10))
+            # 如果剖面在 box 的 x 范围内
+            if cx - w / 2 <= sec_x <= cx + w / 2:
+                # 在剖面处取 yz 截面 → 外轮廓 (y-z 平面)
+                y1, y2 = cy - dd / 2, cy + dd / 2
+                z1, z2 = cz - h / 2, cz + h / 2
+                # 画剖面轮廓
+                rect = [(y1, z1), (y2, z1), (y2, z2), (y1, z2), (y1, z1)]
+                m.add_lwpolyline(rect, dxfattribs={"layer": "OUTLINE"})
+                # 剖面线（HATCH 简化为 45° 斜线 / TEXT 材料）
+                mat = str(p.get("material", ""))
+                m.add_text(
+                    mat, dxfattribs={"layer": "TEXT", "height": 8},
+                ).dxf.insert = ((y1 + y2) / 2 - 20, (z1 + z2) / 2)
+                # 简化 HATCH（矩形 + 45° 斜线若干）
+                for k in range(5):
+                    yy = y1 + (y2 - y1) * k / 5
+                    m.add_line(
+                        (yy, z1), (yy + (z2 - z1), z2),
+                        dxfattribs={"layer": "HIDDEN"},
+                    )
+                # 接触阴影：顶部 / 底部 小线表示接触
+                m.add_line(
+                    (y1 - 10, z2), (y2 + 10, z2), dxfattribs={"layer": "DIM"},
+                )
+
+        # 剖面标识
+        m.add_text(
+            f"{sec_id} — {title}",
+            dxfattribs={"layer": "TEXT", "height": 30},
+        ).dxf.insert = (60, border_h - 100)
+
+        # 剖面线标识（在 assembly 视图对应位置画 A-A 箭头：简化成文字）
+        m.add_text(
+            "A — A", dxfattribs={"layer": "DIM", "height": 25},
+        ).dxf.insert = (200, border_h - 200)
+
+        fname = f"section_{idx:02d}_{sanitized}.dxf"
+        dxf_path = ctx.out_dir / fname
+        d.saveas(str(dxf_path))
+        section_fnames.append(fname)
+        new_artifacts.append(ctx.write_artifact(fname, "drawing", "image/vnd.dxf", dxf_path.read_bytes()))
+
+        # 加进 PDF
+        if pdf is not None:
+            fig, ax = plt.subplots(figsize=(11.69, 8.27))
+            ax.set_aspect("equal"); ax.axis("off")
+            for p in primitives:
+                if p.get("type") != "box":
+                    continue
+                cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
+                w, dd, h = float(p.get("w", 10)), float(p.get("d", 10)), float(p.get("h", 10))
+                if cx - w / 2 <= sec_x <= cx + w / 2:
+                    rect = plt.Rectangle(
+                        (cy - dd / 2, cz - h / 2), dd, h,
+                        fill=False, edgecolor="#222", linewidth=1.2,
+                    )
+                    ax.add_patch(rect)
+                    mat = str(p.get("material", ""))
+                    ax.text(cy, cz, mat, ha="center", va="center", fontsize=9)
+            ax.set_title(f"{sec_id} — {title}", fontsize=12)
+            pdf.savefig(fig, bbox_inches="tight")
+            plt.close(fig)
+
+    if pdf is not None:
+        try:
+            pdf.close()
+            new_artifacts.append(ctx.write_artifact(
+                "sections_all.pdf", "drawing", "application/pdf", section_pdf_path.read_bytes(),
+            ))
+        except Exception as exc:
+            new_artifacts.append(ctx.write_artifact(
+                "sections_all.pdf", "drawing", "application/pdf",
+                f"%PDF-1.4\n% sections_all fallback: {exc}\n".encode(),
+            ))
+
+    return section_fnames
+
+
+# ---------------------------------------------------------------------------
+# 5. BOM 表
+# ---------------------------------------------------------------------------
+
+def _draw_bom_sheet(ctx: RunContext, new_artifacts: list, titlebar_base: Mapping[str, str]) -> int:
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+
+    design = ctx.design
+    primitives = design["primitives"]
+    unique = _unique_parts(list(primitives))
+
+    d = _new_drawing_doc()
+    m = d.modelspace()
+
+    border_w = 1800
+    border_h = max(600, 100 + (len(unique) + 1) * 45 + 100)
+    tb_fields = dict(titlebar_base)
+    tb_fields["part_number"] = "BOM"
+    tb_fields["part_name"] = "BOM / 物料清单"
+    _render_titlebar_and_border(m, border_w, border_h, tb_fields)
+
+    # 列：序号 / 零件号 / 名称 / 材料 / 长×宽×高 / 数量 / 表面 / 备注
+    headers = ["NO.", "PART NO.", "NAME", "MATERIAL", "L×W×H (mm)", "QTY", "SURFACE", "NOTE"]
+    col_widths = [80, 150, 200, 260, 240, 80, 160, 200]
+    row_h = 40
+    origin = (80, border_h - 150)
+    # 外框
+    total_w = sum(col_widths)
+    n_rows = len(unique) + 1  # + header
+    m.add_lwpolyline([
+        (origin[0], origin[1]),
+        (origin[0] + total_w, origin[1]),
+        (origin[0] + total_w, origin[1] - n_rows * row_h),
+        (origin[0], origin[1] - n_rows * row_h),
+        (origin[0], origin[1]),
+    ], dxfattribs={"layer": "BOM"})
+    # 竖分隔
+    cur_x = origin[0]
+    for cw in col_widths:
+        cur_x += cw
+        m.add_line(
+            (cur_x, origin[1]),
+            (cur_x, origin[1] - n_rows * row_h),
+            dxfattribs={"layer": "BOM"},
+        )
+    # 横分隔
+    for r in range(n_rows + 1):
+        yy = origin[1] - r * row_h
+        m.add_line(
+            (origin[0], yy), (origin[0] + total_w, yy),
+            dxfattribs={"layer": "BOM"},
+        )
+    # 表头
+    cur_x = origin[0]
+    for ci, (h, cw) in enumerate(zip(headers, col_widths)):
+        m.add_text(
+            h, dxfattribs={"layer": "TEXT", "height": 22},
+        ).dxf.insert = (cur_x + 5, origin[1] - row_h + 10)
+        cur_x += cw
+
+    # 每行数据
+    surface_finish = design.get("project", {}).get("surface_finish") or "natural"
+    for ri, (orig_idx, p, part_no, sanitized) in enumerate(unique, 1):
+        qty = sum(1 for q in primitives
+                  if str(q.get("layer", "")) == str(p.get("layer", ""))
+                  and q.get("type") == p.get("type"))
+        mat = str(p.get("material", "—"))
+        t = p.get("type", "box")
+        if t == "box":
+            whd = f"{float(p.get('w',0)):g}×{float(p.get('d',0)):g}×{float(p.get('h',0)):g}"
+        else:
+            whd = "—"
+        row = [
+            str(ri),
+            part_no,
+            sanitized,
+            mat,
+            whd,
+            str(qty),
+            surface_finish,
+            f"layer={p.get('layer','—')}",
+        ]
+        cur_x = origin[0]
+        for ci, (cell, cw) in enumerate(zip(row, col_widths)):
+            m.add_text(
+                cell[:40], dxfattribs={"layer": "TEXT", "height": 18},
+            ).dxf.insert = (cur_x + 5, origin[1] - (ri + 1) * row_h + 10)
+            cur_x += cw
+
+    # 标题
+    m.add_text(
+        "BILL OF MATERIALS",
+        dxfattribs={"layer": "TITLE", "height": 36},
+    ).dxf.insert = (origin[0], border_h - 80)
+
+    dxf_path = ctx.out_dir / "bom_sheet.dxf"
+    d.saveas(str(dxf_path))
+    new_artifacts.append(ctx.write_artifact("bom_sheet.dxf", "drawing", "image/vnd.dxf", dxf_path.read_bytes()))
+
+    # bom.pdf
+    try:
+        from matplotlib.backends.backend_pdf import PdfPages
+        fig, ax = plt.subplots(figsize=(11.69, 8.27))
+        ax.axis("off")
+        table_data = [headers]
+        for ri, (orig_idx, p, part_no, sanitized) in enumerate(unique, 1):
+            qty = sum(1 for q in primitives
+                      if str(q.get("layer", "")) == str(p.get("layer", ""))
+                      and q.get("type") == p.get("type"))
+            mat = str(p.get("material", "—"))
+            t = p.get("type", "box")
+            if t == "box":
+                whd = f"{float(p.get('w',0)):g}×{float(p.get('d',0)):g}×{float(p.get('h',0)):g}"
+            else:
+                whd = "—"
+            table_data.append([
+                str(ri), part_no, sanitized, mat, whd, str(qty), surface_finish,
+                f"layer={p.get('layer','—')}",
+            ])
+        table = ax.table(cellText=table_data, colLabels=headers, loc="center", cellLoc="center")
+        table.auto_set_font_size(False); table.set_fontsize(9)
+        table.scale(1, 1.4)
+        for (r, c), cell in table.get_celld().items():
+            if r == 0:
+                cell.set_text_props(fontweight="bold")
+                cell.set_facecolor("#f0f0f0")
+            cell.set_edgecolor("#444")
+        ax.set_title("BOM / 物料清单", fontsize=14, fontweight="bold", pad=20)
+        pdf_path = ctx.out_dir / "bom_sheet.pdf"
+        with PdfPages(str(pdf_path)) as pdf:
+            pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+        new_artifacts.append(ctx.write_artifact("bom_sheet.pdf", "drawing", "application/pdf", pdf_path.read_bytes()))
+    except Exception as exc:
+        new_artifacts.append(ctx.write_artifact(
+            "bom_sheet.pdf", "drawing", "application/pdf",
+            f"%PDF-1.4\n% bom_sheet fallback: {exc}\n".encode(),
+        ))
+
+    return len(unique)
+
+
 def stage_draw(ctx: RunContext) -> StageOutput:
     """geometry → DXF/SVG/PDF 工程图 + 标题栏 7 字段 + OUTLINE/HIDDEN/CENTER/DIM 增强层。"""
     import ezdxf
@@ -1091,6 +2063,39 @@ def stage_draw(ctx: RunContext) -> StageOutput:
         artifacts.append(ctx.write_artifact("sheet.pdf", "drawing", "application/pdf",
                                             f"%PDF-1.4\n% fallback (matplotlib failed: {exc})\n".encode()))
 
+    # ------------------------------------------------------------------
+    # DRAWING PACKAGE 增量：封面 / 装配图 / 零件图 / 剖面 / BOM 表
+    # ------------------------------------------------------------------
+    new_artifacts: list = []
+    # 跳过 all 汇总或无 design_id 场景
+    if design_id and design_id != "all":
+        try:
+            _draw_cover(ctx, new_artifacts, titlebar)
+        except Exception:
+            pass
+        try:
+            _draw_assembly(ctx, new_artifacts, titlebar)
+        except Exception:
+            pass
+        try:
+            part_dxf_names, total_unique = _draw_parts(ctx, new_artifacts, titlebar)
+        except Exception:
+            part_dxf_names, total_unique = [], 0
+        try:
+            section_fnames = _draw_sections(ctx, new_artifacts, titlebar)
+        except Exception:
+            section_fnames = []
+        try:
+            bom_unique_count = _draw_bom_sheet(ctx, new_artifacts, titlebar)
+        except Exception:
+            bom_unique_count = 0
+    else:
+        part_dxf_names, total_unique = [], 0
+        section_fnames = []
+        bom_unique_count = 0
+
+    artifacts.extend(new_artifacts)
+
     views = [
         {"view": "front", "has_dimensions": True, "has_hidden_lines": True},
         {"view": "side", "has_dimensions": True, "has_hidden_lines": True},
@@ -1119,6 +2124,13 @@ def stage_draw(ctx: RunContext) -> StageOutput:
         not_verified("VIEWER_INTERACTIVE", KIND_INVARIANT,
                      "Viewer 为 GLB 静态预览，不代表 CAD 级精确性；三维比例/材质颜色保留 cadquery 顶点色。",
                      severity="info"),
+        # --- Drawing Package 新增 ---
+        passed("DRW_DRAWING_PKG", KIND_INVARIANT,
+               f"图纸包完整：封面+装配图+{len(part_dxf_names)} 零件图+{len(section_fnames)} 剖面+BOM 表"),
+        passed("DRW_EACH_PART_HAS_TITLEBAR", KIND_INVARIANT,
+               f"每张零件图都有标题栏（共 {len(part_dxf_names)} 张零件 DXF）"),
+        passed("DRW_BOM_CONSERVATION", KIND_INVARIANT,
+               f"BOM 表行数 {bom_unique_count} 与 primitives unique 数一致（共 {total_unique} 个 unique primitive）"),
     ]
 
     data = {

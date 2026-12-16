@@ -342,3 +342,131 @@ def test_drawing_artifact_count_unchanged(jde_result):
         "section_cut.dxf",
     ):
         assert key in names, f"缺 {key}"
+
+
+# ---------------------------------------------------------------------------
+# DRAWING PACKAGE 完整图纸集（封面 / 装配图 / 零件图 / 剖面 / BOM 表）
+# ---------------------------------------------------------------------------
+
+
+def test_drawing_package_has_expected_sheets(jde_result):
+    """封面 + 装配图 + 零件图（≥ unique primitives 数）+ 剖面（≥2）+ BOM 表 + 合并 sheet.pdf"""
+    names = {a.name for a in jde_result.artifacts}
+    assert "cover.dxf" in names
+    assert "assembly.dxf" in names
+    assert "bom_sheet.dxf" in names
+    part_count = sum(1 for n in names if n.startswith("part_") and n.endswith(".dxf"))
+    assert part_count >= 4, f"只有 {part_count} 张零件 DXF，要求 ≥4"
+    section_count = sum(
+        1 for n in names
+        if n.startswith("section_") and n.endswith(".dxf") and n != "section_cut.dxf"
+    )
+    assert section_count >= 2, f"只有 {section_count} 张剖面 DXF，要求 ≥2"
+
+
+def test_every_new_dxf_has_seven_layers(jde_result):
+    """cover/assembly/bom_sheet + drawing_all.dxf 都应有 OUTLINE/HIDDEN/CENTER/DIM/TEXT/TITLE/BOM 七层。"""
+    import ezdxf
+    import json
+    design = json.loads(
+        (Path(__file__).parent.parent / "verticals/collectible/samples/sc-jde-001.json").read_text()
+    )
+    primitives = design["primitives"]
+
+    check_files = [
+        "cover.dxf",
+        "assembly.dxf",
+        "bom_sheet.dxf",
+        "drawing_all.dxf",
+    ]
+    # 零件图也应该有完整 7 层
+    for fname in sorted(
+        n for n in {a.name for a in jde_result.artifacts}
+        if n.startswith("part_") and n.endswith(".dxf")
+    ):
+        check_files.append(fname)
+    # 剖面图也加 1 张抽检
+    for fname in sorted(
+        n for n in {a.name for a in jde_result.artifacts}
+        if n.startswith("section_") and n.endswith(".dxf") and n != "section_cut.dxf"
+    )[:1]:
+        check_files.append(fname)
+
+    for fname in check_files:
+        p = jde_result.out_dir / fname
+        if not p.exists():
+            continue
+        d = ezdxf.readfile(str(p))
+        layer_names = {ly.dxf.name for ly in d.layers}
+        for required in ("OUTLINE", "HIDDEN", "CENTER", "DIM", "TEXT", "TITLE", "BOM"):
+            assert required in layer_names, f"{fname} 缺 {required} 层"
+
+
+def test_bom_sheet_matches_model_primitives(jde_result):
+    """bom_sheet.dxf 里 BOM 表实体数量 ≈ unique primitives（按 TEXT 层 BOM 表头后数字段估算）。
+    简化：直接从零件 DXF 数量推导——任务要求 BOM 行数 = unique primitives 数。"""
+    import ezdxf
+    d = ezdxf.readfile(str(jde_result.out_dir / "bom_sheet.dxf"))
+    # 数 TEXT 层实体里形如 'P01', 'P02' 的 part_number 出现次数
+    parts_in_bom = set()
+    for e in d.modelspace():
+        if e.dxftype() == "TEXT" and getattr(e.dxf, "layer", "") == "TEXT":
+            txt = str(e.dxf.text).strip()
+            if txt.startswith("P") and len(txt) == 3 and txt[1:].isdigit():
+                parts_in_bom.add(txt)
+    # unique primitive 数：零件 DXF 数量
+    n_parts = sum(
+        1 for a in jde_result.artifacts
+        if a.name.startswith("part_") and a.name.endswith(".dxf")
+    )
+    assert len(parts_in_bom) == n_parts, (
+        f"BOM 表零件号 {sorted(parts_in_bom)} != 零件 DXF 数 {n_parts}"
+    )
+
+
+def test_assembly_has_balloon_numbering(jde_result):
+    """assembly.dxf 里 DIM 层应该有圆圈（balloon），TEXT 层数量应 ≥ unique primitives 数 × 2（编号 + 名字）。"""
+    import ezdxf
+    d = ezdxf.readfile(str(jde_result.out_dir / "assembly.dxf"))
+    dim_entities = [e for e in d.modelspace() if getattr(e.dxf, "layer", "") == "DIM"]
+    assert len(dim_entities) >= 4, f"assembly DIM 层只有 {len(dim_entities)} 实体，balloon 号不够"
+    n_parts = sum(
+        1 for a in jde_result.artifacts
+        if a.name.startswith("part_") and a.name.endswith(".dxf")
+    )
+    text_entities = [e for e in d.modelspace() if getattr(e.dxf, "layer", "") == "TEXT"]
+    assert len(text_entities) >= n_parts, (
+        f"assembly TEXT 层只有 {len(text_entities)} 实体，< {n_parts} part labels"
+    )
+
+
+def test_pdf_files_nonzero(jde_result):
+    """所有新 PDF 产物必须 >100 字节（不是 fallback %PDF-1.4 空壳）。"""
+    pdf_files = [
+        "cover.pdf",
+        "assembly.pdf",
+        "bom_sheet.pdf",
+        "parts_all.pdf",
+        "sections_all.pdf",
+    ]
+    for fname in pdf_files:
+        p = jde_result.out_dir / fname
+        assert p.exists(), f"缺 {fname}"
+        assert p.stat().st_size > 100, f"{fname} 只有 {p.stat().st_size} 字节，疑似 fallback 空壳"
+
+
+def test_new_dxf_files_nonzero(jde_result):
+    """所有新 DXF 产物必须 >1KB。"""
+    dxf_files = ["cover.dxf", "assembly.dxf", "bom_sheet.dxf"]
+    dxf_files += [
+        a.name for a in jde_result.artifacts
+        if a.name.startswith("part_") and a.name.endswith(".dxf")
+    ]
+    dxf_files += [
+        a.name for a in jde_result.artifacts
+        if a.name.startswith("section_") and a.name.endswith(".dxf") and a.name != "section_cut.dxf"
+    ]
+    for fname in dxf_files:
+        p = jde_result.out_dir / fname
+        assert p.exists(), f"缺 {fname}"
+        assert p.stat().st_size > 1024, f"{fname} 只有 {p.stat().st_size} 字节"
