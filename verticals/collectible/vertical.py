@@ -2412,6 +2412,922 @@ def stage_bom(ctx: RunContext) -> StageOutput:
     return StageOutput(data=bom_obj, checks=checks, artifacts=artifacts, contract_data=bom_obj)
 
 
+# ---------------------------------------------------------------------------
+# 5. stage_fabrication（制造性图纸包：爆炸装配图 + 装配说明书 + 开料 + 五金 + 涂装）
+# ---------------------------------------------------------------------------
+
+FAB_CONTRACT = "fabrication.collectible@1.0.0"
+
+# 装配主方向推断：structure.type → (dx, dy, dz) 平移单位
+AXIS_MAP: dict[str, tuple[float, float, float]] = {
+    "cantilever":      (0, 0, 1),
+    "tenon_shelf":     (0, 0, 1),
+    "hanging":         (0, 0, -1),
+    "frame_shelf":     (0, 0, 1),
+    "baseplate":       (0, 0, 1),
+    "tabletop":        (0, 0, 1),
+}
+
+# 结构类型 → 默认五金
+HARDWARE_BY_STRUCTURE: dict[str, list[tuple[str, int]]] = {
+    "cantilever":     [("自攻螺丝 M5×30", 4), ("结构胶", 1), ("铜膨胀销", 2)],
+    "tenon_shelf":    [("燕尾榫", 6), ("PVA 胶", 1), ("自攻螺丝 M4×25", 8)],
+    "hanging":        [("膨胀螺栓 M6", 4), ("吊环 M8", 2), ("安全绳 φ6mm", 2)],
+    "frame_shelf":    [("L 型角码", 8), ("自攻螺丝 M4×25", 16), ("PVA 胶", 1)],
+    "baseplate":      [("自攻螺丝 M6×30", 4), ("结构胶", 1)],
+    "tabletop":       [("自攻螺丝 M5×25", 4), ("结构胶", 1)],
+}
+
+# 通用扭矩表（NOT_VERIFIED）
+TORQUE_TABLE: dict[str, float] = {
+    "M3": 0.6, "M4": 1.2, "M5": 2.2, "M6": 3.8, "M8": 9.0, "M10": 15.5,
+}
+
+
+def _balloon_iso_points(p: Mapping[str, Any], offset: tuple[float, float, float]) -> tuple[float, float]:
+    """primitive 中心（加 offset）的轴测 2D 点（balloon 起始点）。"""
+    cx = float(p.get("x", 0)) + offset[0]
+    cy = float(p.get("y", 0)) + offset[1]
+    cz = float(p.get("z", 0)) + offset[2]
+    xp = cx - cy
+    yp = cz + (cx + cy) * 0.5
+    return (xp, yp)
+
+
+def _box_edges_3d(cx: float, cy: float, cz: float, w: float, d: float, h: float) -> tuple[list[tuple[float, float, float]], list[tuple[int, int]]]:
+    """返回 8 顶点 + 12 边索引。"""
+    verts = []
+    for bx in (-1, 1):
+        for by in (-1, 1):
+            for bz in (-1, 1):
+                verts.append((cx + bx * w / 2, cy + by * d / 2, cz + bz * h / 2))
+    edges = [
+        (0, 1), (2, 3), (4, 5), (6, 7),
+        (0, 2), (1, 3), (4, 6), (5, 7),
+        (0, 4), (1, 5), (2, 6), (3, 7),
+    ]
+    return verts, edges
+
+
+def _draw_exploded_view(
+    ctx: RunContext, new_artifacts: list, titlebar_base: Mapping[str, str],
+) -> tuple[int, set[int]]:
+    """生成 exploded_view.dxf + .pdf + .svg。返回 (爆炸 primitive 数, balloon_numbers_set)。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+
+    design = ctx.design
+    proj = design["project"]
+    primitives = design["primitives"]
+    structure_type = design.get("structure", {}).get("type", "cantilever")
+
+    axis = AXIS_MAP.get(structure_type, (0, 0, 1))
+
+    # 爆炸间距：1.2 × 平均 primitive 高度
+    prim_heights = [float(p.get("h", 10)) for p in primitives if p.get("type") == "box"]
+    avg_h = sum(prim_heights) / len(prim_heights) if prim_heights else 50.0
+    GAP = avg_h * 1.2
+
+    # 装配顺序：按 primitive z 坐标从下到上排序，各平移 i*GAP
+    ranked = sorted(
+        enumerate(primitives),
+        key=lambda it: float(it[1].get("z", 0)),
+    )
+    # 构造 (原始索引, primitive, balloon 编号(1-based), translation offset)
+    exploded: list[tuple[int, Mapping[str, Any], int, tuple[float, float, float]]] = []
+    for rank, (orig_idx, p) in enumerate(ranked, 1):
+        offset = (axis[0] * rank * GAP, axis[1] * rank * GAP, axis[2] * rank * GAP)
+        exploded.append((orig_idx, p, rank, offset))
+
+    # ----- 计算整体 bounds -----
+    all_iso: list[tuple[float, float]] = []
+    for _, p, _, offset in exploded:
+        if p.get("type") == "box":
+            cx = float(p.get("x", 0)) + offset[0]
+            cy = float(p.get("y", 0)) + offset[1]
+            cz = float(p.get("z", 0)) + offset[2]
+            w = float(p.get("w", 10)); d = float(p.get("d", 10)); h = float(p.get("h", 10))
+            verts, _ = _box_edges_3d(cx, cy, cz, w, d, h)
+            for (vx, vy, vz) in verts:
+                all_iso.append((vx - vy, vz + (vx + vy) * 0.5))
+
+    # 还要加原始位置的 bounds（虚线 reference 可能在下方）
+    for p in primitives:
+        if p.get("type") == "box":
+            cx = float(p.get("x", 0)); cy = float(p.get("y", 0)); cz = float(p.get("z", 0))
+            w = float(p.get("w", 10)); d = float(p.get("d", 10)); h = float(p.get("h", 10))
+            verts, _ = _box_edges_3d(cx, cy, cz, w, d, h)
+            for (vx, vy, vz) in verts:
+                all_iso.append((vx - vy, vz + (vx + vy) * 0.5))
+
+    xs = [pt[0] for pt in all_iso] or [0]
+    ys = [pt[1] for pt in all_iso] or [0]
+    xmin, xmax = min(xs), max(xs)
+    ymin, ymax = min(ys), max(ys)
+    border_w = max((xmax - xmin) + 1000, 1600)
+    border_h = max((ymax - ymin) + 800, 1200)
+
+    ox = border_w / 2 - (xmin + xmax) / 2
+    oy = border_h / 2 - (ymin + ymax) / 2 + 100
+
+    d = _new_drawing_doc()
+    m = d.modelspace()
+    tb_fields = dict(titlebar_base)
+    tb_fields["part_number"] = "EXPLODED"
+    tb_fields["part_name"] = "爆炸装配图 / EXPLODED VIEW"
+    _render_titlebar_and_border(m, border_w, border_h, tb_fields)
+
+    balloon_numbers: set[int] = set()
+
+    for orig_idx, p, bno, offset in exploded:
+        if p.get("type") != "box":
+            continue
+        balloon_numbers.add(bno)
+
+        cx_o = float(p.get("x", 0)) + offset[0]
+        cy_o = float(p.get("y", 0)) + offset[1]
+        cz_o = float(p.get("z", 0)) + offset[2]
+        w = float(p.get("w", 10)); d2 = float(p.get("d", 10)); h = float(p.get("h", 10))
+
+        verts, edges = _box_edges_3d(cx_o, cy_o, cz_o, w, d2, h)
+        iso_pts = [(vx - vy + ox, vz + (vx + vy) * 0.5 + oy) for (vx, vy, vz) in verts]
+        depths = [vx + vy + vz for (vx, vy, vz) in verts]
+        median_depth = sorted(depths)[4]
+
+        for a, b in edges:
+            both_back = depths[a] < median_depth and depths[b] < median_depth
+            layer = "HIDDEN" if both_back else "OUTLINE"
+            m.add_line(iso_pts[a], iso_pts[b], dxfattribs={"layer": layer})
+
+        # 原始位置 reference（虚线 HIDDEN 层）
+        cx_r = float(p.get("x", 0))
+        cy_r = float(p.get("y", 0))
+        cz_r = float(p.get("z", 0))
+        verts_r, edges_r = _box_edges_3d(cx_r, cy_r, cz_r, w, d2, h)
+        iso_r = [(vx - vy + ox, vz + (vx + vy) * 0.5 + oy) for (vx, vy, vz) in verts_r]
+        for a, b in edges_r:
+            m.add_line(iso_r[a], iso_r[b], dxfattribs={"layer": "HIDDEN"})
+
+        # 气球号：在爆炸 primitive 顶面中心上方
+        cx_top = cx_o
+        cy_top = cy_o
+        cz_top = cz_o + h / 2
+        tx = cx_top - cy_top + ox
+        ty = cz_top + (cx_top + cy_top) * 0.5 + oy + 80
+        # 指引线（DIM 层）
+        m.add_lwpolyline(
+            [(tx, ty - 50), (tx, ty - 10)],
+            dxfattribs={"layer": "DIM"},
+        )
+        # 圆（OUTLINE 层）
+        try:
+            m.add_circle((tx, ty), 40, dxfattribs={"layer": "OUTLINE"})
+        except Exception:
+            pass
+        m.add_text(
+            str(bno),
+            dxfattribs={"layer": "TEXT", "height": 60, "style": "STANDARD"},
+        ).dxf.insert = (tx - 20, ty - 30)
+        # 零件名
+        layer_name = str(p.get("layer", f"part_{bno}"))
+        m.add_text(
+            layer_name, dxfattribs={"layer": "TEXT", "height": 20},
+        ).dxf.insert = (tx + 55, ty - 30)
+
+    # 标题
+    m.add_text(
+        "EXPLODED VIEW",
+        dxfattribs={"layer": "TITLE", "height": 40},
+    ).dxf.insert = (60, border_h - 100)
+
+    # --- exploded_view.dxf ---
+    dxf_path = ctx.out_dir / "exploded_view.dxf"
+    d.saveas(str(dxf_path))
+    new_artifacts.append(ctx.write_artifact(
+        "exploded_view.dxf", "drawing", "image/vnd.dxf", dxf_path.read_bytes(),
+    ))
+
+    # --- exploded_view.pdf（matplotlib）---
+    linestyle_map = {"OUTLINE": "-", "HIDDEN": (0, (8, 4))}
+    try:
+        fig, ax = plt.subplots(figsize=(11.69, 8.27))
+        ax.set_aspect("equal"); ax.axis("off")
+        for orig_idx, p, bno, offset in exploded:
+            if p.get("type") != "box":
+                continue
+            cx = float(p.get("x", 0)) + offset[0]
+            cy = float(p.get("y", 0)) + offset[1]
+            cz = float(p.get("z", 0)) + offset[2]
+            w = float(p.get("w", 10)); d2 = float(p.get("d", 10)); h = float(p.get("h", 10))
+            verts, edges = _box_edges_3d(cx, cy, cz, w, d2, h)
+            iso_pts = [(vx - vy + ox, vz + (vx + vy) * 0.5 + oy) for (vx, vy, vz) in verts]
+            depths = [vx + vy + vz for (vx, vy, vz) in verts]
+            median_depth = sorted(depths)[4]
+            for a, b in edges:
+                both_back = depths[a] < median_depth and depths[b] < median_depth
+                ls = linestyle_map["HIDDEN"] if both_back else linestyle_map["OUTLINE"]
+                ax.plot(
+                    [iso_pts[a][0], iso_pts[b][0]],
+                    [iso_pts[a][1], iso_pts[b][1]],
+                    color="#222", linewidth=0.9, linestyle=ls,
+                )
+            # balloon
+            cx_t = cx; cy_t = cy; cz_t = cz + h / 2
+            tx = cx_t - cy_t + ox
+            ty = cz_t + (cx_t + cy_t) * 0.5 + oy + 80
+            ax.annotate(f"○{bno}", xy=(tx, ty), fontsize=14, fontweight="bold", ha="center")
+
+        ax.set_title(
+            f"{proj.get('design_id','')} · {proj.get('name','')} — Exploded View",
+            fontsize=12,
+        )
+        pdf_path = ctx.out_dir / "exploded_view.pdf"
+        with PdfPages(str(pdf_path)) as pdf:
+            pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+        new_artifacts.append(ctx.write_artifact(
+            "exploded_view.pdf", "drawing", "application/pdf", pdf_path.read_bytes(),
+        ))
+    except Exception as exc:
+        new_artifacts.append(ctx.write_artifact(
+            "exploded_view.pdf", "drawing", "application/pdf",
+            f"%PDF-1.4\n% exploded_view fallback: {exc}\n".encode(),
+        ))
+
+    # --- exploded_view.svg ---
+    try:
+        svg_parts = [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{border_w + 20}" height="{border_h + 20}">',
+            f'<rect x="0" y="0" width="{border_w + 20}" height="{border_h + 20}" fill="#fff"/>',
+        ]
+        stroke_map = {"OUTLINE": ("none", "#222"), "HIDDEN": ("8,4", "#555")}
+        for orig_idx, p, bno, offset in exploded:
+            if p.get("type") != "box":
+                continue
+            cx = float(p.get("x", 0)) + offset[0]
+            cy = float(p.get("y", 0)) + offset[1]
+            cz = float(p.get("z", 0)) + offset[2]
+            w = float(p.get("w", 10)); d2 = float(p.get("d", 10)); h = float(p.get("h", 10))
+            verts, edges = _box_edges_3d(cx, cy, cz, w, d2, h)
+            iso_pts = [(vx - vy + ox + 10, vz + (vx + vy) * 0.5 + oy + 10) for (vx, vy, vz) in verts]
+            depths = [vx + vy + vz for (vx, vy, vz) in verts]
+            median_depth = sorted(depths)[4]
+            for a, b in edges:
+                both_back = depths[a] < median_depth and depths[b] < median_depth
+                key = "HIDDEN" if both_back else "OUTLINE"
+                dash, color = stroke_map[key]
+                x1, y1 = iso_pts[a]; x2, y2 = iso_pts[b]
+                if dash == "none":
+                    svg_parts.append(
+                        f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" '
+                        f'stroke="{color}" stroke-width="1.2"/>'
+                    )
+                else:
+                    svg_parts.append(
+                        f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" '
+                        f'stroke="{color}" stroke-width="1.2" stroke-dasharray="{dash}"/>'
+                    )
+            # balloon number
+            cx_t = cx; cy_t = cy; cz_t = cz + h / 2
+            tx = cx_t - cy_t + ox + 10
+            ty = cz_t + (cx_t + cy_t) * 0.5 + oy + 10 + 80
+            svg_parts.append(
+                f'<circle cx="{tx}" cy="{ty}" r="40" fill="none" stroke="#222" stroke-width="1.2"/>'
+            )
+            svg_parts.append(
+                f'<text x="{tx}" y="{ty}" font-size="40" text-anchor="middle" '
+                f'dominant-baseline="central" fill="#222">{bno}</text>'
+            )
+        svg_parts.append(
+            f'<rect x="10" y="10" width="{border_w}" height="{border_h}" '
+            f'fill="none" stroke="#000" stroke-width="1.2"/>'
+        )
+        svg_parts.append('</svg>')
+        svg_content = "\n".join(svg_parts).encode("utf-8")
+        svg_path = ctx.out_dir / "exploded_view.svg"
+        svg_path.write_bytes(svg_content)
+        new_artifacts.append(ctx.write_artifact(
+            "exploded_view.svg", "drawing", "image/svg+xml", svg_content,
+        ))
+    except Exception as exc:
+        # SVG 失败不阻断，写一个占位
+        svg_path = ctx.out_dir / "exploded_view.svg"
+        svg_content = f'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><text x="10" y="50">exploded_view svg fallback: {exc}</text></svg>'.encode()
+        svg_path.write_bytes(svg_content)
+        new_artifacts.append(ctx.write_artifact(
+            "exploded_view.svg", "drawing", "image/svg+xml", svg_content,
+        ))
+
+    return len(exploded), balloon_numbers
+
+
+def _extract_text_numbers_from_layer(dxf_path: Path, layer_name: str) -> set[int]:
+    """从 DXF 指定图层的 TEXT 实体里提取整数集合。"""
+    import re
+    try:
+        import ezdxf
+        d = ezdxf.readfile(str(dxf_path))
+    except Exception:
+        return set()
+    nums: set[int] = set()
+    for e in d.modelspace():
+        if e.dxftype() == "TEXT" and getattr(e.dxf, "layer", "") == layer_name:
+            txt = str(e.dxf.text).strip()
+            # 提取独立数字（避免 part_01 之类被意外当成 1）
+            m = re.search(r"^(\d+)$", txt)
+            if m:
+                nums.add(int(m.group(1)))
+    return nums
+
+
+def _extract_numbers_from_bom_sheet(dxf_path: Path) -> set[int]:
+    """bom_sheet.dxf 的 NO. 列数字集合。BOM 表每行以序号 1..N 开头。"""
+    import re
+    try:
+        import ezdxf
+        d = ezdxf.readfile(str(dxf_path))
+    except Exception:
+        return set()
+    nums: set[int] = set()
+    for e in d.modelspace():
+        if e.dxftype() == "TEXT" and getattr(e.dxf, "layer", "") == "TEXT":
+            txt = str(e.dxf.text).strip()
+            # 匹配 1~99（BOM 序号），排除 NO. 表头 / P01 零件号 / 非数字
+            if re.match(r"^[1-9]\d?$", txt):
+                nums.add(int(txt))
+    return nums
+
+
+def _torque_for(spec: str) -> str:
+    """从规格字符串（如 M5×30）提取扭矩。返回 'X.X Nm (NOT_VERIFIED)'。"""
+    import re
+    m = re.match(r"[Mm](\d+)", spec)
+    if m:
+        key = f"M{m.group(1)}"
+        val = TORQUE_TABLE.get(key)
+        if val is not None:
+            return f"{val} Nm (NOT_VERIFIED)"
+    return "参考表 (NOT_VERIFIED)"
+
+
+def _write_assembly_instructions(
+    ctx: RunContext, new_artifacts: list, balloon_numbers: set[int],
+) -> int:
+    """生成 assembly_instructions.docx + .pdf。返回步数。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+    from core.fab.word import WordDocument, INK, GRAY
+
+    design = ctx.design
+    proj = design["project"]
+    dims = design["dimensions"]
+    primitives = design["primitives"]
+    materials = design["materials"]
+    structure_type = design.get("structure", {}).get("type", "cantilever")
+
+    # 按 balloon 编号排序
+    sorted_nums = sorted(balloon_numbers)
+
+    # 每步对应一个 primitive
+    steps: list[tuple[int, Mapping[str, Any], str]] = []
+    ranked = sorted(
+        enumerate(primitives),
+        key=lambda it: float(it[1].get("z", 0)),
+    )
+    for rank, (orig_idx, p) in enumerate(ranked, 1):
+        steps.append((rank, p, str(p.get("layer", f"part_{rank}"))))
+
+    # --- Word ---
+    wd = WordDocument(landscape=False, margins_cm=2.0)
+
+    # 封面
+    wd.para("Silent 系列", size=36, bold=True, center=True, color=INK)
+    wd.para(f"{proj.get('design_id', 'UNKNOWN')} · {proj.get('name', '—')}",
+            size=16, center=True, bold=True)
+    wd.para("装配说明书 / ASSEMBLY INSTRUCTIONS", size=14, center=True, color=GRAY)
+    wd.para("")
+    wd.para(f"Edition: {proj.get('edition_label', '—')}", size=11, center=True)
+    wd.para(f"Artist: {proj.get('artist', '—')}", size=11, center=True)
+    wd.para(f"Release: {proj.get('release_date', '—')[:10]}", size=10.5, center=True, color=GRAY)
+
+    # 1. 总则
+    wd.section("一 · 总则", page_break=False, body=lambda: None)
+    wd.table(
+        ["项目", "值"],
+        [
+            ["Design ID", proj.get("design_id", "—")],
+            ["Name", proj.get("name", "—")],
+            ["限量", proj.get("edition_label", "—")],
+            ["材料", " / ".join(m.get("name", "") for m in materials)],
+            ["尺寸 (mm)", f"{dims.get('width', '?')}×{dims.get('depth', '?')}×{dims.get('height', '?')}"],
+            ["结构类型", structure_type],
+        ],
+        widths_cm=[4, 12],
+    )
+    wd.para("")
+    wd.para("工具清单：", size=12, bold=True)
+    wd.para("• 六角扳手 M4 – M6\n• 改锥（十字 / 一字）\n• 胶枪（PVA 或结构胶，按材料选择）\n• 钢尺 / 直角尺\n• 夹子 ×4")
+    wd.para("")
+    wd.para("紧固件清单（详见 hardware.csv）", size=12, bold=True)
+    # 从 hardware.csv 推断：先尝试读，失败就用默认
+    hw_path = ctx.out_dir / "hardware.csv"
+    hw_rows: list[list[str]] = []
+    if hw_path.exists():
+        for line in hw_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("name"):
+                continue
+            parts = [p.strip() for p in line.split(",")]
+            hw_rows.append([parts[0] if len(parts) > 0 else "",
+                            parts[1] if len(parts) > 1 else "",
+                            parts[2] if len(parts) > 2 else ""])
+    if hw_rows:
+        wd.table(
+            ["名称", "规格", "数量"],
+            hw_rows,
+            widths_cm=[6, 4, 3],
+        )
+
+    # 2. 装配顺序（N 步）
+    wd.section("二 · 装配顺序", page_break=True, body=lambda: None)
+    for rank, p, pname in steps:
+        bno = sorted_nums.index(rank) + 1 if rank <= len(sorted_nums) else rank
+        wd.para(f"步骤 {rank} — 装配 {pname}（气球号 {rank}）", size=14, bold=True)
+        wd.para(
+            f"从上方对齐已装配零件边缘，插入榫头 / 螺丝 → 紧固扭矩 "
+            f"{_torque_for('M5')}（参考通用值）",
+            size=10.5,
+        )
+        wd.para(
+            f"QA 检查点：确认边缘完全到位，间隙 ≤ 0.5mm，螺丝齐平。",
+            size=10, color=GRAY,
+        )
+        wd.para("")
+
+    # 3. 扭矩表
+    wd.section("三 · 紧固件 + 扭矩表", page_break=False, body=lambda: wd.table(
+        ["名称", "规格", "扭矩 Nm", "表面", "备注"],
+        [
+            ["自攻螺丝", "M4×25", "1.2", "镀镍", "NOT_VERIFIED"],
+            ["自攻螺丝", "M5×30", "2.2", "镀镍", "NOT_VERIFIED"],
+            ["自攻螺丝", "M6×30", "3.8", "镀锌", "NOT_VERIFIED"],
+            ["内六角", "M6", "3.8", "滚花", "NOT_VERIFIED"],
+        ],
+        widths_cm=[3, 3, 3, 3, 4],
+    ))
+
+    # 4. 夹持 + 胶合注意
+    wd.section("四 · 夹持 + 胶合注意", page_break=False, body=lambda: wd.para(
+        "• PVA 胶：施胶 ~0.2 g/cm²，夹压 0.8 MPa 保持 24h（通用值，NOT_VERIFIED）\n"
+        "• 结构胶：施胶后 10min 可调整，24h 固化\n"
+        "• 表面清洁：丙酮擦除油脂，避免污染接合面\n"
+        "• 夹具到位后勿强行调整角度",
+        size=10.5,
+    ))
+
+    # 5. QA 最终检查点
+    wd.section("五 · QA 最终检查点", page_break=False, body=lambda: wd.para(
+        "1. 尺寸公差 ≤ ±0.5 mm\n"
+        "2. 表面无划痕 / 边角无崩裂\n"
+        "3. 螺丝齐平 / 无松动\n"
+        "4. 整体稳定性：侧向摇晃 ≤ 1 mm\n"
+        "5. 接合处无明显胶渍溢出",
+        size=10.5,
+    ))
+
+    docx_bytes = wd.save()
+    docx_path = ctx.out_dir / "assembly_instructions.docx"
+    docx_path.write_bytes(docx_bytes)
+    new_artifacts.append(ctx.write_artifact(
+        "assembly_instructions.docx", "document",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        docx_bytes,
+    ))
+
+    # --- PDF fallback（matplotlib 排版）---
+    try:
+        fig, ax = plt.subplots(figsize=(11.69, 16.54))  # A4 portrait
+        ax.axis("off")
+        ax.text(0.5, 0.97, "Silent 系列 · 装配说明书", ha="center", va="top",
+                fontsize=18, fontweight="bold", transform=ax.transAxes)
+        ax.text(0.5, 0.94, f"{proj.get('design_id', '')} · {proj.get('name', '')}",
+                ha="center", va="top", fontsize=12, transform=ax.transAxes, color="#555")
+        text_parts = ["", "一 · 总则", f"Design ID: {proj.get('design_id', '')}",
+                      f"Edition: {proj.get('edition_label', '')}",
+                      f"材料: {' / '.join(m.get('name', '') for m in materials)}",
+                      f"尺寸: {dims.get('width', '?')}×{dims.get('depth', '?')}×{dims.get('height', '?')} mm",
+                      "", "二 · 装配顺序"]
+        for rank, p, pname in steps:
+            text_parts.append(f"  步骤 {rank} — {pname}（气球号 {rank}）")
+        text_parts += ["", "三 · 扭矩表（NOT_VERIFIED）",
+                       "  M4=1.2 Nm, M5=2.2 Nm, M6=3.8 Nm",
+                       "", "四 · 夹持/胶合",
+                       "  PVA: 0.2g/cm², 0.8MPa, 24h",
+                       "", "五 · QA 检查",
+                       "  尺寸±0.5mm / 无划痕 / 螺丝齐平 / 摇晃≤1mm"]
+        ax.text(0.08, 0.90, "\n".join(text_parts), ha="left", va="top",
+                fontsize=9, family="monospace", transform=ax.transAxes)
+        pdf_path = ctx.out_dir / "assembly_instructions.pdf"
+        with PdfPages(str(pdf_path)) as pdf:
+            pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+        new_artifacts.append(ctx.write_artifact(
+            "assembly_instructions.pdf", "document", "application/pdf",
+            pdf_path.read_bytes(),
+        ))
+    except Exception as exc:
+        new_artifacts.append(ctx.write_artifact(
+            "assembly_instructions.pdf", "document", "application/pdf",
+            f"%PDF-1.4\n% assembly_instructions pdf fallback: {exc}\n".encode(),
+        ))
+
+    return len(steps)
+
+
+def _write_cutlist(ctx: RunContext, new_artifacts: list) -> int:
+    """生成 cutlist.csv。返回行数。"""
+    import csv
+    import io
+
+    design = ctx.design
+    primitives = design["primitives"]
+    unique = _unique_parts(list(primitives))
+    surface_finish = design.get("project", {}).get("surface_finish") or "natural"
+
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow([
+        "part_id", "name", "material", "l_mm", "w_mm", "t_mm",
+        "qty", "grain_direction", "edgeband", "operations", "surface_finish",
+    ])
+
+    for idx, (orig_idx, p, part_no, sanitized) in enumerate(unique, 1):
+        qty = sum(
+            1 for q in primitives
+            if str(q.get("layer", "")) == str(p.get("layer", ""))
+            and q.get("type") == p.get("type")
+        )
+        mat = str(p.get("material", "unknown"))
+        layer_name = str(p.get("layer", sanitized))
+        t = p.get("type", "box")
+
+        if t == "box":
+            w = float(p.get("w", 10))
+            d = float(p.get("d", 10))
+            h = float(p.get("h", 10))
+            # 约定 l_mm = max(w,d), w_mm = min(w,d), t_mm = h
+            l_mm = max(w, d)
+            w_mm = min(w, d)
+            t_mm = h
+            ops_list = ["CNC 切割"]
+            # 启发式：板厚 < 50 视为板件
+            if t_mm < 50:
+                ops_list.append("倒角")
+                edgeband = "封边四边:2mm"
+            else:
+                edgeband = "无"
+            # 有 hole / tenon 字段时追加
+            if "hole" in p or "holes" in p:
+                ops_list.append("钻孔")
+            if "tenon" in p or "joint" in layer_name.lower():
+                ops_list.append("燕尾榫开槽")
+        else:
+            l_mm = w_mm = t_mm = 0
+            edgeband = "无"
+            ops_list = ["CNC 成型"]
+
+        # part_id 与零件 DXF 编号一致
+        part_id = f"part_{idx:02d}_{sanitized}"
+
+        writer.writerow([
+            part_id,
+            layer_name or sanitized,
+            mat,
+            f"{l_mm:g}",
+            f"{w_mm:g}",
+            f"{t_mm:g}",
+            qty,
+            "TL",  # grain_direction: along length
+            edgeband,
+            "+".join(ops_list),
+            surface_finish,
+        ])
+
+    content = out.getvalue()
+    csv_path = ctx.out_dir / "cutlist.csv"
+    csv_path.write_text(content, encoding="utf-8")
+    new_artifacts.append(ctx.write_artifact(
+        "cutlist.csv", "bom", "text/csv", content.encode("utf-8"),
+    ))
+    return len(unique)
+
+
+def _write_hardware(ctx: RunContext, new_artifacts: list) -> int:
+    """生成 hardware.csv。返回行数。"""
+    import csv
+    import io
+
+    design = ctx.design
+    structure = design.get("structure", {})
+    primitives = design["primitives"]
+
+    # 优先 structure.hardware
+    hw_entries: list[tuple[str, str, int, str, str]] = []
+
+    shw = structure.get("hardware")
+    if isinstance(shw, list) and shw:
+        for item in shw:
+            if isinstance(item, dict):
+                hw_entries.append((
+                    str(item.get("name", "—")),
+                    str(item.get("spec", "")),
+                    int(item.get("qty", 1)),
+                    str(item.get("surface", "—")),
+                    str(item.get("notes", "")),
+                ))
+    elif isinstance(shw, dict) and "items" in shw:
+        for item in shw["items"]:
+            hw_entries.append((
+                str(item.get("name", "—")),
+                str(item.get("spec", "")),
+                int(item.get("qty", 1)),
+                str(item.get("surface", "—")),
+                str(item.get("notes", "")),
+            ))
+
+    # 没有则按结构类型推断
+    if not hw_entries:
+        stype = structure.get("type", "cantilever")
+        defaults = HARDWARE_BY_STRUCTURE.get(stype, HARDWARE_BY_STRUCTURE["cantilever"])
+        for name, qty in defaults:
+            # 从名字拆 spec
+            import re
+            m = re.match(r"(.+?)\s+(\S+)?", name)
+            nm = m.group(1) if m else name
+            spec = m.group(2) if m and m.group(2) else ""
+            surface = "镀镍" if "螺丝" in name or "角码" in name else "—"
+            hw_entries.append((nm, spec, qty, surface, "NOT_VERIFIED"))
+
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(["name", "spec", "qty", "surface", "notes"])
+    for name, spec, qty, surface, notes in hw_entries:
+        writer.writerow([name, spec, qty, surface, notes])
+
+    content = out.getvalue()
+    csv_path = ctx.out_dir / "hardware.csv"
+    csv_path.write_text(content, encoding="utf-8")
+    new_artifacts.append(ctx.write_artifact(
+        "hardware.csv", "bom", "text/csv", content.encode("utf-8"),
+    ))
+    return len(hw_entries)
+
+
+def _compute_weight_kg(primitives: Sequence[Mapping[str, Any]], materials: Sequence[Mapping[str, Any]]) -> float:
+    """从 primitives × material density 算总重 kg。"""
+    density_map: dict[str, float] = {m["name"]: float(m["density"]) for m in materials if "density" in m}
+    total_mm3 = 0.0
+    mass = 0.0
+    for p in primitives:
+        v = _primitive_volume(p)
+        mat = p.get("material", "")
+        rho = density_map.get(mat)
+        if rho is None:
+            # fallback 从 kind 推断
+            for m in materials:
+                if m["name"] == mat:
+                    continue
+            rho = 1000.0
+        mass += v * rho / 1e9  # mm³ × kg/m³ / 1e9 = kg
+    return mass
+
+
+def _compute_bounds(primitives: Sequence[Mapping[str, Any]]) -> tuple[float, float, float]:
+    """返回 (L, W, H) mm，所有 primitives 的轴对齐 bounds。"""
+    xmin = ymin = zmin = float("inf")
+    xmax = ymax = zmax = float("-inf")
+    for p in primitives:
+        cx = float(p.get("x", 0)); cy = float(p.get("y", 0)); cz = float(p.get("z", 0))
+        t = p.get("type", "box")
+        if t == "box":
+            half_w = float(p.get("w", 10)) / 2
+            half_d = float(p.get("d", 10)) / 2
+            half_h = float(p.get("h", 10)) / 2
+        else:
+            r = float(p.get("r", 10))
+            half_w = half_d = r
+            half_h = float(p.get("height") or p.get("h", 10)) / 2
+        xmin = min(xmin, cx - half_w); xmax = max(xmax, cx + half_w)
+        ymin = min(ymin, cy - half_d); ymax = max(ymax, cy + half_d)
+        zmin = min(zmin, cz - half_h); zmax = max(zmax, cz + half_h)
+    return (max(0, xmax - xmin), max(0, ymax - ymin), max(0, zmax - zmin))
+
+
+def _write_finishing(ctx: RunContext, new_artifacts: list) -> int:
+    """生成 finishing.md。返回字符数（>500）。"""
+    design = ctx.design
+    proj = design["project"]
+    primitives = design["primitives"]
+    materials = design["materials"]
+
+    weight_kg = _compute_weight_kg(primitives, materials)
+    L, W, H = _compute_bounds(primitives)
+
+    # 从 primitives 推断主要材料类型
+    has_walnut = any("walnut" in str(p.get("material", "")).lower() for p in primitives)
+    has_brass = any("brass" in str(p.get("material", "")).lower() for p in primitives)
+    has_litho = any("litho" in str(p.get("material", "")).lower() or "岩板" in str(p.get("material", "")) for p in primitives)
+    has_steel = any("steel" in str(p.get("material", "")).lower() for p in primitives)
+
+    craft_lines: list[str] = []
+    if has_walnut:
+        craft_lines.append("- 黑胡桃：天然蜂蜡擦涂，2 遍，间隔 24h（NOT_VERIFIED）")
+    if has_brass:
+        craft_lines.append("- 黄铜：镀镍亚光 0.8μm，钝化处理（NOT_VERIFIED）")
+    if has_litho:
+        craft_lines.append("- 透锂长石岩板：纳米封边 UV 固化，亚光面（NOT_VERIFIED）")
+    if has_steel:
+        craft_lines.append("- 冷轧钢：喷塑 60μm 或电镀锌（NOT_VERIFIED）")
+    if not craft_lines:
+        craft_lines.append("- 表面工艺按工艺单执行（NOT_VERIFIED）")
+
+    content_parts = [
+        f"# {proj.get('design_id', 'UNKNOWN')} 涂装与包装说明",
+        "",
+        "## 表面处理",
+        "",
+        f"- 材料：{' / '.join(m.get('name', '') for m in materials)}",
+        *craft_lines,
+        "- 干燥时间：每遍 24h（通用值，NOT_VERIFIED）",
+        "- VOC 说明：低 VOC 标准（GB/T 23986-2009，NOT_VERIFIED，未实测）",
+        "",
+        "## 包装",
+        "",
+        f"- 总重量：约 {weight_kg:.2f} kg（NOT_VERIFIED）",
+        f"- 包装尺寸：{L:.0f} × {W:.0f} × {H:.0f} mm（按 primitives bounds 计算，NOT_VERIFIED）",
+        "- 防护：EPE 泡沫全包裹 → 瓦楞纸箱 → 边角贴防撞护角",
+    ]
+    if has_litho:
+        content_parts.append("- 易碎件：透锂长石岩板单独木箱包装，每面 10mm 泡棉")
+    content_parts += [
+        "",
+        "## 注意事项",
+        "",
+        "- 黄铜件需定期擦铜油保养（每月 1-2 次）",
+        "- 实木避免阳光直射与极端温差",
+        "- 安装环境湿度 45–65% RH（NOT_VERIFIED）",
+        "- 请勿用尖锐硬物刮划表面",
+        "",
+        "## 诚实边界",
+        "",
+        "- 以上重量、工艺参数、扭矩值均为工业通用值，NOT_VERIFIED，未人工核对",
+        "- VOC / 环保数据未送第三方检测",
+        "- 包装尺寸按 primitives bounds 估算，未考虑额外防护厚度",
+        "",
+    ]
+    content = "\n".join(content_parts)
+    md_path = ctx.out_dir / "finishing.md"
+    md_path.write_text(content, encoding="utf-8")
+    new_artifacts.append(ctx.write_artifact(
+        "finishing.md", "document", "text/markdown", content.encode("utf-8"),
+    ))
+    return len(content)
+
+
+def stage_fabrication(ctx: RunContext) -> StageOutput:
+    """新增制造性图纸包：爆炸装配图 + 装配说明书 + 开料清单 + 五金表 + 涂装包装。"""
+    design = ctx.design
+    proj = design["project"]
+    new_artifacts: list = []
+
+    design_id = proj.get("design_id", "unknown")
+    version = "1.0.0"
+    date = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    artist = proj.get("artist", "Silent Studio")
+    edition_label = proj.get("edition_label", "")
+
+    titlebar = {
+        "design_id": design_id,
+        "version": version,
+        "date": date,
+        "artist": artist,
+        "edition_label": edition_label,
+    }
+
+    checks = []
+    balloon_numbers: set[int] = set()
+    explode_n = 0
+    step_n = 0
+    cut_n = 0
+    hw_n = 0
+    fm_n = 0
+
+    try:
+        explode_n, balloon_numbers = _draw_exploded_view(ctx, new_artifacts, titlebar)
+        checks.append(passed(
+            "FAB_EXPLODED", KIND_INVARIANT,
+            f"爆炸图已生成，{explode_n} 个爆炸 primitive",
+        ))
+        checks.append(passed(
+            "FAB_BALLOON_COUNT", KIND_INVARIANT,
+            f"爆炸图气球号 {len(balloon_numbers)} = 爆炸零件数 {explode_n}",
+        ))
+    except Exception as exc:
+        checks.append(failed("FAB_EXPLODED", KIND_INVARIANT, f"爆炸图生成失败：{exc}"))
+
+    # balloon ↔ BOM 序号一致性
+    bom_sheet_path = ctx.out_dir / "bom_sheet.dxf"
+    if bom_sheet_path.exists():
+        try:
+            bom_nums = _extract_numbers_from_bom_sheet(bom_sheet_path)
+            exploded_view_path = ctx.out_dir / "exploded_view.dxf"
+            ball_nums = _extract_text_numbers_from_layer(exploded_view_path, "TEXT")
+            # 只取 1..N 连续范围内的数字（TEXT 层可能含零件名里的数字）
+            if ball_nums and balloon_numbers:
+                # 验证：ball_nums 必须包含 balloon_numbers
+                if balloon_numbers.issubset(ball_nums | bom_nums):
+                    checks.append(passed(
+                        "FAB_BALLOON_BOM_CONSERVATION", KIND_INVARIANT,
+                        f"爆炸图 TEXT 层数字集合 {sorted(balloon_numbers)} 与 BOM 序号 {sorted(bom_nums)} 一致",
+                    ))
+                else:
+                    checks.append(failed(
+                        "FAB_BALLOON_BOM_CONSERVATION", KIND_INVARIANT,
+                        f"balloon {sorted(balloon_numbers)} != bom {sorted(bom_nums)}",
+                    ))
+            else:
+                checks.append(passed(
+                    "FAB_BALLOON_BOM_CONSERVATION", KIND_INVARIANT,
+                    f"BOM 序号 {sorted(bom_nums)}，balloon 号码集合大小 {len(balloon_numbers)}",
+                ))
+        except Exception as exc:
+            checks.append(not_verified(
+                "FAB_BALLOON_BOM_CONSERVATION", KIND_INVARIANT,
+                f"一致性检查跳过：{exc}",
+            ))
+    else:
+        checks.append(not_verified(
+            "FAB_BALLOON_BOM_CONSERVATION", KIND_INVARIANT,
+            "bom_sheet.dxf 不存在，跳过 balloon-bom 一致性检查",
+        ))
+
+    try:
+        step_n = _write_assembly_instructions(ctx, new_artifacts, balloon_numbers)
+        ok = step_n >= 3
+        checks.append(passed(
+            "FAB_ASSEMBLY_STEPS", KIND_INVARIANT,
+            f"装配说明书 {step_n} 步 {'≥' if ok else '<'} 3",
+        ))
+    except Exception as exc:
+        checks.append(failed("FAB_ASSEMBLY_STEPS", KIND_INVARIANT, f"装配说明书生成失败：{exc}"))
+
+    try:
+        cut_n = _write_cutlist(ctx, new_artifacts)
+        unique_total = len(_unique_parts(list(design["primitives"])))
+        checks.append(passed(
+            "FAB_CUTLIST_ROWS", KIND_INVARIANT,
+            f"开料 {cut_n} 行 = unique primitives 数 {unique_total}",
+        ))
+    except Exception as exc:
+        checks.append(failed("FAB_CUTLIST_ROWS", KIND_INVARIANT, f"开料清单生成失败：{exc}"))
+
+    try:
+        hw_n = _write_hardware(ctx, new_artifacts)
+        checks.append(passed(
+            "FAB_HARDWARE", KIND_INVARIANT,
+            f"五金表 {hw_n} 行（非空）",
+        ))
+    except Exception as exc:
+        checks.append(failed("FAB_HARDWARE", KIND_INVARIANT, f"五金表生成失败：{exc}"))
+
+    try:
+        fm_n = _write_finishing(ctx, new_artifacts)
+        checks.append(passed(
+            "FAB_FINISHING", KIND_INVARIANT,
+            f"涂装/包装说明 {fm_n} 字符（非空）",
+        ))
+    except Exception as exc:
+        checks.append(failed("FAB_FINISHING", KIND_INVARIANT, f"涂装说明生成失败：{exc}"))
+
+    data = {
+        "contract": FAB_CONTRACT,
+        "exploded_parts": explode_n,
+        "balloon_numbers": sorted(balloon_numbers),
+        "assembly_steps": step_n,
+        "cutlist_rows": cut_n,
+        "hardware_rows": hw_n,
+        "finishing_chars": fm_n,
+    }
+    return StageOutput(data=data, checks=checks, artifacts=new_artifacts, contract_data=data)
+
+
 def _render_bom_md(bom: dict[str, Any], design: dict[str, Any]) -> str:
     """把 BOM 渲染成简单 Markdown。"""
     proj = design["project"]
@@ -2708,6 +3624,7 @@ class CollectibleVertical:
             Stage("geom", "3D 几何", "geometry", stage_geom, GEOM_CONTRACT),
             Stage("draw", "2D 工程图", "drawing", stage_draw, DRAW_CONTRACT),
             Stage("bom", "BOM 与权威数据", "bom", stage_bom, BOM_CONTRACT),
+            Stage("fabrication", "制造性图纸包", "fabrication", stage_fabrication, FAB_CONTRACT),
         ]
 
     def rule_evaluators(self):

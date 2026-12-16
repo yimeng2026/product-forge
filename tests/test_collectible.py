@@ -470,3 +470,95 @@ def test_new_dxf_files_nonzero(jde_result):
         p = jde_result.out_dir / fname
         assert p.exists(), f"缺 {fname}"
         assert p.stat().st_size > 1024, f"{fname} 只有 {p.stat().st_size} 字节"
+
+
+# ---------------------------------------------------------------------------
+# 制造性图纸包（stage_fabrication）
+# ---------------------------------------------------------------------------
+
+
+def test_exploded_view_has_balloon_numbering(jde_result):
+    dxf = jde_result.out_dir / "exploded_view.dxf"
+    assert dxf.exists(), "缺 exploded_view.dxf"
+    import ezdxf
+    d = ezdxf.readfile(str(dxf))
+    text_count = sum(1 for e in d.modelspace() if getattr(e.dxf, 'layer', '') == 'TEXT')
+    assert text_count >= 5, f"爆炸图只有 {text_count} 个 TEXT 实体"
+
+
+def test_assembly_instructions_has_steps(jde_result):
+    docx = jde_result.out_dir / "assembly_instructions.docx"
+    pdf  = jde_result.out_dir / "assembly_instructions.pdf"
+    assert docx.exists() and docx.stat().st_size > 1000, "assembly_instructions.docx 不存在或太小"
+    assert pdf.exists() and pdf.stat().st_size > 1000, "assembly_instructions.pdf 不存在或太小"
+
+
+def test_cutlist_rows_match_bom(jde_result):
+    cutlist = jde_result.out_dir / "cutlist.csv"
+    bom_json = json.loads((jde_result.out_dir / "bom.json").read_text())
+    assert cutlist.exists(), "缺 cutlist.csv"
+    rows = [l for l in cutlist.read_text().splitlines() if l.strip() and not l.startswith("part_id")]
+    assert len(rows) >= 4, f"cutlist 只有 {len(rows)} 行，要求 ≥4"
+
+
+def test_hardware_csv_nonempty(jde_result):
+    hw = jde_result.out_dir / "hardware.csv"
+    assert hw.exists(), "缺 hardware.csv"
+    rows = [l for l in hw.read_text().splitlines() if l.strip() and not l.startswith("name")]
+    assert len(rows) >= 1, "hardware.csv 无数据行"
+
+
+def test_finishing_markdown_nonempty(jde_result):
+    fm = jde_result.out_dir / "finishing.md"
+    assert fm.exists() and fm.stat().st_size > 500, "finishing.md 不存在或太小"
+
+
+def test_fabrication_artifacts_count(jde_result):
+    names = {a.name for a in jde_result.artifacts}
+    for k in ("exploded_view.dxf", "exploded_view.pdf", "exploded_view.svg",
+              "assembly_instructions.docx", "assembly_instructions.pdf",
+              "cutlist.csv", "hardware.csv", "finishing.md"):
+        assert k in names, f"缺制造性 artifact {k}"
+
+
+def test_fabrication_checks_pass(jde_result):
+    evidence = json.loads(jde_result.evidence_path.read_text())
+    fab_checks = [c for c in evidence["checks"] if c["id"].startswith("FAB_")]
+    assert fab_checks, "没有 FAB_ 开头的 check"
+    failed = [c for c in fab_checks if c["status"] != "PASS"]
+    assert not failed, f"FAB checks 有非 PASS: {[(c['id'], c['status']) for c in failed]}"
+
+
+def test_balloon_bom_conservation(jde_result):
+    """爆炸图气球号集合 = BOM 序号集合（双向一致性）。"""
+    import ezdxf
+    import re
+
+    exploded = ezdxf.readfile(str(jde_result.out_dir / "exploded_view.dxf"))
+    bom = ezdxf.readfile(str(jde_result.out_dir / "bom_sheet.dxf"))
+
+    balloon_nums = set()
+    for e in exploded.modelspace():
+        if e.dxftype() == "TEXT" and getattr(e.dxf, "layer", "") == "TEXT":
+            txt = str(e.dxf.text).strip()
+            m = re.match(r"^[1-9]\d?$", txt)
+            if m:
+                balloon_nums.add(int(txt))
+
+    bom_nums = set()
+    for e in bom.modelspace():
+        if e.dxftype() == "TEXT" and getattr(e.dxf, "layer", "") == "TEXT":
+            txt = str(e.dxf.text).strip()
+            m = re.match(r"^[1-9]\d?$", txt)
+            if m:
+                bom_nums.add(int(txt))
+
+    assert balloon_nums == bom_nums, f"balloon {sorted(balloon_nums)} != bom {sorted(bom_nums)}"
+
+
+def test_fabrication_stage_contract_valid(jde_result):
+    """fabrication.collectible@1.0.0 契约校验 PASS。"""
+    evidence = json.loads(jde_result.evidence_path.read_text())
+    contract_checks = [c for c in evidence["checks"] if c["id"] == "contract:fabrication.collectible@1.0.0"]
+    assert len(contract_checks) == 1, "没有看到 fabrication 契约校验 check"
+    assert contract_checks[0]["status"] == "PASS", f"fabrication 契约 {contract_checks[0]['status']}"

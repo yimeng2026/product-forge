@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://product-forge.example/contracts/fabrication.collectible/1.0.0",
+  "title": "制造性图纸包契约",
+  "description": "stage_fabrication 产物元数据：爆炸图零件数、装配步数、开料行数、五金行数、涂装字符数。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "exploded_parts",
+    "balloon_numbers",
+    "assembly_steps",
+    "cutlist_rows",
+    "hardware_rows",
+    "finishing_chars"
+  ],
+  "properties": {
+    "contract": { "const": "fabrication.collectible@1.0.0" },
+    "exploded_parts": { "type": "integer", "minimum": 1 },
+    "balloon_numbers": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 }
+    },
+    "assembly_steps": { "type": "integer", "minimum": 1 },
+    "cutlist_rows": { "type": "integer", "minimum": 1 },
+    "hardware_rows": { "type": "integer", "minimum": 1 },
+    "finishing_chars": { "type": "integer", "minimum": 1 }
+  }
+}
