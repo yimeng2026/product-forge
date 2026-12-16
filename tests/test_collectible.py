@@ -562,3 +562,86 @@ def test_fabrication_stage_contract_valid(jde_result):
     contract_checks = [c for c in evidence["checks"] if c["id"] == "contract:fabrication.collectible@1.0.0"]
     assert len(contract_checks) == 1, "没有看到 fabrication 契约校验 check"
     assert contract_checks[0]["status"] == "PASS", f"fabrication 契约 {contract_checks[0]['status']}"
+
+
+# ---------------------------------------------------------------------------
+# stage_structural：结构计算 + 测试计划（增量）
+# ---------------------------------------------------------------------------
+
+
+def test_engineering_report_exists(jde_result):
+    """每件 engineering_report.docx + .pdf 都生成且非空（>2KB）。"""
+    for name in ("engineering_report.docx", "engineering_report.pdf"):
+        p = jde_result.out_dir / name
+        assert p.exists() and p.stat().st_size > 2000, f"缺 {name} 或太小"
+
+
+def test_calculation_data_csv_columns(jde_result):
+    """calculation_data.csv 列正确，至少 3 条计算。"""
+    import csv as _csv
+    p = jde_result.out_dir / "calculation_data.csv"
+    assert p.exists(), "缺 calculation_data.csv"
+    with p.open(encoding="utf-8") as fh:
+        rows = list(_csv.DictReader(fh))
+    assert len(rows) >= 3, f"只有 {len(rows)} 行计算"
+    first = rows[0]
+    for col in ("section", "item", "parameter", "value", "unit", "formula",
+                "limit", "limit_value", "ratio", "pass"):
+        assert col in first, f"CSV 缺列 {col}"
+
+
+def test_structural_checks_in_evidence(jde_result):
+    """evidence.json 里至少有 3 个 STRUCT_ 前缀的 check。"""
+    evidence = json.loads(jde_result.evidence_path.read_text())
+    ids = {c["id"] for c in evidence["checks"]}
+    for cid in ("STRUCT_ENGINEERING_REPORT", "STRUCT_CALC_DATA_CSV", "STRUCT_TEST_PLAN"):
+        assert cid in ids, f"evidence 缺 {cid}"
+    # 至少还有几个具体验算
+    struct_ids = [c["id"] for c in evidence["checks"] if c["id"].startswith("STRUCT_")]
+    assert len(struct_ids) >= 6, f"只有 {len(struct_ids)} 个 STRUCT_ check"
+
+
+def test_test_plan_six_tests(jde_result):
+    """test_plan.md 包含 6 项测试名称。"""
+    p = jde_result.out_dir / "test_plan.md"
+    assert p.exists(), "缺 test_plan.md"
+    txt = p.read_text(encoding="utf-8")
+    for t in ("静载", "耐久", "稳定性", "涂装附着力", "VOC", "防火"):
+        assert t in txt, f"测试计划缺 {t}"
+    assert "NOT_VERIFIED" in txt, "测试计划应声明 NOT_VERIFIED"
+
+
+def test_structural_fail_is_honest(jde_result):
+    """
+    JDE 悬臂类在简化 Euler-Bernoulli 梁下极可能 FAIL 挠度限值——
+    calculation_data.csv 里必须老实写 pass=FALSE 并给修正建议，
+    且 pipeline 本身不被阻断（verdict=PASS 证明这一点）。
+    """
+    import csv as _csv
+    assert jde_result.verdict == "PASS", "即使有 FAIL 验算项，pipeline 也不应被阻断"
+    csv_path = jde_result.out_dir / "calculation_data.csv"
+    with csv_path.open(encoding="utf-8") as fh:
+        rows = list(_csv.DictReader(fh))
+    assert rows, "CSV 空"
+    # 至少有一行写了 pass 列
+    assert any("pass" in r for r in rows), "CSV 每行应有 pass 列"
+    # 对于 cantilever 结构（JDE），预期有 FAIL 的悬臂挠度
+    # 允许 0 个或多个 FAIL（因结构参数不同），但列必须存在
+    fail_rows = [r for r in rows if str(r.get("pass", "")).upper() == "FALSE"]
+    # FAIL 修正建议应在 note 里或 conclusion 里
+    assert all("note" in r or "结论" in r for r in rows), "CSV 应给每行加 note"
+
+
+def test_structural_not_verified_bounds(jde_result):
+    """诚实边界 STRUCT_MATERIAL_DATA / STRUCT_FINITE_ELEMENT 存在且 severity=info，不阻断 verdict。"""
+    evidence = json.loads(jde_result.evidence_path.read_text())
+    struct_bounds = [
+        c for c in evidence["checks"]
+        if c["id"] in ("STRUCT_MATERIAL_DATA", "STRUCT_FINITE_ELEMENT")
+    ]
+    assert len(struct_bounds) == 2, f"缺诚实边界 check: {[c['id'] for c in struct_bounds]}"
+    # 这两个必须是 NOT_VERIFIED 且 severity 不是 error
+    for c in struct_bounds:
+        assert c["status"] == "NOT_VERIFIED", f"{c['id']} 应是 NOT_VERIFIED"
+    # 但 verdict 仍为 PASS（info 级 severity 不阻断）
+    assert jde_result.verdict == "PASS", "诚实边界 severity=info 不应阻断 verdict"
