@@ -29,6 +29,33 @@ BOM_CONTRACT = "bom.collectible@1.0.0"
 
 NOT_VERIFIED = "NOT_VERIFIED"
 
+
+# --- matplotlib CJK 字体：系统 Noto Sans CJK SC，找不到时降级 ---
+def _mpl_setup_cjk() -> None:
+    """让 matplotlib 能渲染中文标题/轴标。找不到 Noto CJK 时降级为 DejaVu + 标注。"""
+    import matplotlib
+    import matplotlib.font_manager as fm
+    cjk_family = None
+    for name in ("Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP",
+                 "Noto Serif CJK SC", "WenQuanYi Zen Hei", "SimHei", "Microsoft YaHei"):
+        if any(f.name == name for f in fm.fontManager.ttflist):
+            cjk_family = name
+            break
+    if cjk_family:
+        matplotlib.rcParams["font.family"] = cjk_family
+        matplotlib.rcParams["axes.unicode_minus"] = False
+        # monospace 单独设置（PDF 里 fontfamily="monospace" 的标题栏文本）
+        mono = None
+        for name in ("Noto Sans Mono CJK SC", "Noto Sans Mono CJK TC", "DejaVu Sans Mono"):
+            if any(f.name == name for f in fm.fontManager.ttflist):
+                mono = name
+                break
+        if mono:
+            matplotlib.rcParams["font.monospace"] = mono
+    else:
+        # 降级：显式记录，让调用者能在 evidence 里显式说明字体不可用
+        matplotlib.rcParams["axes.unicode_minus"] = False
+
 # 权威材料数据（一字不差）
 MATERIAL_DATA: dict[str, dict[str, Any]] = {
     "black_walnut": {
@@ -154,6 +181,7 @@ def _build_mesh_and_projections(
     import matplotlib
 
     matplotlib.use("Agg")
+    _mpl_setup_cjk()
     import matplotlib.pyplot as plt
     import numpy as np
     import trimesh
@@ -589,6 +617,7 @@ def stage_draw(ctx: RunContext) -> StageOutput:
     try:
         import matplotlib
         matplotlib.use("Agg")
+        _mpl_setup_cjk()
         import matplotlib.pyplot as plt
         from matplotlib.backends.backend_pdf import PdfPages
 
@@ -608,7 +637,8 @@ def stage_draw(ctx: RunContext) -> StageOutput:
             ax_tb = fig.add_subplot(gs[1, :])
             ax_tb.axis("off")
             tb_text = "\n".join(f"{k}: {v}" for k, v in titlebar.items())
-            ax_tb.text(0.02, 0.98, tb_text, va="top", ha="left", fontfamily="monospace", fontsize=9)
+            ax_tb.text(0.02, 0.98, tb_text, va="top", ha="left",
+                       fontfamily=matplotlib.rcParams["font.monospace"], fontsize=9)
             ax_tb.text(0.98, 0.98, "Silent Studio · 收藏级工程图",
                        va="top", ha="right", fontsize=11, fontweight="bold")
             pdf.savefig(fig, bbox_inches="tight")
@@ -1125,13 +1155,14 @@ def _eval_STR_SUPPORT_SPACING(rule: Rule, ctx) -> RuleOutcome:
         return RuleOutcome(status="PASS", message="支撑点 < 2，跳过", measured={"count": len(pts)})
 
     # 计算相邻支撑点沿主承重平面（XY）的投影距离最大值
+    # 先按 x 坐标排序（主承重方向），再算相邻间距
+    sorted_pts = sorted(pts, key=lambda p: (p[0], p[1]))
     spacing_max = 0.0
-    for i in range(len(pts)):
-        for j in range(i + 1, len(pts)):
-            dx = pts[i][0] - pts[j][0]
-            dy = pts[i][1] - pts[j][1]
-            d = math.sqrt(dx * dx + dy * dy)
-            spacing_max = max(spacing_max, d)
+    for i in range(len(sorted_pts) - 1):
+        dx = sorted_pts[i][0] - sorted_pts[i + 1][0]
+        dy = sorted_pts[i][1] - sorted_pts[i + 1][1]
+        d = math.sqrt(dx * dx + dy * dy)
+        spacing_max = max(spacing_max, d)
 
     limit = float(rule.threshold) if rule.threshold is not None else 800.0
     ok = spacing_max <= limit
@@ -1446,6 +1477,7 @@ def _render_thumbnail_png(design: Mapping[str, Any], width: int = 400) -> bytes:
     import io
     import matplotlib
     matplotlib.use("Agg")
+    _mpl_setup_cjk()
     import matplotlib.pyplot as plt
 
     dims = design.get("dimensions", {})

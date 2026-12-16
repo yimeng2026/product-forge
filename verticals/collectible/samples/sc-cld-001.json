@@ -9,7 +9,7 @@
     "edition_label": "限量 18 件 / Lmt. Ed. 18",
     "release_date": "2026-12-15",
     "category": "frame",
-    "notes": "白蜡层架 + 磨砂钢支架 + 羊毛毡背板；frame_shelf 结构，用于触发 STR_SUPPORT_SPACING 规则"
+    "notes": "白蜡层架 + 磨砂钢支架 + 羊毛毡背板；frame_shelf 结构，6 立柱均匀支撑"
   },
   "dimensions": {
     "width": 3000,
@@ -167,7 +167,7 @@
       {
         "id": "F2",
         "position_mm": [
-          -400,
+          -800,
           180,
           0
         ]
@@ -175,13 +175,37 @@
       {
         "id": "F3",
         "position_mm": [
-          400,
+          -400,
           180,
           0
         ]
       },
       {
         "id": "F4",
+        "position_mm": [
+          0,
+          180,
+          0
+        ]
+      },
+      {
+        "id": "F5",
+        "position_mm": [
+          400,
+          180,
+          0
+        ]
+      },
+      {
+        "id": "F6",
+        "position_mm": [
+          800,
+          180,
+          0
+        ]
+      },
+      {
+        "id": "F7",
         "position_mm": [
           1400,
           180,

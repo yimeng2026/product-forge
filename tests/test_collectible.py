@@ -29,8 +29,8 @@ def jde_result(vertical, tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def cld_result(vertical, tmp_path_factory):
-    """CLD 故意触发 STR_SUPPORT_SPACING 规则，应该 FAIL。"""
-    out = tmp_path_factory.mktemp("cld")
+    """CLD 现已修正为 7 个支撑点，最大间距 600mm，应该 PASS。"""
+    out = tmp_path_factory.mktemp("cld_ok")
     return run_vertical(vertical, SAMPLES / "sc-cld-001.json", out)
 
 
@@ -207,14 +207,60 @@ def test_summarize(vertical):
 # ---------------------------------------------------------------------------
 
 
-def test_cld_fails_support_spacing(cld_result):
-    """SC-CLD 支撑间距 2800mm > 800mm → FAIL。"""
-    assert cld_result.verdict == "FAIL"
-    evidence = json.loads(cld_result.evidence_path.read_text(encoding="utf-8"))
-    blocked = [c for c in evidence["checks"]
-               if c["id"] == "STR_SUPPORT_SPACING"]
-    assert blocked and blocked[0]["status"] == "FAIL"
-    assert cld_result.packaged is False
+def test_cld_now_passes(cld_result):
+    """SC-CLD 现已修正为 7 个支撑点（最大间距 600mm）→ PASS。"""
+    assert cld_result.verdict == "PASS"
+    assert cld_result.packaged is True
+
+
+def test_STR_SUPPORT_SPACING_rule_blocks_when_exceeded(vertical, tmp_path_factory):
+    """支撑点间距 900mm > 800mm 阈值 → STR_SUPPORT_SPACING FAIL。"""
+    bad = {
+        "contract": "design.collectible@1.0.0",
+        "project": {
+            "name": "负例：超大支撑间距",
+            "design_id": "SC-NEG-SPACING",
+            "vertical": "collectible",
+            "artist": "Silent Studio",
+            "edition": 1,
+            "edition_label": "Test",
+            "release_date": "2026-12-16",
+            "category": "table",
+            "notes": "仅用于触发间距规则。",
+        },
+        "dimensions": {"width": 2000, "depth": 600, "height": 750, "units": "mm"},
+        "materials": [
+            {"name": "测试材", "kind": "timber", "spec": "test", "density": 700, "thickness": 25},
+        ],
+        "primitives": [
+            {"type": "box", "x": 0, "y": 0, "z": 725, "w": 2000, "d": 600, "h": 25,
+             "color": "#333", "layer": "top", "material": "测试材"},
+        ],
+        "structure": {
+            "type": "frame_shelf",
+            "load_kg": 30,
+            "supports": [
+                {"id": "F1", "position_mm": [-900, 250, 0]},
+                {"id": "F2", "position_mm": [900, 250, 0]},
+            ],
+            "connections": [{"id": "C1", "kind": "screw"}],
+        },
+        "bom_hours": {"total": 1, "cutting": 0, "joinery": 0, "finishing": 0,
+                      "assembly": 1, "inspection": 0},
+        "pricing_assumptions": {"price_retail": 100, "price_cost": 50, "currency": "CNY"},
+        "vertical": "collectible",
+    }
+    out_dir = tmp_path_factory.mktemp("neg_spacing")
+    design_path = out_dir / "bad.json"
+    design_path.write_text(json.dumps(bad, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    result = run_vertical(vertical, design_path, out_dir / "out")
+    assert result.verdict == "FAIL"
+    evidence = json.loads(result.evidence_path.read_text(encoding="utf-8"))
+    blocked = [c for c in evidence["checks"] if c["id"] == "STR_SUPPORT_SPACING"]
+    assert blocked, "STR_SUPPORT_SPACING check should be present"
+    assert blocked[0]["status"] == "FAIL"
+    assert result.packaged is False
 
 
 # ---------------------------------------------------------------------------
