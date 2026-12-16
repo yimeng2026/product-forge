@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "product-forge"
+name = "product-forge-yimeng"
 dynamic = ["version"]
 description = "AI 产物 → 可验证、可交付产品的通用平台（monorepo：core 平台能力 + verticals 行业垂直）"
 readme = "README.md"
