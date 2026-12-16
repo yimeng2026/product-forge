@@ -21,13 +21,14 @@ def vertical():
     return get_vertical()
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="function")
 def jde_result(vertical, tmp_path_factory):
+    """scope=function + 独立子目录，避免 xdist 多 worker 共享 session fixture 路径冲突。"""
     out = tmp_path_factory.mktemp("jde")
     return run_vertical(vertical, SAMPLES / "sc-jde-001.json", out)
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="function")
 def cld_result(vertical, tmp_path_factory):
     """CLD 现已修正为 7 个支撑点，最大间距 600mm，应该 PASS。"""
     out = tmp_path_factory.mktemp("cld_ok")
