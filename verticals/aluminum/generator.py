@@ -208,7 +208,8 @@ def _item(
         pane_count = columns * rows
         sash_height = cell_height
         drain_per_unit = required_drain_holes(cell_width)
-    clamp = lambda value, low, high: max(low, min(high, value))
+    def clamp(value, low, high):
+        return max(low, min(high, value))
     water = clamp(int(category["min_water"]) + rng.choice((0, 0, 1, 2)), 1, 6)
     air = clamp(int(category["min_air"]) + rng.choice((0, 0, 1, 2)), 1, 8)
     if key == "sill_board":

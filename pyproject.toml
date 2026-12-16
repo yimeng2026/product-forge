@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ezdxf>=1.1"]
+dev = ["pytest>=8.0", "pytest-xdist>=3.5", "ezdxf>=1.1", "ruff>=0.6"]
 
 [project.scripts]
 forge = "core.cli:main"
@@ -77,4 +77,12 @@ packages = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -p no:warnings -n auto"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501", "E402"]

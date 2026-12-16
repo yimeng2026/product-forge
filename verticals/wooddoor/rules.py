@@ -7,7 +7,7 @@ from typing import Mapping, Sequence
 from core.evidence import FAIL, PASS
 from core.rules import Rule, RuleContext, RuleOutcome
 
-from .model import CATEGORY_SPEC, CLASS_THICKNESS, Item, hole_edge_distance
+from .model import CATEGORY_SPEC, Item, hole_edge_distance
 
 TOL = 1e-6
 

@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-from typing import Sequence
 
 from core.fab.dxf import DxfDocument, circle, polyline, text
 

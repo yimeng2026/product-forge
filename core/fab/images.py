@@ -99,7 +99,7 @@ def render_sheet_png(
     height_px = int((width + 2 * margin) * scale) + 90
     image = Image.new("RGB", (width_px, height_px), "white")
     draw = ImageDraw.Draw(image)
-    label_font = font(max(11, int(scale * 26)))
+    font(max(11, int(scale * 26)))
 
     origin_x, origin_y = 30 + margin * scale, 60 + margin * scale
     draw.rectangle(
