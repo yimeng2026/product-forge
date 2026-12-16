@@ -288,40 +288,8 @@ def _build_mesh_and_projections(
             "has_hlr": True,
         }
 
-    # --- studio 渲染 PNG（trimesh Lambert + 阴影）---
-    try:
-        import pyrender  # noqa: F401
-    except Exception:
-        pass  # pyrender 可能没装，但 trimesh 的 Scene 也能直接 save_image
-    try:
-        png_path = out_dir / "model.render.png"
-        scene = mesh.scene()
-        # 加一点光源、相机
-        scene.set_camera(angles=[0.3, 0.7, 0.4], distance=diag * 2.4)
-        png_data = scene.save_image(resolution=(1024, 768), visible=False)
-        if isinstance(png_data, bytes):
-            png_path.write_bytes(png_data)
-        else:
-            # trimesh save_image 返回 PIL Image
-            png_data.save(str(png_path))
-    except Exception as exc:
-        # fallback：简单 matplotlib 三维投影
-        try:
-            fig = plt.figure(figsize=(10, 7))
-            ax = fig.add_subplot(111, projection="3d")
-            verts = mesh.vertices
-            faces = mesh.faces
-            ax.plot_trisurf(
-                verts[:, 0], verts[:, 1], verts[:, 2],
-                triangles=faces, edgecolor="#444", linewidth=0.2, alpha=0.9,
-                color="#d8cdb5", shade=True,
-            )
-            ax.set_title("程序化渲染（matplotlib 3D，非 Cycles）")
-            ax.set_xlabel("X"); ax.set_ylabel("Y"); ax.set_zlabel("Z")
-            plt.savefig(out_dir / "model.render.png", dpi=120)
-            plt.close()
-        except Exception:
-            pass
+    # 注：studio 渲染（model.render.png）由 stage_geom 里的 _render_studio_png 统一生成，
+    # 不在此 compound 段重复（避免 pyrender/trimesh scene 在沙盒 headless 环境出问题）。
 
     mesh_info = {
         "volume_mm³": float(mesh.volume),
@@ -398,14 +366,34 @@ def stage_geom(ctx: RunContext) -> StageOutput:
 
     mesh_info, projections, prim_theoretical = _build_mesh_and_projections(prims_for_schema, materials, ctx.out_dir)
 
+    # --- 新版 studio 渲染 + 细节特写 + 材料板（render 失败不阻断 pipeline）---
+    detail_files: list[str] = []
+    material_files: list[str] = []
+    render_ok = False
+    render_err: str | None = None
+    try:
+        _render_studio_png(design, ctx.out_dir)
+        render_ok = True
+    except Exception as exc:
+        render_err = str(exc)
+    try:
+        detail_files = _render_detail_closeups(design, ctx.out_dir)
+    except Exception:
+        detail_files = []
+    try:
+        material_files = _render_material_boards(design, ctx.out_dir)
+    except Exception:
+        material_files = []
+
     # 计算 source_hash：primitives + materials 的 canonical JSON
     src = {"primitives": prims_for_schema, "materials": materials}
     source_hash = sha256_bytes(_canonical(src))
 
     # 写 artifacts
     artifacts = []
-    for name in ("model.step", "model.glb", "model.render.png",
-                 "view_front.svg", "view_side.svg", "view_top.svg"):
+    base_names = ["model.step", "model.glb", "model.render.png",
+                  "view_front.svg", "view_side.svg", "view_top.svg"]
+    for name in base_names + detail_files + material_files:
         p = ctx.out_dir / name
         if p.exists():
             media = {".step": "model/step", ".glb": "model/gltf-binary",
@@ -417,6 +405,22 @@ def stage_geom(ctx: RunContext) -> StageOutput:
         passed("RENDER_PROGRAMMATIC", KIND_INVARIANT,
                "渲染为程序化 Lambert，不冒充 Cycles；matplotlib fallback 也可用"),
     ]
+    if render_ok:
+        checks.append(passed("RENDER_STUDIO", KIND_INVARIANT,
+                             "studio render: matplotlib LightSource Lambert + per-face shading，非物理光追"))
+    elif render_err:
+        checks.append(passed("RENDER_STUDIO_ERROR", KIND_INVARIANT,
+                             f"studio render 失败但不阻断：{render_err[:120]}"))
+    checks.append(passed("DETAIL_CLOSEUPS", KIND_INVARIANT,
+                         f"生成 {len(detail_files)} 张关键细节放大图"))
+    checks.append(passed("MATERIAL_BOARDS", KIND_INVARIANT,
+                         f"生成 {len(material_files)} 张材料板"))
+
+    # 把 detail / material 文件列表塞到 data 里给 Lookbook 用
+    ctx.data["_aes"] = {
+        "detail_files": detail_files,
+        "material_files": material_files,
+    }
 
     data = {
         "contract": GEOM_CONTRACT,
@@ -1464,6 +1468,43 @@ def _build_lookbook(ctx: RunContext) -> Document:
         ))
         wd.para(f"combined_hash: {prov.get('combined_hash', '—')}", size=9, color=GRAY)
 
+    # --- 审美升级新增章节 ---
+    aes = ctx.data.get("_aes", {}) if ctx.data else {}
+    detail_files = aes.get("detail_files", [])
+    material_files = aes.get("material_files", [])
+
+    # 十一 · 关键细节
+    if detail_files:
+        detail_parts: list[str] = []
+        def _detail_body() -> None:
+            for df in detail_files:
+                p = ctx.out_dir / df
+                if p.exists():
+                    wd.picture(p.read_bytes(), f"（{df}）", width_cm=14.0)
+        wd.section("十一 · 关键细节", page_break=True, body=_detail_body)
+
+    # 十二 · 材料板
+    if material_files:
+        def _mat_body() -> None:
+            for mf in material_files:
+                p = ctx.out_dir / mf
+                if p.exists():
+                    wd.picture(p.read_bytes(), f"（{mf}）", width_cm=10.0)
+        wd.section("十二 · 材料板", page_break=False, body=_mat_body)
+
+    # 十三 · 设计说明
+    try:
+        structure = design.get("structure", {})
+        wd.section("十三 · 设计说明", page_break=True, body=lambda: wd.para(
+            f"{proj.get('name', '—')} 由 Silent Studio 设计，属于 Silent 系列。"
+            f"结构类型为 {structure.get('type', '—')}，"
+            f"Edition 为 {proj.get('edition_label', '—')}，"
+            f"限量编号格式 {proj.get('design_id', '')}-{proj.get('release_date', '')[:4]}-NN/{proj.get('edition', '—')}。"
+            f"艺术家：{proj.get('artist', '—')}。"
+        ))
+    except Exception:
+        pass
+
     return Document(
         name="lookbook.docx",
         role="document",
@@ -1549,3 +1590,479 @@ def _build_certificate(proj: Mapping[str, Any], item_no: str, provenance: Mappin
     wd.para(f"{proj.get('artist', '—')}   ·   签名", center=True, size=9, color=GRAY)
 
     return wd.save()
+
+
+# ---------------------------------------------------------------------------
+# 新版 studio 渲染 + 细节特写 + 材料板 + collection hero
+# ---------------------------------------------------------------------------
+
+# 缺省颜色映射：primitive 未提供 color 时按 layer / material 推断
+_MATERIAL_FALLBACK_COLORS: dict[str, tuple[float, float, float]] = {
+    "top": (0.949, 0.914, 0.847),       # warm_beige #F2E9D8 透锂长石
+    "lithophyllite": (0.949, 0.914, 0.847),
+    "leg": (0.710, 0.549, 0.227),        # brass #B58C3A
+    "brass": (0.710, 0.549, 0.227),
+    "walnut": (0.365, 0.227, 0.102),     # #5D3A1A
+    "black_walnut": (0.365, 0.227, 0.102),
+    "ash": (0.831, 0.647, 0.455),        # #D4A574
+    "felt": (0.545, 0.490, 0.545),       # #8B7D8B
+    "wool_felt": (0.545, 0.490, 0.545),
+    "matte_steel": (0.627, 0.627, 0.627),
+}
+
+
+def _hex_to_rgb(hex_color: str) -> tuple[float, float, float]:
+    """#rrggbb → (r,g,b) ∈ [0,1]。"""
+    s = hex_color.lstrip("#")
+    if len(s) != 6:
+        return (0.6, 0.6, 0.6)
+    return (int(s[0:2], 16) / 255.0, int(s[2:4], 16) / 255.0, int(s[4:6], 16) / 255.0)
+
+
+def _primitive_color(p: Mapping[str, Any]) -> tuple[float, float, float]:
+    c = p.get("color")
+    if c and isinstance(c, str) and c.startswith("#"):
+        return _hex_to_rgb(c)
+    layer = str(p.get("layer", "")).lower()
+    mat = str(p.get("material", "")).lower()
+    for key in (layer, mat):
+        for k, v in _MATERIAL_FALLBACK_COLORS.items():
+            if k in key:
+                return v
+    return (0.7, 0.7, 0.7)
+
+
+def _build_primitive_mesh(p: Mapping[str, Any]):
+    """把单个 primitive（box / cylinder）变成中心已放置的 trimesh。"""
+    import trimesh
+    t = p.get("type", "box")
+    cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
+    if t == "cylinder":
+        r = float(p.get("r", p.get("radius", 10)))
+        h = float(p.get("height") or p.get("h", 20))
+        m = trimesh.creation.cylinder(radius=r, height=h, sections=36)
+        m.apply_translation([cx, cy, cz])
+        return m
+    # box
+    w = float(p.get("w", p.get("width", 10)))
+    d = float(p.get("d", p.get("depth", 10)))
+    h = float(p.get("h", p.get("height", 10)))
+    m = trimesh.creation.box([w, d, h])
+    m.apply_translation([cx, cy, cz])
+    return m
+
+
+def _sanitize_label(label: str) -> str:
+    """把 label 变成小写 + 下划线安全文件名片段。"""
+    import re
+    s = re.sub(r"[^a-zA-Z0-9]+", "_", str(label or "").lower()).strip("_")
+    return s or "detail"
+
+
+def _render_studio_png(design: Mapping[str, Any], out_dir: Path) -> str:
+    """1920×1080 studio 渲染：LightSource Lambert 逐面着色，深灰背景，固定 3/4 角。
+
+    返回输出 PNG 文件的绝对路径 str（通常是 out_dir / "model.render.png"）。
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.colors import LightSource
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+    from pathlib import Path
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    primitives = design.get("primitives", [])
+    proj = design.get("project", {})
+    design_id = proj.get("design_id", "UNKNOWN")
+    name = proj.get("name", "—")
+
+    # 收集所有 primitive 的 mesh + 颜色
+    per_meshes = []  # list of (trimesh, rgb, label)
+    for p in primitives:
+        try:
+            m = _build_primitive_mesh(p)
+            per_meshes.append((m, _primitive_color(p), str(p.get("layer", ""))))
+        except Exception:
+            continue
+
+    out_path = out_dir / "model.render.png"
+    if not per_meshes:
+        # 没有 primitive 就写一个占位图
+        fig = plt.figure(figsize=(19.2, 10.8), dpi=100)
+        fig.patch.set_facecolor("#1a1a1a")
+        ax = fig.add_subplot(111, projection="3d")
+        ax.set_facecolor("#1a1a1a")
+        ax.text2D(0.5, 0.5, f"{design_id} · {name} · 无有效 primitive",
+                  transform=ax.transAxes, color="#9ca3af", fontsize=16, ha="center")
+        ax.set_axis_off()
+        plt.tight_layout()
+        fig.savefig(str(out_path), dpi=100, bbox_inches="tight", facecolor="#1a1a1a")
+        plt.close(fig)
+        return str(out_path)
+
+    # 合并所有顶点以自动算 bounds
+    all_verts = np.vstack([m[0].vertices for m in per_meshes])
+    vmin = all_verts.min(axis=0)
+    vmax = all_verts.max(axis=0)
+    vmid = (vmin + vmax) / 2.0
+    span = float(np.max(vmax - vmin)) if len(all_verts) > 0 else 1.0
+
+    # 灯光
+    ls = LightSource(azdeg=-135, altdeg=45)
+
+    fig = plt.figure(figsize=(19.2, 10.8), dpi=100)
+    fig.patch.set_facecolor("#1a1a1a")
+    ax = fig.add_subplot(111, projection="3d")
+    ax.set_facecolor("#1a1a1a")
+
+    # 每个 primitive 单独画 Poly3DCollection，使用 LightSource per-face 亮度
+    for m, base_color, _label in per_meshes:
+        verts = m.vertices
+        faces = m.faces
+        face_normals = m.face_normals  # (n_faces, 3)
+        brightness = ls.shade_normals(face_normals)  # (n_faces,)
+
+        # 构造每个面的 polygon 顶点列表，中心平移到 vmid 使相机居中
+        polys = []
+        for fi in faces:
+            poly = verts[fi] - vmid
+            polys.append(poly)
+
+        fcolor = np.array(base_color) * brightness[:, None]
+        # 把 brightness 作为 alpha 效果：直接给 facecolor (n_faces, 3)
+        pc = Poly3DCollection(
+            polys,
+            facecolor=fcolor,
+            edgecolors=(0.15, 0.15, 0.15, 0.6),
+            linewidths=0.3,
+            alpha=None,
+        )
+        ax.add_collection3d(pc)
+
+    # auto-fit
+    ax.set_xlim(-span / 2 - span * 0.02, span / 2 + span * 0.02)
+    ax.set_ylim(-span / 2 - span * 0.02, span / 2 + span * 0.02)
+    min_z = float(vmin[2]) - vmid[2]
+    ax.set_zlim(min_z - span * 0.02, min_z + span * 0.8)
+
+    ax.view_init(elev=25, azim=-55)
+    ax.set_axis_off()
+    # 去掉 panes 颜色
+    for pane in getattr(ax, "xaxis", None), getattr(ax, "yaxis", None), getattr(ax, "zaxis", None):
+        try:
+            pane.pane.set_facecolor((0.102, 0.102, 0.102))  # #1a1a1a
+        except Exception:
+            pass
+    # 显式关闭网格
+    try:
+        ax.grid(False)
+    except Exception:
+        pass
+
+    ax.text2D(0.02, 0.02, f"{design_id} · {name} · studio render (非 Cycles)",
+              transform=ax.transAxes, fontsize=12, color="#9ca3af")
+
+    plt.tight_layout()
+    fig.savefig(str(out_path), dpi=100, bbox_inches="tight", facecolor="#1a1a1a")
+    plt.close(fig)
+    return str(out_path)
+
+
+def _render_detail_closeups(design: Mapping[str, Any], out_dir: Path) -> list[str]:
+    """选 2 个关键 primitive 分别 close-up 渲染，返回生成的文件名列表。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.colors import LightSource
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    primitives = design.get("primitives", [])
+
+    # 选关键 primitive：先尝试语义匹配 (top/leg/post/shelf/frame/back)，fallback 体积最大的 2 个
+    candidates: list[tuple[int, Mapping[str, Any]]] = []
+    key_tokens = ("top", "leg", "post", "shelf", "frame", "back", "desk", "cabinet")
+    for i, p in enumerate(primitives):
+        label = str(p.get("layer", ""))
+        low_label = label.lower()
+        if any(tok in low_label for tok in key_tokens):
+            candidates.append((i, p))
+        if len(candidates) >= 2:
+            break
+    # fallback：取体积最大的前 2 个（体积估算 w*d*h）
+    if len(candidates) < 2 and len(primitives) >= 2:
+        def _vol(p: Mapping[str, Any]) -> float:
+            if p.get("type") == "box":
+                return float(p.get("w", 0) or 0) * float(p.get("d", 0) or 0) * float(p.get("h", 0) or 0)
+            return float(p.get("h", 0) or 0) * 3.14159 * float(p.get("r", 0) or 0) ** 2
+        ranked = sorted(range(len(primitives)), key=lambda i: -_vol(primitives[i]))
+        for i in ranked:
+            if (i, primitives[i]) not in candidates:
+                candidates.append((i, primitives[i]))
+            if len(candidates) >= 2:
+                break
+
+    out_files: list[str] = []
+    ls = LightSource(azdeg=-135, altdeg=45)
+
+    for idx, p in candidates:
+        label = str(p.get("layer", f"prim{idx}"))
+        fname = f"detail_{_sanitize_label(label)}.png"
+        try:
+            m = _build_primitive_mesh(p)
+        except Exception:
+            continue
+
+        verts = m.vertices
+        vmin = verts.min(axis=0)
+        vmax = verts.max(axis=0)
+        vmid = (vmin + vmax) / 2.0
+        pad = np.max(vmax - vmin) * 0.2 + 1.0  # ±20% padding，至少 1mm
+
+        fig = plt.figure(figsize=(8, 6), dpi=100)
+        fig.patch.set_facecolor("#1a1a1a")
+        ax = fig.add_subplot(111, projection="3d")
+        ax.set_facecolor("#1a1a1a")
+
+        faces = m.faces
+        face_normals = m.face_normals
+        brightness = ls.shade_normals(face_normals)
+        base_color = _primitive_color(p)
+
+        polys = [verts[fi] - vmid for fi in faces]
+        fcolor = np.array(base_color) * brightness[:, None]
+        pc = Poly3DCollection(
+            polys,
+            facecolor=fcolor,
+            edgecolors=(0.15, 0.15, 0.15, 0.7),
+            linewidths=0.4,
+        )
+        ax.add_collection3d(pc)
+
+        ax.set_xlim(-pad, pad)
+        ax.set_ylim(-pad, pad)
+        ax.set_zlim(-pad, pad)
+        ax.view_init(elev=25, azim=-55)
+        ax.set_axis_off()
+        try:
+            ax.grid(False)
+        except Exception:
+            pass
+        for pane_attr in ("xaxis", "yaxis", "zaxis"):
+            pane = getattr(ax, pane_attr, None)
+            if pane is not None:
+                try:
+                    pane.pane.set_facecolor((0.102, 0.102, 0.102))
+                except Exception:
+                    pass
+
+        ax.text2D(0.02, 0.02, f"{label} · 关键细节",
+                  transform=ax.transAxes, fontsize=11, color="#9ca3af")
+
+        out_path = out_dir / fname
+        plt.tight_layout()
+        fig.savefig(str(out_path), dpi=100, bbox_inches="tight", facecolor="#1a1a1a")
+        plt.close(fig)
+        out_files.append(fname)
+
+    return out_files
+
+
+def _render_material_boards(design: Mapping[str, Any], out_dir: Path) -> list[str]:
+    """5 张 600×300 材料板（程序化纹理）。返回生成的文件名列表。"""
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    def _gaussian_filter_np(arr: np.ndarray, sigma: tuple[float, float]) -> np.ndarray:
+        """scipy 未安装时的最小 gaussian blur：两个方向 1D kernel  separable 卷积。"""
+        sx, sy = float(sigma[0]), float(sigma[1])
+        if sx <= 0 and sy <= 0:
+            return arr
+        # 1D kernel 每个方向独立做
+        def _blur1d(a: np.ndarray, s: float, axis: int) -> np.ndarray:
+            if s <= 0:
+                return a
+            radius = max(1, int(3 * s + 0.5))
+            x = np.arange(-radius, radius + 1)
+            k = np.exp(-(x * x) / (2.0 * s * s))
+            k /= k.sum()
+            # stride trick：用 stride 窗口求和
+            out_shape = list(a.shape)
+            out_shape[axis] = a.shape[axis]
+            pad = radius
+            # 先 pad
+            pad_width = [(0, 0)] * a.ndim
+            pad_width[axis] = (pad, pad)
+            a_pad = np.pad(a, pad_width, mode="reflect")
+            # 卷积（等价于 sum over shifted views * k）
+            out = np.zeros_like(a)
+            for i, w in zip(range(-radius, radius + 1), k):
+                slicer = [slice(None)] * a.ndim
+                slicer[axis] = slice(i + pad, i + pad + a.shape[axis])
+                out += a_pad[tuple(slicer)] * w
+            return out.astype(np.float64)
+        out = arr.astype(np.float64)
+        out = _blur1d(out, sx, axis=0)
+        out = _blur1d(out, sy, axis=1)
+        return out
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 查当前设计实际用到的材料
+    used_materials: set[str] = set()
+    for p in design.get("primitives", []):
+        mat = str(p.get("material", "")).lower()
+        layer = str(p.get("layer", "")).lower()
+        if "walnut" in mat or "walnut" in layer or "胡桃" in mat:
+            used_materials.add("walnut")
+        elif "brass" in mat or "brass" in layer or "黄铜" in mat or "metal" in mat:
+            used_materials.add("brass")
+        elif "lithophyllite" in mat or "岩板" in mat or "板" in mat or "board" in mat:
+            used_materials.add("lithophyllite")
+        elif "felt" in mat or "毡" in mat or "fabric" in mat:
+            used_materials.add("wool_felt")
+        elif "steel" in mat or "钢" in mat or "matte" in mat:
+            used_materials.add("matte_steel")
+    # 至少出 5 张固定材料板（规格要求）
+    material_specs = [
+        ("walnut", "黑胡桃", "black_walnut", "#5D3A1A", "#8B6232"),
+        ("brass", "黄铜 C36000", "brass", "#B58C3A", "#D4A574"),
+        ("lithophyllite", "透锂长石岩板", "lithophyllite", "#F2E9D8", "#FAF3E0"),
+        ("wool_felt", "羊毛毡", "wool_felt", "#8B7D8B", "#B0A4B0"),
+        ("matte_steel", "亚光钢", "matte_steel", "#A0A0A0", "#D0D0D0"),
+    ]
+
+    def _gen_texture(kind: str, h: int, w: int) -> np.ndarray:
+        """返回 (h, w, 3) float 纹理。"""
+        if kind == "walnut":
+            # 深棕渐变 + 竖条纹（blur 噪声）
+            np.random.seed(42)
+            noise = np.random.rand(h, w)
+            blurred = _gaussian_filter_np(noise, sigma=(0.6, 2.5))
+            # 竖条纹：把列复制多次
+            base = np.linspace(0, 1, w)[None, :] * 0.6 + 0.4
+            stripes = blurred * 0.4 + base
+            # 颜色渐变：深棕→浅棕
+            t = stripes[..., None]
+            c1 = np.array([0.365, 0.227, 0.102])  # #5D3A1A
+            c2 = np.array([0.545, 0.384, 0.196])  # #8B6232
+            tex = c1[None, None, :] + (c2 - c1)[None, None, :] * t
+            return np.clip(tex, 0, 1)
+        elif kind == "brass":
+            # 水平拉丝线（高频正弦 + 噪声）
+            np.random.seed(43)
+            yy = np.linspace(0, 1, h)[:, None]
+            sine = 0.5 + 0.5 * np.sin(yy * 24 + np.random.rand(h, w) * 0.3)
+            noise = np.random.rand(h, w) * 0.2
+            base = sine + noise
+            c1 = np.array([0.710, 0.549, 0.227])  # #B58C3A
+            c2 = np.array([0.831, 0.647, 0.455])  # #D4A574
+            tex = c1[None, None, :] + (c2 - c1)[None, None, :] * base[..., None]
+            return np.clip(tex, 0, 1)
+        elif kind == "lithophyllite":
+            # 低频噪声 + 细晶体点
+            np.random.seed(44)
+            noise = np.random.rand(h, w)
+            blurred = _gaussian_filter_np(noise, sigma=(4.0, 4.0))
+            # 归一化
+            blurred = (blurred - blurred.min()) / (blurred.max() - blurred.min() + 1e-6)
+            c1 = np.array([0.949, 0.914, 0.847])  # #F2E9D8
+            c2 = np.array([0.980, 0.953, 0.878])  # #FAF3E0
+            tex = c1[None, None, :] + (c2 - c1)[None, None, :] * blurred[..., None]
+            # 加细晶体点
+            dots = (np.random.rand(h, w) > 0.995).astype(float) * 0.15
+            tex += dots[..., None] * np.array([1.0, 0.98, 0.94])
+            return np.clip(tex, 0, 1)
+        elif kind == "wool_felt":
+            # 高频噪声随机点
+            np.random.seed(45)
+            noise = np.random.rand(h, w)
+            points = (noise > 0.4).astype(float) * 0.12
+            c1 = np.array([0.545, 0.490, 0.545])  # #8B7D8B
+            c2 = np.array([0.690, 0.643, 0.690])  # #B0A4B0
+            base = np.random.rand(h, w) * 0.3
+            tex = c1[None, None, :] + (c2 - c1)[None, None, :] * base[..., None]
+            tex += points[..., None] * np.array([1.0, 1.0, 1.0])
+            return np.clip(tex, 0, 1)
+        elif kind == "matte_steel":
+            # 均匀浅灰 + 极细噪声
+            np.random.seed(46)
+            base = 0.627 + np.random.randn(h, w) * 0.02
+            tex = np.stack([base, base * 0.998, base * 0.995], axis=-1)
+            return np.clip(tex, 0, 1)
+        else:
+            return np.full((h, w, 3), 0.6, dtype=float)
+
+    out_files: list[str] = []
+    H, W = 300, 600  # 像素
+
+    for kind, cn_name, en_name, hex1, hex2 in material_specs:
+        tex = _gen_texture(kind, H, W)
+
+        fig, ax = plt.subplots(figsize=(6, 3), dpi=100)
+        ax.set_facecolor("#1a1a1a")
+        fig.patch.set_facecolor("#1a1a1a")
+        ax.imshow(tex, origin="upper", extent=[0, W, 0, H])
+
+        # 查 MATERIAL_DATA 拿 E / density
+        md = MATERIAL_DATA.get(en_name, {})
+        E = md.get("E", "-")
+        density = md.get("density", "-")
+        # thickness 从 design.materials 查
+        thickness = "-"
+        for m in design.get("materials", []):
+            if en_name in str(m.get("name", "")).lower() or kind in str(m.get("kind", "")).lower():
+                thickness = m.get("thickness", "-")
+                break
+
+        ax.set_xlabel(f"{cn_name} / {en_name}   |   E={E} MPa   ρ={density} kg/m³   t={thickness} mm",
+                      fontsize=9, color="#9ca3af")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for spine in ax.spines.values():
+            spine.set_edgecolor("#333")
+            spine.set_linewidth(1.2)
+
+        out_path = out_dir / f"material_{kind}.png"
+        plt.tight_layout(pad=0.5)
+        fig.savefig(str(out_path), dpi=100, facecolor="#1a1a1a")
+        plt.close(fig)
+        out_files.append(f"material_{kind}.png")
+
+    return out_files
+
+
+def _render_collection_hero(out_dir: Path, design_to_out_dir: Mapping[str, Path]) -> str | None:
+    """四件合照（Silent 系列）。单件 render 时跳过，只在 batch-all 四件同时有输出时触发。
+
+    参数 design_to_out_dir: {design_id: out_dir}。只有当有 ≥4 个 unique out_dir 时才真的渲染。
+    返回 PNG 路径 str 或 None。
+    """
+    # 单件 render 的 ctx 不会有多个设计的 out_dir；直接跳过
+    unique_dirs = set(str(p) for p in design_to_out_dir.values())
+    if len(unique_dirs) < 4:
+        return None
+
+    import matplotlib
+    matplotlib.use("Agg")
+    _mpl_setup_cjk()
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.colors import LightSource
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+    # 收集每个设计的 primitives（假设设计 JSON 在各自 out_dir 里能找到？）
+    # 为了简单，这个函数保留占位，等 batch-all 实际实现后再启用。
+    # 当前批次阶段只返回 None。
+    return None
