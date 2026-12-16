@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-xdist>=3.5", "ezdxf>=1.1", "ruff>=0.6",
+dev = ["pytest>=8.0", "pytest-xdist>=3.5", "ezdxf>=1.4.5", "ruff>=0.6",
        "numpy>=1.24", "matplotlib>=3.7", "trimesh>=4.0", "shapely>=2.0",
        "cadquery>=2.6"]
 
