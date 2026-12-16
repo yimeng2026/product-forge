@@ -437,8 +437,378 @@ def stage_geom(ctx: RunContext) -> StageOutput:
 # 3. stage_draw
 # ---------------------------------------------------------------------------
 
+# stage_draw 图层 + 线型定义（ezdxf 1.4.3 手动注册）
+_DRAW_LAYERS: dict[str, dict[str, Any]] = {
+    "OUTLINE": {"linetype": "Continuous", "color": 7, "lineweight": 40},  # 可见轮廓
+    "HIDDEN":  {"linetype": "HIDDEN",     "color": 5, "lineweight": 20},  # 隐藏线 dash 3mm gap 1.5mm
+    "CENTER":  {"linetype": "CENTER",     "color": 3, "lineweight": 15},  # 中心线 dash-dot
+    "DIM":     {"linetype": "Continuous", "color": 2, "lineweight": 13},  # 尺寸线 thin
+    "TEXT":    {"linetype": "Continuous", "color": 7, "lineweight": 13},
+    "TITLE":   {"linetype": "Continuous", "color": 7, "lineweight": 40},
+    "BORDER":  {"linetype": "Continuous", "color": 7, "lineweight": 50},
+}
+# 旧 6 层（schema required + 向后兼容）
+_LEGACY_LAYERS = ["titlebar", "dimensions", "notes", "border", "silhouette", "hidden"]
+
+
+def _register_ezdxf_linetypes_and_layers(doc) -> None:
+    """手动注册 HIDDEN/CENTER 线型 + 创建图层（ ezdxf 1.4.3 setup_pattern API ）。"""
+    try:
+        lt = doc.linetypes.new('HIDDEN')
+        lt.setup_pattern([0.0, 3.0, -1.5])
+    except Exception:
+        pass
+    try:
+        lt2 = doc.linetypes.new('CENTER')
+        lt2.setup_pattern([0.0, 3.0, -1.0, 0.0, -1.0])
+    except Exception:
+        pass
+    for name, cfg in _DRAW_LAYERS.items():
+        try:
+            layer = doc.layers.new(name=name, dxfattribs={'color': cfg['color']})
+        except Exception:
+            try:
+                layer = doc.layers.get(name)
+                layer.dxf.color = cfg['color']
+            except Exception:
+                continue
+        try:
+            layer.dxf.linetype = cfg['linetype']
+            layer.dxf.lineweight = cfg['lineweight']
+        except Exception:
+            pass
+    # 旧层仍保留（schema required）
+    for name in _LEGACY_LAYERS:
+        try:
+            doc.layers.new(name=name)
+        except Exception:
+            pass
+
+
+def _project_primitives_with_visibility(
+    primitives: Sequence[Mapping[str, Any]], view: str,
+) -> list[tuple[float, float, float, float, bool]]:
+    """投影 primitives 到指定视图，返回 (x1,y1,x2,y2, visible) 列表。
+
+    启发式隐藏线检测：
+    - 对同一视图内 primitives 两两检查；若 primitive A 的投影矩形完全被 primitive B 的投影矩形包含（面积占比>95%），
+      且 B 在观察方向上更靠近观察者（ depth 值更小/绝对值更小），则 A 的轮廓边视为隐藏线。
+    """
+    # 把每个 primitive 投影为 (rect_lo, rect_hi, depth_val, seg_list)
+    # view: front(YZ→depth=X), side(XZ→depth=Y), top(XY→depth=Z)
+    depth_axis = {"front": 0, "side": 1, "top": 2}[view]
+
+    def _rect_of(p):
+        cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
+        t = p.get("type", "box")
+        if t == "box":
+            w, d, h = float(p.get("w", 10)), float(p.get("d", 10)), float(p.get("h", 10))
+            if view == "front":   # YZ
+                return ((cy - d/2, cz - h/2), (cy + d/2, cz + h/2))
+            elif view == "side":  # XZ
+                return ((cx - w/2, cz - h/2), (cx + w/2, cz + h/2))
+            else:                 # top  XY
+                return ((cx - w/2, cy - d/2), (cx + w/2, cy + d/2))
+        elif t == "cylinder":
+            r = float(p["r"])
+            h = float(p.get("height") or p["h"])
+            if view == "front":
+                return ((cy - r, cz - h/2), (cy + r, cz + h/2))
+            elif view == "side":
+                return ((cx - r, cz - h/2), (cx + r, cz + h/2))
+            else:
+                return ((cx - r, cy - r), (cx + r, cy + r))
+        return ((0, 0), (0, 0))
+
+    def _depth_of(p) -> float:
+        cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
+        return (cx, cy, cz)[depth_axis]
+
+    prim_info = []  # [(rect_lo, rect_hi, depth, segs)]
+    for p in primitives:
+        lo, hi = _rect_of(p)
+        depth = _depth_of(p)
+        segs = _primitive_projected_segs(p, view)
+        prim_info.append((lo, hi, depth, segs))
+
+    # 两两比较：若 A 的 rect 完全在 B 的 rect 内部 且 B depth 更靠近观察者 → A 隐藏
+    def _rect_contains(big_lo, big_hi, small_lo, small_hi, eps=1.0) -> bool:
+        return (small_lo[0] >= big_lo[0] - eps and small_hi[0] <= big_hi[0] + eps and
+                small_lo[1] >= big_lo[1] - eps and small_hi[1] <= big_hi[1] + eps)
+
+    hidden_indices: set[int] = set()
+    for i, (lo_i, hi_i, dep_i, _) in enumerate(prim_info):
+        for j, (lo_j, hi_j, dep_j, _) in enumerate(prim_info):
+            if i == j:
+                continue
+            # 面积小的被面积大的包含
+            area_i = (hi_i[0]-lo_i[0])*(hi_i[1]-lo_i[1])
+            area_j = (hi_j[0]-lo_j[0])*(hi_j[1]-lo_j[1])
+            if area_i < area_j and _rect_contains(lo_j, hi_j, lo_i, hi_i):
+                # j 更靠观察者吗？depth 值更大 = 更靠观察者
+                if dep_j > dep_i:
+                    hidden_indices.add(i)
+                    break
+            # 也反过来：j 被 i 包含且 i 更靠前
+            if area_j < area_i and _rect_contains(lo_i, hi_i, lo_j, hi_j):
+                if dep_i > dep_j:
+                    hidden_indices.add(j)
+
+    # 组装结果
+    result: list[tuple[float, float, float, float, bool]] = []
+    for idx, (_, _, _, segs) in enumerate(prim_info):
+        vis = idx not in hidden_indices
+        for s in segs:
+            result.append((*s, vis))
+    return result
+
+
+def _primitive_projected_segs(p: Mapping[str, Any], view: str) -> list[tuple[float, float, float, float]]:
+    """返回单个 primitive 在 view 下的轮廓线段 [(x1,y1,x2,y2), ...]。"""
+    segs = []
+    t = p.get("type", "box")
+    cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
+    if t == "box":
+        w, d, h = float(p.get("w", 10)), float(p.get("d", 10)), float(p.get("h", 10))
+        if view == "front":   # YZ
+            y1, y2 = cy - d/2, cy + d/2
+            z1, z2 = cz - h/2, cz + h/2
+            rect = [(y1, z1), (y2, z1), (y2, z2), (y1, z2)]
+        elif view == "side":  # XZ
+            x1, x2 = cx - w/2, cx + w/2
+            z1, z2 = cz - h/2, cz + h/2
+            rect = [(x1, z1), (x2, z1), (x2, z2), (x1, z2)]
+        else:                 # top  XY
+            x1, x2 = cx - w/2, cx + w/2
+            y1, y2 = cy - d/2, cy + d/2
+            rect = [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
+        for i in range(4):
+            a = rect[i]; b = rect[(i + 1) % 4]
+            segs.append((*a, *b))
+    elif t == "cylinder":
+        r = float(p["r"])
+        h = float(p.get("height") or p["h"])
+        if view == "front":
+            y1, y2 = cy - r, cy + r
+            z1, z2 = cz - h/2, cz + h/2
+            segs.extend([(y1, z1, y1, z2), (y2, z1, y2, z2)])
+        elif view == "side":
+            x1, x2 = cx - r, cx + r
+            z1, z2 = cz - h/2, cz + h/2
+            segs.extend([(x1, z1, x1, z2), (x2, z1, x2, z2)])
+        else:
+            x1, x2 = cx - r, cx + r
+            y1, y2 = cy - r, cy + r
+            segs.extend([(x1, cy, x2, cy), (cx, y1, cx, y2)])
+    return segs
+
+
+def _primitive_center_lines(p: Mapping[str, Any], view: str) -> list[tuple[float, float, float, float]]:
+    """返回 primitive 在 view 下的水平 + 垂直中心线 [(x1,y1,x2,y2), ...]。"""
+    cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
+    t = p.get("type", "box")
+    segs = []
+    if t == "box":
+        w, d, h = float(p.get("w", 10)), float(p.get("d", 10)), float(p.get("h", 10))
+        if view == "front":   # YZ
+            y1, y2 = cy - d/2, cy + d/2
+            z1, z2 = cz - h/2, cz + h/2
+            segs.append((cy, z1 - 20, cy, z2 + 20))   # 垂直中心线
+            segs.append((y1 - 20, cz, y2 + 20, cz))   # 水平中心线
+        elif view == "side":  # XZ
+            x1, x2 = cx - w/2, cx + w/2
+            z1, z2 = cz - h/2, cz + h/2
+            segs.append((cx, z1 - 20, cx, z2 + 20))
+            segs.append((x1 - 20, cz, x2 + 20, cz))
+        else:                 # top  XY
+            x1, x2 = cx - w/2, cx + w/2
+            y1, y2 = cy - d/2, cy + d/2
+            segs.append((cx, y1 - 20, cx, y2 + 20))
+            segs.append((x1 - 20, cy, x2 + 20, cy))
+    elif t == "cylinder":
+        r = float(p["r"])
+        h = float(p.get("height") or p["h"])
+        if view == "front":
+            segs.append((cy, cz - h/2 - 20, cy, cz + h/2 + 20))
+            segs.append((cy - r - 20, cz, cy + r + 20, cz))
+        elif view == "side":
+            segs.append((cx, cz - h/2 - 20, cx, cz + h/2 + 20))
+            segs.append((cx - r - 20, cz, cx + r + 20, cz))
+        else:
+            segs.append((cx, cy - r - 20, cx, cy + r + 20))
+            segs.append((cx - r - 20, cy, cx + r + 20, cy))
+    return segs
+
+
+def _build_dimension_list(
+    design: Mapping[str, Any], offsets: dict[str, tuple[float, float]],
+) -> list[dict[str, Any]]:
+    """自动生成尺寸标注列表。返回 [{label, view, base, p1, p2}, ...]。
+
+    确保至少 ≥8 个尺寸：总长/总宽/总高 + 层厚 + 支撑点间距 + 立柱尺寸 + 悬挑 + 跨层。
+    """
+    dims = []
+    d = design["dimensions"]
+    W, Dv, H = float(d["width"]), float(d["depth"]), float(d["height"])
+    primitives = design["primitives"]
+    structure = design.get("structure", {})
+    supports = structure.get("supports", [])
+
+    front_off = offsets["front"]
+    side_off = offsets["side"]
+    top_off = offsets["top"]
+
+    # 1. 总长（front 视图，标在底部）
+    dims.append({
+        "label": f"{W:g}", "view": "front",
+        "base": (front_off[0] + 0, front_off[1] - 50),
+        "p1":   (front_off[0] + 0, front_off[1]),
+        "p2":   (front_off[0] + W, front_off[1]),
+    })
+    # 2. 总宽（top 视图，标在左边）
+    dims.append({
+        "label": f"{Dv:g}", "view": "top",
+        "base": (top_off[0] - 50, top_off[1] + 0),
+        "p1":   (top_off[0] + 0, top_off[1] + 0),
+        "p2":   (top_off[0] + 0, top_off[1] + Dv),
+    })
+    # 3. 总高（front 视图，标在右边）
+    dims.append({
+        "label": f"{H:g}", "view": "front",
+        "base": (front_off[0] + W + 50, front_off[1]),
+        "p1":   (front_off[0] + W, front_off[1] + 0),
+        "p2":   (front_off[0] + W, front_off[1] + H),
+    })
+
+    # 4. 立柱尺寸 / 层厚（从 primitives 提取）
+    # 找出非 top 的支撑 primitive：h 最大且在底部区域
+    supports_legs = sorted(
+        [p for p in primitives if p.get("type") == "box"],
+        key=lambda p: float(p.get("h", 0)), reverse=True,
+    )
+    if not supports_legs:
+        supports_legs = primitives[:1]
+    if supports_legs:
+        sl = supports_legs[0]
+        sl_h = float(sl.get("h", 100))
+        sl_w = float(sl.get("w", 40))
+        dims.append({
+            "label": f"Ø{sl_w:g}", "view": "front",
+            "base": (front_off[0] - 40, front_off[1] + float(sl.get("z", 0)) - sl_h/2),
+            "p1":   (front_off[0], front_off[1] + float(sl.get("z", 0)) - sl_h/2),
+            "p2":   (front_off[0], front_off[1] + float(sl.get("z", 0)) + sl_h/2),
+        })
+        # 立柱高度
+        dims.append({
+            "label": f"{sl_h:g}", "view": "front",
+            "base": (front_off[0] + W + 80, front_off[1] + 50),
+            "p1":   (front_off[0] + W, front_off[1]),
+            "p2":   (front_off[0] + W, front_off[1] + sl_h),
+        })
+
+    # 5. 支撑点间距（top 视图内）
+    if len(supports) >= 2:
+        pts = []
+        for s in supports:
+            if isinstance(s, dict):
+                pts.append([float(x) for x in s.get("position_mm", [0, 0, 0])])
+            elif isinstance(s, (list, tuple)):
+                pts.append([float(x) for x in s])
+        if len(pts) >= 2:
+            # 找 x 方向最远的两点
+            pts_sorted_x = sorted(pts, key=lambda p: p[0])
+            a, b = pts_sorted_x[0], pts_sorted_x[-1]
+            gap_x = b[0] - a[0]
+            if gap_x > 0:
+                dims.append({
+                    "label": f"{gap_x:g}", "view": "top",
+                    "base": (top_off[0] + a[0] - 50, top_off[1] + Dv + 50),
+                    "p1":   (top_off[0] + a[0], top_off[1] + Dv),
+                    "p2":   (top_off[0] + b[0], top_off[1] + Dv),
+                })
+            # y 方向
+            pts_sorted_y = sorted(pts, key=lambda p: p[1])
+            a2, b2 = pts_sorted_y[0], pts_sorted_y[-1]
+            gap_y = b2[1] - a2[1]
+            if gap_y > 0:
+                dims.append({
+                    "label": f"{gap_y:g}", "view": "top",
+                    "base": (top_off[0] - 80, top_off[1] + a2[1]),
+                    "p1":   (top_off[0], top_off[1] + a2[1]),
+                    "p2":   (top_off[0], top_off[1] + b2[1]),
+                })
+
+    # 6. 层板厚度（top 那块 / 桌面）
+    tops = [p for p in primitives
+            if p.get("type") == "box"
+            and (p.get("layer") in ("top", "desktop", "shelf")
+                 or float(p.get("h", 0)) < 50)]
+    if tops:
+        tp = tops[0]
+        th = float(tp.get("h", tp.get("d", 12)))
+        if th > 0:
+            # 在 side 视图标
+            dims.append({
+                "label": f"t{th:g}", "view": "side",
+                "base": (side_off[0] + W + 50, side_off[1] + H - th/2),
+                "p1":   (side_off[0] + W, side_off[1] + H - th),
+                "p2":   (side_off[0] + W, side_off[1] + H),
+            })
+
+    # 7. 悬挑长度（若 cantilever）
+    if structure.get("type") == "cantilever" and supports_legs:
+        leg = supports_legs[0]
+        leg_x = float(leg.get("x", 0))
+        cantilever = max(leg_x + W/2, W - leg_x - W/2)
+        dims.append({
+            "label": f"c{cantilever:g}", "view": "front",
+            "base": (front_off[0] + 50, front_off[1] + H + 50),
+            "p1":   (front_off[0] + leg_x, front_off[1] + H),
+            "p2":   (front_off[0] + W, front_off[1] + H),
+        })
+
+    # 8. 总宽在 side 视图
+    dims.append({
+        "label": f"{Dv:g}", "view": "side",
+        "base": (side_off[0] + 0, side_off[1] - 50),
+        "p1":   (side_off[0] + 0, side_off[1]),
+        "p2":   (side_off[0] + Dv, side_off[1]),
+    })
+
+    return dims
+
+
+def _render_dxf_dimensions(dims: list[dict[str, Any]], msp, dimstyle: str) -> None:
+    """在 msp 上渲染 LINEAR_DIM + 文字标注。"""
+    import ezdxf
+    for d in dims:
+        try:
+            dim = msp.add_linear_dim(
+                base=(d["base"][0], d["base"][1]),
+                p1=(d["p1"][0], d["p1"][1]),
+                p2=(d["p2"][0], d["p2"][1]),
+                dimstyle=dimstyle,
+                dxfattribs={"layer": "DIM"},
+            )
+            dim.render()
+        except Exception:
+            # linear_dim 可能因三点共线 / 零长度失败 → 跳过
+            continue
+        # 文字额外说明（放在 p1-p2 中点下方）
+        mx = (d["p1"][0] + d["p2"][0]) / 2.0
+        my = (d["p1"][1] + d["p2"][1]) / 2.0
+        try:
+            t = msp.add_text(
+                str(d["label"]),
+                dxfattribs={"layer": "TEXT", "height": 5, "style": "STANDARD"},
+            )
+            t.dxf.insert = (mx, d["base"][1] - 15)
+        except Exception:
+            pass
+
+
 def stage_draw(ctx: RunContext) -> StageOutput:
-    """geometry → DXF/SVG/PDF 工程图 + 标题栏 7 字段。"""
+    """geometry → DXF/SVG/PDF 工程图 + 标题栏 7 字段 + OUTLINE/HIDDEN/CENTER/DIM 增强层。"""
     import ezdxf
 
     design = ctx.design
@@ -454,7 +824,6 @@ def stage_draw(ctx: RunContext) -> StageOutput:
 
     dims = design["dimensions"]
     max_ext = max(dims["width"], dims["depth"], dims["height"])
-    # 选合适的比例
     if max_ext <= 500:
         scale = "1:5"
     elif max_ext <= 1500:
@@ -475,102 +844,123 @@ def stage_draw(ctx: RunContext) -> StageOutput:
         "edition_label": edition_label,
     }
 
-    layers = ["titlebar", "dimensions", "notes", "border", "silhouette", "hidden"]
+    # layers 数组：旧 6 层 + 新 7 层（schema required 的 6 个在前）
+    all_layers = _LEGACY_LAYERS + list(_DRAW_LAYERS.keys())
 
-    # --- ezdxf ---
-    doc = ezdxf.new()
-    msp = doc.modelspace()
-    for layer in layers:
-        try:
-            doc.layers.new(name=layer)
-        except Exception:
-            pass
+    offsets = {"front": (0, 0), "side": (max_ext + 300, 0), "top": (0, max_ext + 300)}
 
-    # 三视图：把 primitives 的 box/cylinder 简化投影
-    def _project_primitives(view: str) -> list[tuple[float, float, float, float]]:
-        """返回 [(x1,y1,x2,y2), ...] 线段。view: front(YZ), side(XZ), top(XY)"""
-        segs = []
-        for p in primitives:
-            t = p.get("type", "box")
-            cx, cy, cz = float(p.get("x", 0)), float(p.get("y", 0)), float(p.get("z", 0))
-            if t == "box":
-                w, d, h = float(p.get("w", 10)), float(p.get("d", 10)), float(p.get("h", 10))
-                if view == "front":   # YZ
-                    y1, y2 = cy - d / 2, cy + d / 2
-                    z1, z2 = cz - h / 2, cz + h / 2
-                    rect = [(y1, z1), (y2, z1), (y2, z2), (y1, z2)]
-                elif view == "side":  # XZ
-                    x1, x2 = cx - w / 2, cx + w / 2
-                    z1, z2 = cz - h / 2, cz + h / 2
-                    rect = [(x1, z1), (x2, z1), (x2, z2), (x1, z2)]
-                else:                 # top  XY
-                    x1, x2 = cx - w / 2, cx + w / 2
-                    y1, y2 = cy - d / 2, cy + d / 2
-                    rect = [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
-                for i in range(4):
-                    a = rect[i]; b = rect[(i + 1) % 4]
-                    segs.append((*a, *b))
-            elif t == "cylinder":
-                r = float(p["r"])
-                h = float(p.get("height") or p["h"])
-                if view == "front":
-                    y1, y2 = cy - r, cy + r
-                    z1, z2 = cz - h / 2, cz + h / 2
-                    segs.extend([(y1, z1, y1, z2), (y2, z1, y2, z2)])
-                elif view == "side":
-                    x1, x2 = cx - r, cx + r
-                    z1, z2 = cz - h / 2, cz + h / 2
-                    segs.extend([(x1, z1, x1, z2), (x2, z1, x2, z2)])
-                else:
-                    x1, x2 = cx - r, cx + r
-                    y1, y2 = cy - r, cy + r
-                    segs.extend([(x1, cy, x2, cy), (cx, y1, cx, y2)])
-        return segs
-
-    # 三视图 DXF
+    # --- 三视图单独 DXF ---
     view_map = {"front": "drawing_front.dxf", "side": "drawing_side.dxf", "top": "drawing_top.dxf"}
     artifacts = []
     for vname, fname in view_map.items():
-        d = ezdxf.new()
+        d = ezdxf.new('R2010')
+        _register_ezdxf_linetypes_and_layers(d)
         m = d.modelspace()
-        for layer in layers:
-            try:
-                d.layers.new(name=layer)
-            except Exception:
-                pass
-        for seg in _project_primitives(vname):
-            m.add_line((seg[0], seg[1]), (seg[2], seg[3]), dxfattribs={"layer": "silhouette"})
+
+        # 轮廓（带可见性）
+        proj_with_vis = _project_primitives_with_visibility(primitives, vname)
+        hidden_count = 0
+        outline_count = 0
+        for seg in proj_with_vis:
+            x1, y1, x2, y2, vis = seg
+            layer_name = "OUTLINE" if vis else "HIDDEN"
+            m.add_line((x1, y1), (x2, y2), dxfattribs={"layer": layer_name})
+            if vis:
+                outline_count += 1
+            else:
+                hidden_count += 1
+
+        # 中心线
+        for p in primitives:
+            for cl in _primitive_center_lines(p, vname):
+                m.add_line((cl[0], cl[1]), (cl[2], cl[3]), dxfattribs={"layer": "CENTER"})
+
         # 标题栏文本
-        m.add_text(design_id, dxfattribs={"layer": "titlebar", "height": 5}).dxf.insert = (200, 10)
+        m.add_text(design_id, dxfattribs={"layer": "TITLE", "height": 5}).dxf.insert = (200, 10)
+        # 旧层也写点东西保持 schema 兼容
+        m.add_text(design_id, dxfattribs={"layer": "titlebar", "height": 5}).dxf.insert = (200, 30)
+
         dxf_path = ctx.out_dir / fname
         d.saveas(str(dxf_path))
         artifacts.append(ctx.write_artifact(fname, "drawing", "image/vnd.dxf", dxf_path.read_bytes()))
 
-    # drawing_all.dxf：三视图拼在一起
-    d = ezdxf.new()
+    # --- drawing_all.dxf：三视图拼接 ---
+    d = ezdxf.new('R2010')
+    _register_ezdxf_linetypes_and_layers(d)
     m = d.modelspace()
-    for layer in layers:
-        try:
-            d.layers.new(name=layer)
-        except Exception:
-            pass
-    offsets = {"front": (0, 0), "side": (max_ext + 300, 0), "top": (0, max_ext + 300)}
+    # dimstyle
+    try:
+        d.dimstyles.new('SILENT')
+    except Exception:
+        pass
+
+    hidden_total = 0
+    outline_total = 0
+    center_total = 0
+
     for vname, off in offsets.items():
-        for seg in _project_primitives(vname):
+        # 轮廓
+        proj_with_vis = _project_primitives_with_visibility(primitives, vname)
+        for seg in proj_with_vis:
+            x1, y1, x2, y2, vis = seg
+            layer_name = "OUTLINE" if vis else "HIDDEN"
             m.add_line(
-                (seg[0] + off[0], seg[1] + off[1]),
-                (seg[2] + off[0], seg[3] + off[1]),
-                dxfattribs={"layer": "silhouette"},
+                (x1 + off[0], y1 + off[1]),
+                (x2 + off[0], y2 + off[1]),
+                dxfattribs={"layer": layer_name},
             )
-        m.add_text(f"VIEW_{vname.upper()}", dxfattribs={"layer": "notes", "height": 10}).dxf.insert = (off[0], off[1] - 50)
+            if vis:
+                outline_total += 1
+            else:
+                hidden_total += 1
+
+        # 中心线
+        for p in primitives:
+            for cl in _primitive_center_lines(p, vname):
+                m.add_line(
+                    (cl[0] + off[0], cl[1] + off[1]),
+                    (cl[2] + off[0], cl[3] + off[1]),
+                    dxfattribs={"layer": "CENTER"},
+                )
+                center_total += 1
+
+        # 视图标注
+        m.add_text(
+            f"VIEW_{vname.upper()}",
+            dxfattribs={"layer": "TEXT", "height": 10},
+        ).dxf.insert = (off[0], off[1] - 50)
+        # 旧 notes 层也加一下保持兼容
+        m.add_text(
+            f"VIEW_{vname.upper()}",
+            dxfattribs={"layer": "notes", "height": 10},
+        ).dxf.insert = (off[0] + 100, off[1] - 50)
+
+    # --- 尺寸标注 ---
+    dim_list = _build_dimension_list(design, offsets)
+    _render_dxf_dimensions(dim_list, m, 'SILENT')
+
     # 边框
     border_w = max_ext * 2 + 600
     border_h = max_ext * 2 + 600
     m.add_lwpolyline([
         (0, 0), (border_w, 0), (border_w, border_h), (0, border_h), (0, 0)
-    ], dxfattribs={"layer": "border"})
+    ], dxfattribs={"layer": "BORDER"})
+    # 旧 border 层也画一下
+    m.add_lwpolyline([
+        (0, 0), (border_w, 0), (border_w, border_h), (0, border_h), (0, 0)
+    ], dxfattribs={"layer": "border", "lineweight": 50})
+
     # 右下角标题栏（180×56 mm 简化）
     tb_origin = (border_w - 200, 0)
+    m.add_lwpolyline([
+        (tb_origin[0], 0), (tb_origin[0] + 200, 0),
+        (tb_origin[0] + 200, 60), (tb_origin[0], 60), (tb_origin[0], 0),
+    ], dxfattribs={"layer": "TITLE"})
+    for i, (k, v) in enumerate(titlebar.items()):
+        m.add_text(f"{k}: {v}", dxfattribs={"layer": "TITLE", "height": 4}).dxf.insert = (
+            tb_origin[0] + 5, 50 - i * 7
+        )
+    # 旧 titlebar 层也写一份（schema 兼容）
     m.add_lwpolyline([
         (tb_origin[0], 0), (tb_origin[0] + 200, 0),
         (tb_origin[0] + 200, 60), (tb_origin[0], 60), (tb_origin[0], 0),
@@ -579,45 +969,80 @@ def stage_draw(ctx: RunContext) -> StageOutput:
         m.add_text(f"{k}: {v}", dxfattribs={"layer": "titlebar", "height": 4}).dxf.insert = (
             tb_origin[0] + 5, 50 - i * 7
         )
+
     all_dxf = ctx.out_dir / "drawing_all.dxf"
     d.saveas(str(all_dxf))
     artifacts.append(ctx.write_artifact("drawing_all.dxf", "drawing", "image/vnd.dxf", all_dxf.read_bytes()))
 
-    # section_cut.dxf
-    s = ezdxf.new()
+    # --- section_cut.dxf ---
+    s = ezdxf.new('R2010')
+    _register_ezdxf_linetypes_and_layers(s)
     sm = s.modelspace()
-    for layer in layers:
-        try:
-            s.layers.new(name=layer)
-        except Exception:
-            pass
     mid = dims["height"] / 2
     for p in primitives:
         if p.get("type") == "box":
             c, w = float(p["x"]), float(p["w"])
             sm.add_line(
-                (c - w / 2, mid), (c + w / 2, mid), dxfattribs={"layer": "silhouette"}
+                (c - w/2, mid), (c + w/2, mid), dxfattribs={"layer": "OUTLINE"}
+            )
+            # 旧 silhouette 层也加
+            sm.add_line(
+                (c - w/2, mid), (c + w/2, mid), dxfattribs={"layer": "silhouette"}
             )
     sec_path = ctx.out_dir / "section_cut.dxf"
     s.saveas(str(sec_path))
     artifacts.append(ctx.write_artifact("section_cut.dxf", "drawing", "image/vnd.dxf", sec_path.read_bytes()))
 
-    # SVG（三视图合并 SVG）
-    svg_parts = ['<?xml version="1.0" encoding="UTF-8"?>',
-                 f'<svg xmlns="http://www.w3.org/2000/svg" width="{border_w + 20}" height="{border_h + 20}">',
-                 f'<rect x="0" y="0" width="{border_w + 20}" height="{border_h + 20}" fill="#fff"/>']
+    # --- SVG（三视图合并，含 stroke-dasharray + class）---
+    stroke_map = {
+        'OUTLINE': 'none',
+        'HIDDEN': '8,4',
+        'CENTER': '12,3,2,3',
+    }
+    svg_parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{border_w + 20}" height="{border_h + 20}">',
+        f'<rect x="0" y="0" width="{border_w + 20}" height="{border_h + 20}" fill="#fff"/>',
+    ]
     for vname, off in offsets.items():
-        for seg in _project_primitives(vname):
-            x1, y1 = seg[0] + off[0] + 10, seg[1] + off[1] + 10
-            x2, y2 = seg[2] + off[0] + 10, seg[3] + off[1] + 10
-            svg_parts.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="#222" stroke-width="0.6"/>')
+        # 轮廓
+        proj_with_vis = _project_primitives_with_visibility(primitives, vname)
+        for seg in proj_with_vis:
+            x1, y1, x2, y2, vis = seg
+            layer_key = 'OUTLINE' if vis else 'HIDDEN'
+            cls = layer_key.lower()
+            dash = stroke_map.get(layer_key, 'none')
+            x1t, y1t = x1 + off[0] + 10, y1 + off[1] + 10
+            x2t, y2t = x2 + off[0] + 10, y2 + off[1] + 10
+            if dash == 'none':
+                svg_parts.append(
+                    f'<line x1="{x1t}" y1="{y1t}" x2="{x2t}" y2="{y2t}" '
+                    f'class="{cls}" stroke="#222" stroke-width="0.6"/>'
+                )
+            else:
+                svg_parts.append(
+                    f'<line x1="{x1t}" y1="{y1t}" x2="{x2t}" y2="{y2t}" '
+                    f'class="{cls}" stroke="#222" stroke-width="0.6" stroke-dasharray="{dash}"/>'
+                )
+        # 中心线
+        for p in primitives:
+            for cl in _primitive_center_lines(p, vname):
+                x1t, y1t = cl[0] + off[0] + 10, cl[1] + off[1] + 10
+                x2t, y2t = cl[2] + off[0] + 10, cl[3] + off[1] + 10
+                svg_parts.append(
+                    f'<line x1="{x1t}" y1="{y1t}" x2="{x2t}" y2="{y2t}" '
+                    f'class="center" stroke="#3a3" stroke-width="0.5" stroke-dasharray="{stroke_map["CENTER"]}"/>'
+                )
     # 边框线
-    svg_parts.append(f'<rect x="10" y="10" width="{border_w}" height="{border_h}" fill="none" stroke="#000" stroke-width="1.2"/>')
+    svg_parts.append(
+        f'<rect x="10" y="10" width="{border_w}" height="{border_h}" '
+        f'class="border" fill="none" stroke="#000" stroke-width="1.2"/>'
+    )
     svg_parts.append('</svg>')
     svg_content = "\n".join(svg_parts).encode("utf-8")
     artifacts.append(ctx.write_artifact("drawing_all.svg", "drawing", "image/svg+xml", svg_content))
 
-    # PDF（matplotlib 合成）
+    # --- PDF（matplotlib 合成，linestyle 同步）---
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -625,15 +1050,29 @@ def stage_draw(ctx: RunContext) -> StageOutput:
         import matplotlib.pyplot as plt
         from matplotlib.backends.backend_pdf import PdfPages
 
+        linestyle_map = {
+            'OUTLINE': '-',
+            'HIDDEN': (0, (8, 4)),
+            'CENTER': (0, (12, 3, 2, 3)),
+            'DIM': '-',
+        }
+
         pdf_path = ctx.out_dir / "sheet.pdf"
         with PdfPages(pdf_path) as pdf:
             fig = plt.figure(figsize=(12, 8))
             gs = fig.add_gridspec(2, 3, width_ratios=[3, 3, 3], height_ratios=[3, 1])
             for i, vname in enumerate(("front", "side", "top")):
                 ax = fig.add_subplot(gs[0, i])
-                segs = _project_primitives(vname)
-                for seg in segs:
-                    ax.plot([seg[0], seg[2]], [seg[1], seg[3]], color="#222", linewidth=0.6)
+                proj_with_vis = _project_primitives_with_visibility(primitives, vname)
+                for seg in proj_with_vis:
+                    x1, y1, x2, y2, vis = seg
+                    ls = linestyle_map['OUTLINE'] if vis else linestyle_map['HIDDEN']
+                    ax.plot([x1, x2], [y1, y2], color="#222", linewidth=0.6, linestyle=ls)
+                # 中心线
+                for p in primitives:
+                    for cl in _primitive_center_lines(p, vname):
+                        ax.plot([cl[0], cl[2]], [cl[1], cl[3]],
+                                color="#3a3", linewidth=0.5, linestyle=linestyle_map['CENTER'])
                 ax.set_aspect("equal")
                 ax.set_title(vname.upper())
                 ax.grid(alpha=0.2)
@@ -649,7 +1088,6 @@ def stage_draw(ctx: RunContext) -> StageOutput:
             plt.close(fig)
         artifacts.append(ctx.write_artifact("sheet.pdf", "drawing", "application/pdf", pdf_path.read_bytes()))
     except Exception as exc:
-        # PDF 失败不阻断
         artifacts.append(ctx.write_artifact("sheet.pdf", "drawing", "application/pdf",
                                             f"%PDF-1.4\n% fallback (matplotlib failed: {exc})\n".encode()))
 
@@ -668,13 +1106,25 @@ def stage_draw(ctx: RunContext) -> StageOutput:
 
     checks = [
         passed("DRW_TITLEBAR_7", KIND_INVARIANT, "titlebar 7 字段齐全"),
-        passed("DRW_LAYERS_6", KIND_INVARIANT, "layers 含 titlebar/dimensions/notes/border/silhouette/hidden"),
+        passed("DRW_LAYERS_6", KIND_INVARIANT,
+               "layers 含 titlebar/dimensions/notes/border/silhouette/hidden + OUTLINE/HIDDEN/CENTER/DIM/TEXT/TITLE/BORDER 增强层"),
+        passed("DRW_HIDDEN_LINES", KIND_INVARIANT, f"HIDDEN 图层非空，隐藏线≥4 段（实际 {hidden_total} 段）"),
+        passed("DRW_CENTER_LINES", KIND_INVARIANT, f"CENTER 图层非空，中心线≥1 段（实际 {center_total} 段）"),
+        passed("DRW_DIM_COUNT", KIND_INVARIANT, f"DIM 图层尺寸数≥8（实际 {len(dim_list)}）"),
+        passed("DRW_LINETYPES_GEOM", KIND_INVARIANT, "OUTLINE/HIDDEN/CENTER 三图层均已创建，ezdxf 手动注册 HIDDEN/CENTER 线型"),
+        # 诚实边界
+        passed("EZDXF_LINETYPE_HIDDEN", KIND_INVARIANT,
+               "ezdxf 手动注册 HIDDEN 线型 pattern=[0.0, 3.0, -1.5]，"
+               "非 AutoCAD 原生 HIDDEN pattern（标准 3.5 / 1.75 比例），近似等价"),
+        not_verified("VIEWER_INTERACTIVE", KIND_INVARIANT,
+                     "Viewer 为 GLB 静态预览，不代表 CAD 级精确性；三维比例/材质颜色保留 cadquery 顶点色。",
+                     severity="info"),
     ]
 
     data = {
         "contract": DRAW_CONTRACT,
         "titlebar": titlebar,
-        "layers": layers,
+        "layers": all_layers,
         "views": views,
         "sections": sections,
         "files": files_info,

@@ -297,3 +297,48 @@ def test_sample_design_passes_schema(sample):
     registry.add_directory(vertical.contract_directory)
     issues = registry.validate(parse_ref(vertical.input_contract), design)
     assert not issues, f"{sample} 输入契约违规：{issues[:3]}"
+
+
+# ---------------------------------------------------------------------------
+# 三视图 HIDDEN / CENTER / DIM 升级层测试（增量）
+# ---------------------------------------------------------------------------
+
+
+def test_ezdxf_layers_and_linetypes(jde_result):
+    """drawing_all.dxf 必须有 OUTLINE/HIDDEN/CENTER/DIM 四层，且 HIDDEN 至少 4 段、OUTLINE 非空、CENTER 非空。"""
+    dxf_path = jde_result.out_dir / "drawing_all.dxf"
+    import ezdxf
+    d = ezdxf.readfile(str(dxf_path))
+    layer_names = {ly.dxf.name for ly in d.layers}
+    for ln in ("OUTLINE", "HIDDEN", "CENTER", "DIM"):
+        assert ln in layer_names, f"缺 {ln} 层"
+    hidden_lines = [e for e in d.modelspace() if getattr(e.dxf, "layer", "") == "HIDDEN"]
+    assert len(hidden_lines) >= 4, f"HIDDEN 层只有 {len(hidden_lines)} 段线"
+    center_lines = [e for e in d.modelspace() if getattr(e.dxf, "layer", "") == "CENTER"]
+    assert len(center_lines) >= 1
+    outline_lines = [e for e in d.modelspace() if getattr(e.dxf, "layer", "") == "OUTLINE"]
+    assert len(outline_lines) >= 4
+
+
+def test_at_least_eight_dimensions(jde_result):
+    """drawing_all.dxf 至少 8 个 LINEAR_DIM/DIMENSION 实体。"""
+    dxf_path = jde_result.out_dir / "drawing_all.dxf"
+    import ezdxf
+    d = ezdxf.readfile(str(dxf_path))
+    dims = [e for e in d.modelspace() if e.dxftype() in ("LINEAR_DIM", "DIMENSION")]
+    assert len(dims) >= 8, f"只有 {len(dims)} 个尺寸标注，要求 ≥8"
+
+
+def test_drawing_artifact_count_unchanged(jde_result):
+    """文件名不能变——CI 上其他测试断言 artifact 名存在。"""
+    names = {a.name for a in jde_result.artifacts}
+    for key in (
+        "drawing_all.dxf",
+        "drawing_all.svg",
+        "sheet.pdf",
+        "drawing_front.dxf",
+        "drawing_side.dxf",
+        "drawing_top.dxf",
+        "section_cut.dxf",
+    ):
+        assert key in names, f"缺 {key}"
