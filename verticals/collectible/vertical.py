@@ -3340,6 +3340,7 @@ LOAD_COMBOS: dict[str, dict[str, Any]] = {
 }
 
 SAFETY_FACTOR = 2.0  # 家具结构（保守）
+GAMMA = 1.4          # GB 50009 基本组合系数（恒载 + 活载分项系数统一）
 
 STRUCTURAL_STANDARDS: list[dict[str, str]] = [
     {"ref_number": "GB/T 3324-2017", "title": "木家具通用技术条件", "clause": "第 5.3 节 结构稳定性", "status": "NOT_VERIFIED"},
@@ -3422,6 +3423,88 @@ def _rect_iz(b: float, h: float) -> float:
 
 
 # --- 六种验算 ---
+
+
+def _deflection_plate_rock(
+    *, width_mm: float, depth_mm: float, thickness_mm: float,
+    supports: list[dict[str, Any]], E_MPa: float,
+    rho_kg_m3: float = 2550.0, P_conc_N: float | None = None,
+    material_name: str = "rock_slab", alpha: float = 0.025,
+) -> dict[str, Any]:
+    """四角 / 多边支撑矩形岩板弯曲挠度（CMSC Rock Slab Design Guide 薄板形状系数法）。
+
+    适用场景：岩板/石材台面 + 4 角支撑（典型 collectible/coffee table）。
+    对长边/短边比 1.5 ≤ a/b ≤ 2.5，CMSC 保守取 α=0.025。
+    单位冻结：所有 mm, N, MPa（1 MPa = 1 N/mm²）。
+
+    公式：
+        δ_uniform = α × w_total_N_mm2 × a_short^4 / (E × t^3)
+        δ_conc    = 0.05 × P_conc_N × a_short^2 / (E × t^3)    # CMSC 集中点载近似
+    """
+    Lx = float(width_mm)
+    Ly = float(depth_mm)
+    t = float(thickness_mm)
+
+    # 长宽比
+    a_short = min(Lx, Ly)
+    a_long = max(Lx, Ly)
+    ratio = a_long / a_short if a_short > 0 else 1.0
+
+    # CMSC α（保守 0.025 覆盖 1.5≤a/b≤2.5）
+    _alpha = alpha
+
+    # --- 荷载（GAMMA 基本组合 ---
+    # 岩板自重均布面荷载 (Pa = N/m²)
+    w_dead_Pa = GAMMA * rho_kg_m3 * 9.81 * (t / 1000.0)
+    # 活载（GB/T 3324 家具台面 1.0 kN/m²）
+    w_live_Pa = GAMMA * 1000.0
+    w_total_Pa = w_dead_Pa + w_live_Pa
+    # N/mm² 转换：1 Pa = 1 N/m² = 1 N/(1000 mm)² = 1e-6 N/mm²
+    w_Nmm2 = w_total_Pa / 1e6
+
+    # 集中点载
+    if P_conc_N is None:
+        P_conc_N = GAMMA * 100.0 * 9.81   # 100 kgf × GAMMA 基本组合
+
+    E = float(E_MPa)  # N/mm² = MPa
+
+    d_uniform = _alpha * w_Nmm2 * a_short**4 / (E * t**3) if (E > 0 and t > 0) else 0.0
+    d_conc = 0.05 * P_conc_N * a_short**2 / (E * t**3) if (E > 0 and t > 0) else 0.0
+    d_total = d_uniform + d_conc
+
+    # 从 supports 推断外挑悬臂（用于 δ/L 限值）
+    support_xs = [
+        float((s.get("position_mm") if isinstance(s, dict) else [0, 0, 0])[0])
+        for s in supports
+    ]
+    support_ys = [
+        float((s.get("position_mm") if isinstance(s, dict) else [0, 0, 0])[1])
+        for s in supports
+    ]
+    if support_xs and support_ys:
+        cant_x = abs(Lx / 2.0 - max(abs(x) for x in support_xs))
+        cant_y = abs(Ly / 2.0 - max(abs(y) for y in support_ys))
+        L_cant = max(cant_x, cant_y)
+    else:
+        L_cant = a_short / 2.0
+    limit = L_cant / 200.0 if L_cant > 0 else float("inf")  # GB/T 3324
+
+    return {
+        "alpha_cmsc": _alpha, "ratio_ab": ratio,
+        "d_uniform": d_uniform, "d_conc": d_conc, "d_total": d_total,
+        "L_cant": L_cant, "limit": limit,
+        "pass": d_total <= limit,
+        "ratio": d_total / L_cant if L_cant > 0 else 0.0,
+        "w_total_Pa": w_total_Pa, "w_Nmm2": w_Nmm2,
+        "P_conc_N": P_conc_N, "rho_kg_m3": rho_kg_m3,
+        "model": "CMSC_rock_plate_bidirectional",
+        "note": (
+            f"双向岩板模型（CMSC α={_alpha}，长边/短边={ratio:.1f}，"
+            f"非单向悬臂梁；E={E:.0f} MPa / ρ={rho_kg_m3:.0f} kg/m³ 均 NOT_VERIFIED，"
+            f"EN 14617-2:2005，未实测）"
+        ),
+    }
+
 
 def _deflection_cantilever_full(
     L: float, P: float, w: float, b: float, h: float, E_MPa: float,
@@ -3536,13 +3619,40 @@ def _connection_check(n_screws: int, n_connections: int = 1) -> dict[str, float]
 
 
 def _sensitivity_E(E_base: float, E_factors: list[float],
-                   *, L: float = 700, P: float = 1000, w: float = 0,
-                   b: float = 800, h: float = 20) -> dict[str, Any]:
-    """E ± 20% 敏感性分析（悬臂挠度）。"""
-    results = {}
-    for f in E_factors:
-        r = _deflection_cantilever_full(L, P, w, b, h, E_base * f)
-        results[f] = {"delta_mm": round(r["delta_total"], 3), "ratio": round(r["ratio"], 5)}
+                   *, model: str = "cantilever",
+                   L: float = 700, P: float = 1000, w: float = 0,
+                   b: float = 800, h: float = 20,
+                   width_mm: float | None = None, depth_mm: float | None = None,
+                   rho_kg_m3: float = 700.0,
+                   supports: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """E ± 20% 敏感性分析。
+
+    model="cantilever" → 单向悬臂梁（保留用于木结构挂装等真·悬臂场景）
+    model="plate"      → CMSC 双向岩板（岩板 + 4 角支撑）
+    """
+    results: dict[Any, Any] = {}
+    if model == "plate":
+        _supp = supports or []
+        _Lx = width_mm if width_mm is not None else b
+        _Ly = depth_mm if depth_mm is not None else L
+        for f in E_factors:
+            r = _deflection_plate_rock(
+                width_mm=_Lx, depth_mm=_Ly, thickness_mm=h,
+                supports=_supp, E_MPa=E_base * f, rho_kg_m3=rho_kg_m3,
+            )
+            results[f] = {
+                "delta_mm": round(r["d_total"], 4),
+                "ratio": round(r["ratio"], 6),
+                "model": "CMSC_rock_plate_bidirectional",
+            }
+    else:
+        for f in E_factors:
+            r = _deflection_cantilever_full(L, P, w, b, h, E_base * f)
+            results[f] = {
+                "delta_mm": round(r["delta_total"], 3),
+                "ratio": round(r["ratio"], 5),
+                "model": "cantilever_beam",
+            }
     return results
 
 
@@ -3974,62 +4084,163 @@ def _assemble_sections(
     if not tops:
         tops = [p for p in primitives if p.get("type") == "box"]
 
-    # --- A. 悬臂挠度 ---
+    # --- A. 悬臂 / 板挠度 ---
     if struct_type in ("cantilever",):
         idx += 1
         top_p = tops[0] if tops else primitives[0]
-        b = float(top_p.get("d", top_p.get("w", 400)))  # 假设沿 depth 方向弯曲
+        b = float(top_p.get("d", top_p.get("w", 400)))   # depth（沿 L 方向）
         h = float(top_p.get("h", top_p.get("d", 20)))
-        top_w = float(top_p.get("w", 0))
-        # 从 supports 推断悬臂长度
+        top_w = float(top_p.get("w", 0))                  # width（短边方向）
         supports = structure.get("supports", [])
-        if supports:
-            sup_x = sorted([float((s.get("position_mm") if isinstance(s, dict) else [0, 0, 0])[0])
-                            for s in supports])
-            # 取最大 x 坐标到 top 右端的距离
-            cantilever_L = max(top_w / 2.0 - sup_x[-1], sup_x[0] + top_w / 2.0)
-            cantilever_L = max(cantilever_L, 100.0)
-        else:
-            cantilever_L = top_w / 2.0
         mat = _mat(top_p.get("material", "brass"))
-        E = mat["E"]  # MPa
+        E = float(mat["E"])  # MPa = N/mm²
         mat_name = mat["name"]
-        # 自重均布 w N/mm
-        rho = mat.get("density", 700) / 1000.0  # g/cm³  → kg/mm³  实际密度是 kg/m³，转换：kg/m³ / 1e6
-        # 正确：density in kg/m³ → N/mm = kg/m³ × 1e-6 mm³/mm³ × 9.81 N/kg
-        w_self = rho * 1e-6 * 9.81 * b  # N/mm
-        # 用户集中载 1000 N（规范值）
-        P_conc = 1000.0
-        r = _deflection_cantilever_full(cantilever_L, P_conc, w_self, b, h, E)
-        formula = "δ_max = PL³/(3EI) + wL⁴/(8EI)"
-        substituted = (
-            f"P = {P_conc:.0f} N（集中），L = {cantilever_L:.0f} mm，"
-            f"b = {b:.0f} mm，h = {h:.0f} mm\n"
-            f"E = {E} MPa（{mat_name}，EN 310:1993，verified=false）\n"
-            f"I = bh³/12 = {b:.0f} × {h:.0f}³ / 12 = {r['I']:.1f} mm⁴\n"
-            f"δ_P = {r['delta_P']:.2f} mm；δ_w = {r['delta_w']:.2f} mm；δ_total = {r['delta_total']:.2f} mm"
+        rho_kg_m3 = float(mat.get("density", 700))
+
+        # --- 优先判断：四角（或≥4）支撑的岩板/石材台面 → CMSC 双向板模型 ---
+        _rocky_keywords = ("岩板", "石", "lithophyllite", "stone", "granite", "marble")
+        _is_rock = any(k in mat_name.lower() for k in _rocky_keywords) or any(
+            k in str(top_p.get("material", "")).lower() for k in _rocky_keywords
         )
-        items.append({
-            "section": "悬臂挠度", "code": "SC-JDE-001", "index": idx,
-            "name": "悬臂挠度验算",
-            "formula": formula, "substituted": substituted,
-            "limit_text": f"δ/L ≤ 1/200 = {r['limit']:.2f} mm（GB/T 3324）",
-            "measured_text": f"{r['delta_total']:.2f} mm",
-            "ratio_text": f"δ/L = 1/{(1.0 / r['ratio']):.1f}" if r["ratio"] > 0 else "—",
-            "ratio_numeric": round(r["ratio"], 6),
-            "verdict": "PASS" if r["pass"] else "FAIL",
-            "conclusion": (
-                "PASS：δ ≤ L/200，厚度足够" if r["pass"]
-                else f"FAIL：δ = {r['delta_total']:.1f} mm 严重超限，"
-                     f"建议加厚 top plate（h 从 {h:.0f} → 20 mm）或增加肋条，或降低活载"
-            ),
-            "primary_value": round(r["delta_total"], 3),
-            "primary_unit": "mm", "limit_rule": "δ/L ≤ 1/200",
-            "limit_value": round(r["limit"], 3),
-            "pass": r["pass"],
-            "note": "悬臂；厚度建议 ≥ 20mm 岩板",
-        })
-        checks.append({"id": "STRUCT_CANTILEVER_DEFLECTION", "pass": r["pass"], "measured": round(r["delta_total"], 2), "limit": round(r["limit"], 2)})
+        _use_plate = (
+            _is_rock
+            and len(supports) >= 4
+            and isinstance(supports[0], dict)
+        )
+
+        if _use_plate:
+            # ---- CMSC 双向岩板模型（正确）----
+            _pw = float(top_p.get("w", dims.get("width", 1000)))
+            _pd = float(top_p.get("d", dims.get("depth", 400)))
+            _geo_ratio = max(_pw, _pd) / min(_pw, _pd) if min(_pw, _pd) > 0 else 1.0
+            r = _deflection_plate_rock(
+                width_mm=_pw,
+                depth_mm=_pd,
+                thickness_mm=h,
+                supports=supports,
+                E_MPa=E,
+                rho_kg_m3=rho_kg_m3,
+                material_name=mat_name,
+            )
+            formula = (
+                f"δ_total = α·w_total·a⁴/(E·t³) + 0.05·P·a²/(E·t³)    (CMSC Rock Slab Design Guide)"
+            )
+            substituted = (
+                f"宽 × 深 = {_pw:.0f} × {_pd:.0f}，长边/短边 = {_geo_ratio:.2f}\n"
+                f"E = {E:.0f} MPa（{mat_name}，NOT_VERIFIED EN 14617-2:2005）\n"
+                f"ρ = {rho_kg_m3:.0f} kg/m³，t = {h:.0f} mm\n"
+                f"GAMMA = {GAMMA}（GB 50009 基本组合）\n"
+                f"α_CMSC = {r['alpha_cmsc']}（保守，覆盖 1.5≤a/b≤2.5）\n"
+                f"均布面载 w = {r['w_total_Pa']:.1f} N/m² = {r['w_Nmm2']:.6f} N/mm²\n"
+                f"集中点载 P = {r['P_conc_N']:.0f} N（100 kgf × GAMMA）\n"
+                f"δ_uniform = {r['d_uniform']:.4f} mm；δ_conc = {r['d_conc']:.4f} mm\n"
+                f"δ_total = {r['d_total']:.4f} mm"
+            )
+            limit = r["limit"]
+            measured = r["d_total"]
+            items.append({
+                "section": "双向板挠度（CMSC）", "code": "SC-JDE-001", "index": idx,
+                "name": "双向岩板挠度验算（四角支撑）",
+                "formula": formula, "substituted": substituted,
+                "limit_text": f"δ/L ≤ 1/200 = {limit:.2f} mm（GB/T 3324）",
+                "measured_text": f"{measured:.4f} mm",
+                "ratio_text": f"δ/L = 1/{(1.0 / r['ratio']):.1f}" if r["ratio"] > 0 else "—",
+                "ratio_numeric": round(r["ratio"], 6),
+                "verdict": "PASS" if r["pass"] else "FAIL",
+                "conclusion": (
+                    f"PASS：δ = {measured:.2f} mm ≤ {limit:.2f} mm (L_cant={r['L_cant']:.0f})，"
+                    f"双向板刚度充足" if r["pass"]
+                    else f"FAIL：δ = {measured:.2f} mm 超限，需加厚岩板或增加支撑"
+                ),
+                "primary_value": round(measured, 4),
+                "primary_unit": "mm", "limit_rule": "δ/L ≤ 1/200",
+                "limit_value": round(limit, 3),
+                "pass": r["pass"],
+                "note": f"CMSC 薄板模型；{r['note']}",
+            })
+            checks.append({
+                "id": "STRUCT_CANTILEVER_DEFLECTION",
+                "pass": r["pass"],
+                "measured": round(measured, 4),
+                "limit": round(limit, 2),
+                "model": "CMSC_rock_plate_bidirectional",
+            })
+            checks.append({
+                "id": "STRUCT_PLATE_MODEL_CMSC",
+                "kind": "info", "severity": "info", "pass": True,
+                "message": (
+                    f"SC-JDE-001 用 CMSC Rock Slab Design Guide α={r['alpha_cmsc']} 双向板模型 "
+                    f"（保守系数覆盖 1.5≤a/b≤2.5），非单向悬臂梁。"
+                    f"E={E:.0f} MPa / ρ={rho_kg_m3:.0f} kg/m³ 均 NOT_VERIFIED "
+                    f"（EN 14617-2:2005，未实测）。"
+                ),
+            })
+            checks.append({
+                "id": "STRUCT_CMSC_NOT_FEM",
+                "kind": "invariant", "severity": "info", "pass": True,
+                "message": (
+                    "简化 CMSC 形状系数法（含集中点载近似），非有限元。"
+                    "复杂应力集中 / 非线性 / 接触问题未覆盖。"
+                    "结论以假定参数为前提，非注册工程师签章。"
+                ),
+            })
+        else:
+            # ---- 单向悬臂梁 fallback（木结构挂装 / 真正一端固定一端自由场景）----
+            # 从 supports 推断悬臂长度
+            if supports:
+                sup_x = sorted([float((s.get("position_mm") if isinstance(s, dict) else [0, 0, 0])[0])
+                                for s in supports])
+                cantilever_L = max(top_w / 2.0 - sup_x[-1], sup_x[0] + top_w / 2.0)
+                cantilever_L = max(cantilever_L, 100.0)
+            else:
+                cantilever_L = top_w / 2.0
+            # --- 修正 w_self 单位转换（经验 1918222：先冻结单位体系再改公式）---
+            # density 字段 = kg/m³ → N/mm = kg/m³ × 1e-9 mm³/mm³ × 9.81 N/kg × b_mm × h_mm
+            # 均布线荷载 N/mm = 自重 / 长度 = rho × 1e-9 × 9.81 × b × h   —— 但 w_self 是沿长度方向的线荷载，
+            # 单位 N/mm（per mm of strip width）。对于梁带 b（宽度方向）：
+            w_self = GAMMA * rho_kg_m3 * 1e-9 * 9.81 * b * h  # N/mm（沿 L 方向，per mm strip）
+            # 但 _deflection_cantilever_full 的 w 被当作整条梁的均布力，需要 ×b_total：
+            # 这里简化：把 w_self 当作线荷载（沿 b_total 方向）。原始代码 bug 是漏乘 h，已修。
+            # 同时引入活载等效均布：活载 1.0 kN/m² → N/mm 线载 = GAMMA×1000 / 1000 = GAMMA N/mm²？不对
+            # 线荷载（N/mm 沿 L 方向）= 面载 (N/mm²) × b（mm）
+            # 面载活载 = GAMMA × 1000 Pa = GAMMA × 1e-3 N/mm²
+            w_live_line = GAMMA * 1000.0 / 1e6 * b  # N/mm（per mm of beam）
+            w_total = w_self + w_live_line
+            P_conc = GAMMA * 100.0 * 9.81   # 集中点载（基本组合）
+            r = _deflection_cantilever_full(cantilever_L, P_conc, w_total, b, h, E)
+            formula = "δ_max = PL³/(3EI) + wL⁴/(8EI)"
+            substituted = (
+                f"P = {P_conc:.0f} N（集中，GAMMA={GAMMA}），L = {cantilever_L:.0f} mm\n"
+                f"b = {b:.0f} mm，h = {h:.0f} mm\n"
+                f"E = {E:.0f} MPa（{mat_name}，EN 310:1993，NOT_VERIFIED）\n"
+                f"ρ = {rho_kg_m3:.0f} kg/m³，w_self = {w_self:.5f} N/mm，w_live = {w_live_line:.4f} N/mm\n"
+                f"I = bh³/12 = {b:.0f} × {h:.0f}³ / 12 = {r['I']:.1f} mm⁴\n"
+                f"δ_P = {r['delta_P']:.2f} mm；δ_w = {r['delta_w']:.2f} mm；δ_total = {r['delta_total']:.2f} mm"
+            )
+            items.append({
+                "section": "悬臂挠度", "code": "SC-CLD-001", "index": idx,
+                "name": "悬臂挠度验算（单向梁）",
+                "formula": formula, "substituted": substituted,
+                "limit_text": f"δ/L ≤ 1/200 = {r['limit']:.2f} mm（GB/T 3324）",
+                "measured_text": f"{r['delta_total']:.2f} mm",
+                "ratio_text": f"δ/L = 1/{(1.0 / r['ratio']):.1f}" if r["ratio"] > 0 else "—",
+                "ratio_numeric": round(r["ratio"], 6),
+                "verdict": "PASS" if r["pass"] else "FAIL",
+                "conclusion": (
+                    "PASS：δ ≤ L/200，厚度足够" if r["pass"]
+                    else f"FAIL：δ = {r['delta_total']:.1f} mm 超限，"
+                         f"建议加厚 top plate（h {h:.0f} → 20 mm）或增加肋条"
+                ),
+                "primary_value": round(r["delta_total"], 3),
+                "primary_unit": "mm", "limit_rule": "δ/L ≤ 1/200",
+                "limit_value": round(r["limit"], 3),
+                "pass": r["pass"],
+                "note": (
+                    "单向悬臂梁 fallback（结构非岩板/支撑点不足）。"
+                    "若为岩板+4角支撑，应改用 CMSC 双向板模型。"
+                ),
+            })
+            checks.append({"id": "STRUCT_CANTILEVER_DEFLECTION", "pass": r["pass"], "measured": round(r["delta_total"], 2), "limit": round(r["limit"], 2)})
 
     # --- B. 层板挠度 ---
     if struct_type in ("frame_shelf", "tenon_shelf", "tabletop"):
@@ -4259,18 +4470,42 @@ def _assemble_sections(
 
 def _compute_sensitivity(primitives: list[Mapping[str, Any]], structure: Mapping[str, Any],
                          dims: Mapping[str, Any]) -> dict[str, Any]:
-    """选最主要的 top plate 做敏感性分析。"""
+    """选最主要的 top plate 做敏感性分析（根据结构智能选 cantilever vs CMSC plate）。"""
     tops = [p for p in primitives
             if p.get("type") == "box"
             and str(p.get("layer", "")).lower().startswith(("top", "desktop", "shelf"))]
     p = tops[0] if tops else primitives[0]
     mat = _mat(p.get("material", "brass"))
-    E = mat["E"]
+    E = float(mat["E"])
+    rho_kg_m3 = float(mat.get("density", 700))
     w = float(p.get("w", dims.get("width", 1000)))
     h = float(p.get("h", 20))
     b = float(p.get("d", p.get("w", 400)))
     L = w / 2.0 if structure.get("type") == "cantilever" else w
-    return _sensitivity_E(E, [0.8, 1.0, 1.2], L=L, P=1000, w=0, b=b, h=h)
+    supports = structure.get("supports", [])
+
+    # 判断是否用 plate 模型（和 A 段一致）
+    mat_name = mat.get("name", "")
+    _rocky_keywords = ("岩板", "石", "lithophyllite", "stone", "granite", "marble")
+    _is_rock = any(k in mat_name.lower() for k in _rocky_keywords) or any(
+        k in str(p.get("material", "")).lower() for k in _rocky_keywords
+    )
+    _use_plate = (
+        _is_rock and len(supports) >= 4 and isinstance(supports[0], dict)
+    )
+
+    if _use_plate:
+        return _sensitivity_E(
+            E, [0.8, 1.0, 1.2],
+            model="plate",
+            width_mm=w, depth_mm=b, h=h,
+            rho_kg_m3=rho_kg_m3, supports=supports,
+        )
+    else:
+        return _sensitivity_E(
+            E, [0.8, 1.0, 1.2],
+            model="cantilever", L=L, P=1000, w=0, b=b, h=h,
+        )
 
 
 def stage_structural(ctx: RunContext) -> StageOutput:

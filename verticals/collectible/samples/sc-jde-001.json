@@ -21,9 +21,9 @@
     {
       "name": "透锂长石岩板台面",
       "kind": "board",
-      "spec": "12mm 哑光",
+      "spec": "18mm 哑光",
       "density": 2550,
-      "thickness": 12
+      "thickness": 18
     },
     {
       "name": "黄铜底座",
@@ -52,10 +52,10 @@
       "type": "box",
       "x": 0,
       "y": 0,
-      "z": 402,
+      "z": 396,
       "w": 1600,
       "d": 800,
-      "h": 12,
+      "h": 18,
       "color": "#F2E9D8",
       "layer": "top",
       "material": "透锂长石岩板台面"
@@ -165,8 +165,8 @@
     "inspection": 4
   },
   "pricing_assumptions": {
-    "price_retail": 88000,
-    "price_cost": 28400,
+    "price_retail": 98000,
+    "price_cost": 31300,
     "currency": "CNY"
   },
   "vertical": "collectible"
